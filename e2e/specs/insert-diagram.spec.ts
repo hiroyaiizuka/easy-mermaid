@@ -215,7 +215,8 @@ test("builds a mind map as a tree of topics and inserts it", async ({ obsidian }
   const lefts = await rows.locator("input[type=text]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
   expect(lefts[1], "children of the root line up").toBe(lefts[3])
   expect(lefts[2], "grandchildren line up").toBe(lefts[4])
-  expect(lefts[1], "a child sits right of the root").toBeGreaterThan(lefts[0])
+  const indent = await rows.evaluateAll((els) => els.map((el) => [el.style.cssText, getComputedStyle(el).paddingInlineStart, el.className]))
+  expect(lefts[1], `a child sits right of the root ${JSON.stringify(indent)}`).toBeGreaterThan(lefts[0])
   expect(lefts[2], "a grandchild sits right of its parent").toBeGreaterThan(lefts[1])
 
   const preview = modal.locator(PREVIEW_SVG)
