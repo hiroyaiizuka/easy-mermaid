@@ -197,14 +197,18 @@ export async function launchObsidian(options: LaunchOptions): Promise<ObsidianSe
     browser = await connect(port)
     const page = await findVaultWindow(browser, vaultDir)
 
-    // Neither setting can be passed on the command line. Obsidian reads the
-    // UI language from localStorage (getLanguage() returns it), and trusting
+    // None of these can be passed on the command line. Obsidian reads the
+    // UI language from localStorage (getLanguage() returns it), trusting
     // the vault is the enable-plugin-<vaultId> flag the "Trust author" button
-    // sets. Both are read at load, hence the reload.
+    // sets, and <vaultId>-mermaid-vault-trust is what the Mermaid prompt's
+    // "Allow" button sets. All are read at load, hence the reload.
     await page.evaluate(
       ([vaultId, language]) => {
         localStorage.setItem(`enable-plugin-${vaultId}`, "true")
         localStorage.setItem("language", language)
+        // Obsidian 1.13–1.14 hide every Mermaid block behind a per-vault
+        // "Display Mermaid diagrams in this vault?" prompt; 1.15+ never ask.
+        localStorage.setItem(`${vaultId}-mermaid-vault-trust`, "true")
       },
       [VAULT_ID, options.language] as const,
     )
