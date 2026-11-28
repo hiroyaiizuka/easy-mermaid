@@ -64,7 +64,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await expect(modal).toHaveCount(0)
   expect(await editorText(page)).toBe(
     [
-      "Before ",
+      "Before",
       "",
       "```mermaid",
       "flowchart TB",
@@ -102,8 +102,8 @@ for (const [closer, close] of Object.entries(CLOSERS)) {
     await close(page, modal)
     await expect(modal).toHaveCount(0)
     expect(await editorText(page)).toBe(body)
-    // Give a pending save a moment, then read what is on disk.
-    await page.waitForTimeout(500)
+    // Save now instead of waiting for Obsidian's delayed save, so the file on disk is final.
+    await page.evaluate(() => window.e2eLeaf?.view.save?.())
     expect(fs.readFileSync(path.join(vaultDir, NOTE), "utf8")).toBe(body)
   })
 }

@@ -209,15 +209,11 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private insert(): void {
-		if (this.diagram.nodes.length === 0) {
-			new Notice('Add at least one node before inserting.');
-			return;
-		}
 		const { editor } = this;
 		const lines = Array.from({ length: editor.lineCount() }, (_, i) => editor.getLine(i));
-		const { at, text } = planInsertion(lines, this.cursor, toCodeBlock(generateMermaid(this.diagram)));
-		editor.replaceRange(text, at);
-		editor.setCursor(editor.offsetToPos(editor.posToOffset(at) + text.length));
+		const { from, to, text } = planInsertion(lines, this.cursor, toCodeBlock(generateMermaid(this.diagram)));
+		editor.replaceRange(text, from, to);
+		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();
 	}
 }
