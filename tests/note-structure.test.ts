@@ -1,22 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type LineContainer, planInsertion, type Region, type RegionKind } from '../src/core/insertion';
-import { type LineTokens, type ParseMarkdown, readStructure } from '../src/core/note-structure';
-import { RECORDING } from './obsidian-tokens';
-
-// 印は、Obsidian のエディタの構文木から記録した物（e2e/specs/markdown-tokens.spec.ts が今の版と同じかを見る）。
-const TOKEN = /^(.*)@(\d+)-(\d+)$/;
-
-function tokensFor(text: string): LineTokens[] {
-	const snippet = RECORDING.snippets.find((snippet) => snippet.text === text);
-	if (!snippet) throw new Error(`not recorded: ${JSON.stringify(text)}`);
-	return snippet.tokens.map((line) => line.map((token) => {
-		const [, name = '', from = '', to = ''] = token.match(TOKEN) ?? [];
-		return { classes: name.split('_'), from: Number(from), to: Number(to) };
-	}));
-}
-
-const parse: ParseMarkdown = (lines) => tokensFor(lines.join('\n'));
-const read = (text: string) => readStructure(text.split('\n'), tokensFor(text), parse);
+import { recordedStructure as read } from './recorded-structure';
 
 const region = ([line, ch]: [number, number], [endLine, endCh]: [number, number], closed = true, kind: RegionKind = 'code'): Region => ({
 	kind,
@@ -54,6 +38,13 @@ describe('readStructure', () => {
 		expect(read('$$\nx\n\ny\n$$\n\n%%\nc\n\nd\n%%\nafter').regions).toEqual([region([0, 0], [4, 2], true, 'math'), region([6, 0], [10, 2], true, 'comment')]);
 		expect(read('$$\nunclosed math\n\nmore').regions).toEqual([region([0, 0], [3, 4], false, 'math')]);
 		expect(read('%%\nunclosed comment\n\nmore').regions).toEqual([region([0, 0], [3, 4], false, 'comment')]);
+	});
+
+	it('does not open a comment at a %% inside indented code, which is drawn as code', () => {
+		expect(read('    %% indented code\n\n```mermaid\nB\n```').regions).toEqual([
+			region([2, 0], [4, 3]),
+			region([0, 0], [0, 20], true, 'indented-code'),
+		]);
 	});
 
 	it('reads HTML blocks and comments, and an element that never closes runs to the end', () => {
@@ -199,6 +190,13 @@ describe('readStructure', () => {
 
 	it('takes a quote marker after a list marker as text, as the editor does', () => {
 		expect(read('- > quote')).toEqual({ regions: [], containers: [c('', 2, 2)] });
+	});
+
+	it('reads the first line of a list item as the head of the quote the editor marks from the next line', () => {
+		expect(read('- > ```mermaid\n  > A\n  > ```')).toEqual({
+			regions: [region([0, 4], [2, 7])],
+			containers: [c('', 2, 2), c('  > ', 0, 4), c('  > ', 0, 4)],
+		});
 	});
 
 	it('keeps the quote markers as written', () => {

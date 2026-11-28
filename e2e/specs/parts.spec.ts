@@ -102,6 +102,34 @@ test("leaves the note alone and says why when the cursor is outside a Mermaid bl
   expect(await page.evaluate(() => window.app.vault.adapter.exists("Mermaid")), "no parts folder is made").toBe(false)
 })
 
+for (const { name, body, cursor, notice } of [
+  {
+    name: "a block inside a callout",
+    body: `> [!note]\n> ${BLOCK.split("\n").join("\n> ")}\n`,
+    cursor: { line: 2, ch: 4 },
+    notice: "Mermaid blocks inside a quote, callout, or list can't be extracted",
+  },
+  {
+    name: "an example inside a %% comment",
+    body: `%%\n${BLOCK}\n%%\n`,
+    cursor: { line: 2, ch: 2 },
+    notice: "is inside a %% comment",
+  },
+]) {
+  test(`leaves the note alone and says why for ${name}`, async ({ obsidian }) => {
+    const { page, vaultDir } = obsidian
+    await openNote(page, body, cursor)
+    await run(page, EXTRACT)
+
+    await expect(page.locator(".notice", { hasText: notice })).toBeVisible()
+    await expect(page.locator(".easy-mermaid-part-name-modal")).toHaveCount(0)
+    expect(await editorText(page)).toBe(body)
+    await page.evaluate(() => window.e2eLeaf?.view.save?.())
+    expect(fs.readFileSync(path.join(vaultDir, HOST), "utf8")).toBe(body)
+    expect(await page.evaluate(() => window.app.vault.adapter.exists("Mermaid")), "no parts folder is made").toBe(false)
+  })
+}
+
 test("asks again instead of overwriting a part note with the same name", async ({ obsidian }) => {
   const { page } = obsidian
   const existing = "```mermaid\nflowchart LR\n  X --> Y\n```\n"
@@ -148,6 +176,21 @@ test("inserts a part from the library as its own paragraph, and the embed follow
   }, "Mermaid/Login flow.md")
   await expect.poll(() => embedText(page), "the embed is redrawn from the edited part").toContain("Finished")
   expect(await embedText(page)).not.toContain("Done")
+})
+
+test("says where the embed went when it had to go above an unclosed HTML element far from the cursor", async ({ obsidian }) => {
+  const { page } = obsidian
+  await seedPart(page, "Mermaid/Login flow.md", `${BLOCK}\n`)
+  await openNote(page, "text <div>open\n\na\n\nb\n\nc\n", { line: 6, ch: 1 })
+  await run(page, LIBRARY)
+
+  const prompt = page.locator(".easy-mermaid-library-modal")
+  await prompt.locator(".suggestion-item", { hasText: "Login flow" }).click()
+  await expect(prompt).toHaveCount(0)
+  await expect(page.locator(".notice", { hasText: "Inserted the embed above the unclosed HTML element" })).toBeVisible()
+  const text = (await editorText(page)) ?? ""
+  expect(text.indexOf("![[Login flow]]"), "the embed is above the element").toBeLessThan(text.indexOf("<div>"))
+  expect(text).toContain("\n\nc\n")
 })
 
 test("shows an empty library and inserts nothing when there are no parts yet", async ({ obsidian }) => {
