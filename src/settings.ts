@@ -28,8 +28,8 @@ export function partsFolderOf(value: unknown): string {
 	if (typeof value !== 'string') return DEFAULT_SETTINGS.partsFolder;
 	// Obsidian の normalizePath と同じく、`\` と続いた `/` を 1 つの `/` にし、NFC にそろえる。
 	const segments = value.normalize('NFC').split(/[\\/]+/).map((segment) => segment.trim()).filter((segment) => segment && segment !== '.');
-	// `..` は Vault の外を指しうるので、既定に戻す。
-	if (segments.length === 0 || segments.includes('..')) return DEFAULT_SETTINGS.partsFolder;
+	// `..` は Vault の外を指しうる。`.` で始まるフォルダ（`.obsidian` など）は Obsidian が読み込まない。どちらも既定に戻す。
+	if (segments.length === 0 || segments.some((segment) => segment.startsWith('.'))) return DEFAULT_SETTINGS.partsFolder;
 	return segments.join('/');
 }
 

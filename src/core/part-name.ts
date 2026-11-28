@@ -56,7 +56,9 @@ export function freePartName(name: string, existing: readonly string[]): string 
 
 function firstFree(base: string, from: number, existing: readonly string[]): string {
 	for (let n = from; ; n++) {
-		const name = `${base} ${n}`;
+		// 番号を足してもバイト数の上限を超えないよう、名前の方を縮める。
+		const suffix = ` ${n}`;
+		const name = `${trimEnd(cutToBytes(base, MAX_PART_NAME_BYTES - encoder.encode(suffix).length))}${suffix}`;
 		if (findTakenName(name, existing) === null) return name;
 	}
 }

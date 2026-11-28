@@ -104,6 +104,11 @@ describe('findMermaidBlock', () => {
 		expect(find(note, 4)).toMatchObject(found(3, 5, 'A'));
 	});
 
+	it('ends frontmatter only at ---, as Obsidian does', () => {
+		const note = '---\ntitle: x\n...\n```mermaid\nA\n```\n---\nBody';
+		expect(find(note, 4)).toEqual(missing('outside'));
+	});
+
 	it('returns the exact lines of the block, for checking it again later', () => {
 		const result = find('```mermaid\nA\n```', 0);
 		expect(result.found && result.block.lines).toEqual(['```mermaid', 'A', '```']);

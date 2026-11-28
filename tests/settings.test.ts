@@ -44,6 +44,11 @@ describe('partsFolderOf', () => {
 		expect(partsFolderOf('Parts/../../x')).toBe('Mermaid');
 	});
 
+	it('refuses hidden folders, which Obsidian does not index', () => {
+		expect(partsFolderOf('.config')).toBe('Mermaid');
+		expect(partsFolderOf('Notes/.parts')).toBe('Mermaid');
+	});
+
 	it('falls back to the default for an empty or missing value', () => {
 		expect(partsFolderOf(' / ')).toBe('Mermaid');
 		expect(partsFolderOf(undefined)).toBe('Mermaid');

@@ -17,6 +17,7 @@ src/
    ├─ diagrams/               図の種類の定義（今は flowchart.ts だけ）と、その一覧
    ├─ generate.ts             中間の形 → Mermaid テキスト（生成はここだけ）
    ├─ insertion.ts            カーソル位置に入れる場所と文字列（行を分ける・コードブロックや frontmatter の外に出す・引用の中に残す）
+   ├─ embed.ts                埋め込みを入れる場所と文字列（insertion.ts に、隣の行と空行で離す処理を足す）
    ├─ mermaid-block.ts        カーソルのある最上位の ```mermaid ブロックの範囲か、切り出せない理由。部品ノートの本文
    └─ part-name.ts            部品ノートの名前（使えない文字の置き換え・予約名・NFC・バイト数・同じ名前・既定の名前）
 ```

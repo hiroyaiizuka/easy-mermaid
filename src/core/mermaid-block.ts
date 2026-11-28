@@ -206,5 +206,5 @@ function indentOf(line: string): number {
 
 function frontmatterEnd(lines: readonly string[]): number {
 	if (lines[0]?.trimEnd() !== '---') return -1;
-	return lines.findIndex((line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line));
+	return lines.findIndex((line, i) => i > 0 && /^---\s*$/.test(line));
 }

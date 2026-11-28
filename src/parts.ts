@@ -1,5 +1,5 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
-import { planInsertion } from './core/insertion';
+import { planEmbedInsertion } from './core/embed';
 import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
@@ -82,7 +82,7 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 			return;
 		}
 		const embed = `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`;
-		const { from, to, text } = planInsertion(editor.getValue().split('\n'), cursor, embed);
+		const { from, to, text } = planEmbedInsertion(editor.getValue().split('\n'), cursor, embed);
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 	}, onClosed));
@@ -115,7 +115,9 @@ function resolveFolder(app: App, folder: string): string {
 		const wanted = segment.toLowerCase();
 		const folders = current.children.filter((child): child is TFolder => child instanceof TFolder);
 		// 大文字と小文字を区別するファイルシステムで両方あるときは、綴りがぴったり合う方を使う。
-		const next = folders.find((child) => child.name === segment) ?? folders.find((child) => child.name.toLowerCase() === wanted);
+		// 設定は NFC にそろえてあるが、ディスクの名前は NFD のこともある（macOS の古い Vault や同期ツール）。
+		const next = folders.find((child) => child.name.normalize('NFC') === segment)
+			?? folders.find((child) => child.name.normalize('NFC').toLowerCase() === wanted);
 		if (!next) return [current.path, ...segments.slice(i)].filter((part) => part && part !== '/').join('/');
 		current = next;
 	}

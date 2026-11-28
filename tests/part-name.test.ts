@@ -70,6 +70,13 @@ describe('freePartName', () => {
 		expect(freePartName('Start', ['Other.md'])).toBe('Start');
 		expect(freePartName('Start', ['start.md', 'Start 2.md'])).toBe('Start 3');
 	});
+
+	it('makes room for the number in a name already at the byte limit', () => {
+		const long = toPartName(`${'あ'.repeat(66)}ab`) ?? '';
+		const numbered = freePartName(long, [`${long}.md`]);
+		expect(numbered.endsWith(' 2')).toBe(true);
+		expect(toPartName(numbered), 'the suggestion survives the name check unchanged').toBe(numbered);
+	});
 });
 
 describe('findTakenName', () => {
