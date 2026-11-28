@@ -33,7 +33,7 @@
 ## 手で試すとき
 
 1. `test-vault/` を Obsidian で開く（git 管理外。本番の Vault は使わない）。
-2. `.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/easy-mermaid` を書く。
+2. `mkdir -p <test-vault>/.obsidian/plugins/easy-mermaid` でフォルダを作り、`.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/easy-mermaid` を書く（フォルダが無いと `npm run dev` が止まる）。
 3. `npm run dev` を回したまま編集する。保存のたびに 3 ファイルがそこへ書き出される。
 
 ### 0.1.0 の確認（10 分）
@@ -65,7 +65,7 @@
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
    - 見える物：左に入力欄（Diagram type・Direction・Nodes・Links）、右に大きなプレビュー（ノードが無い間は「Add a node to see a preview.」の文だけ）。ノードが無い間は「Insert」が押せない。幅が狭いウィンドウでは、図は入力欄の上に出る。
 7. 「Add node」を 3 回。ラベルを Start／Decide?／Done、形を Rectangle／Diamond／Rounded に。
-   - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない。
+   - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない（ウィンドウの高さが 560px 以上のとき。低いと全体がスクロールする。README の「分かっている制限」）。
 8. 「Add link」を 2 回。Start→Decide?、Decide?→Done（ラベル yes）。Direction を Left to right に替える。
    - 見える物：図が横向きになる。
 9. 「Insert」。閲覧モードに切り替える。
@@ -118,7 +118,7 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 - 最初に `git fetch origin` で origin/main を最新にする。
 - タグにするのは origin/main の先頭（`git rev-parse origin/main`）。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭で確認をやり直すか、本人が進んだ分を見てそのまま出すと決める。
 - その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、手で Check を回す（`workflow_dispatch`）と、先頭の SHA の push の実行も止まる。cancelled なら `gh run rerun <run-id>` で回し直す。
-- 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
+- 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：plugin ID（`manifest.json` の `id` = `easy-mermaid`）、コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
 
 最初のリリース（0.1.0）だけ：
 
