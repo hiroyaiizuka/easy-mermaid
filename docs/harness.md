@@ -75,7 +75,7 @@
     - 見える物：Direction の行が無くなり、欄の名前が Participants／Messages になる。
     - 参加者 2 つ（形 Box と Stick figure）、メッセージ 1 つ（ラベル hello）→ Insert → 描かれる。
     - 続けてもう一度 Insert Mermaid diagram →「Diagram type」を **State diagram** に。欄の名前が States／Transitions になる。状態 2 つ（Idle・Busy。形 State）、遷移 3 つ（Start [*]→Idle、Idle→Busy（ラベル go）、Busy→End [*]）→ Insert → 始点と終点の印つきで描かれる。
-11. もう一度 → **Mind map**。「Add topic」は、最後に触った行の子を足す（無ければ根の子）。次の順で木を作る。
+11. もう一度 → **Mind map**。「Add topic」は、最後に触った行の子を足す（無ければ根の子。話題が 1 つも無ければ、足した話題が根になる）。次の順で木を作る。
     1. 「Add topic」→ ラベル Plan（これが根）。
     2. 「Add topic」→ ラベル A（Plan の子になる）。
     3. Plan の行のラベル欄を 1 回クリックしてから「Add topic」→ ラベル B（Plan の子になる）。

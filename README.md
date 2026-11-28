@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw beside the form as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
 
 ---
 
@@ -52,7 +52,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 - State diagram の Choice は Mermaid の記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になります。
 - 手書きの Mermaid（ほかのツールで作った物、GUI で作ったあと手で書き換えた物、ラベルに改行 `<br>` を手で入れた物を含む）は GUI で開けません。コードはそのまま残ります。
 - 引用・コールアウト・リストの中のブロックは、切り出しと開き直しの対象外です。
-- ノートの構造を読むのに 1 秒を超えると、ノートを変えずに「Easy Mermaid could not read the structure of …」で始まる通知を出します。開き直しと切り出しはコマンドを打ったとき、Insert Mermaid diagram は「Insert」を押したとき、開き直しの「Save」を押したとき、部品一覧は部品を選んだとき、切り出しは置き換える直前に起こりえます（「Insert」「Save」のときはモーダルが開いたまま残り、切り出しでは作った部品ノートを消します）。どのくらい大きなノートで起こるかは、まだ測っていません。
+- ノートの構造を読むのに 1 秒を超えたとき（ほかに、エディタが読めないときや、開いている間にノートが差し替わったときも）、ノートを変えずに「Easy Mermaid could not read the structure of …」で始まる通知を出します。開き直しと切り出しはコマンドを打ったとき、Insert Mermaid diagram は「Insert」を押したとき、開き直しの「Save」を押したとき、部品一覧は部品を選んだとき、切り出しは置き換える直前に起こりえます（「Insert」「Save」のときはモーダルが開いたまま残り、切り出しでは作った部品ノートを消します）。どのくらい大きなノートで起こるかは、まだ測っていません。
 - 高さ 560px 未満のウィンドウでも、図とボタンは動かず入力欄だけがスクロールします（1 列のときは図と入力欄が高さを半分ずつ分けます）。図の枠・入力欄 1 行・ボタンも入りきらないほど低いとき（1 列で高さ 400px 前後より下が目安。2 列でもさらに低ければ同じ）だけは、入力欄とボタンに届くよう中身ごとスクロールし、図が画面の外に出ることがあります。
 
 ## 開発
