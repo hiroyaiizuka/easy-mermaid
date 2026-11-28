@@ -22,6 +22,8 @@ export class InsertDiagramModal extends Modal {
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
 	private typeDropdown!: DropdownComponent;
+	/** 種類を替えるかを聞いている間の確認。閉じたらその答えは捨てる。 */
+	private switchConfirm: SwitchTypeModal | null = null;
 	private nodesEl!: HTMLElement;
 	/** 木の行。選んだ行の印を、行を作り直さずに付け替える。 */
 	private readonly nodeRows = new Map<string, HTMLElement>();
@@ -121,6 +123,9 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	onClose(): void {
+		const confirm = this.switchConfirm;
+		this.switchConfirm = null;
+		confirm?.close();
 		this.schedulePreview.cancel();
 		this.tracker?.stop();
 		this.preview.unload();
@@ -134,10 +139,14 @@ export class InsertDiagramModal extends Modal {
 			this.switchType(type);
 			return;
 		}
-		new SwitchTypeModal(this.app, (switched) => {
+		const confirm = new SwitchTypeModal(this.app, (switched) => {
+			if (this.switchConfirm !== confirm) return;
+			this.switchConfirm = null;
 			if (switched) this.switchType(type);
 			else this.typeDropdown.setValue(this.diagram.type);
-		}).open();
+		});
+		this.switchConfirm = confirm;
+		confirm.open();
 	}
 
 	private switchType(type: string): void {
@@ -242,6 +251,7 @@ export class InsertDiagramModal extends Modal {
 					}));
 			if (tree) {
 				this.nodeRows.set(node.id, row.settingEl);
+				row.setClass('easy-mermaid-topic');
 				row.settingEl.setCssProps({ '--easy-mermaid-depth': String(depth) });
 				row.settingEl.toggleClass('is-selected', node.id === this.selectedId);
 				row.settingEl.addEventListener('focusin', () => this.select(node.id));

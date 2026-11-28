@@ -307,6 +307,20 @@ test("asks before switching the diagram type clears the diagram", async ({ obsid
   await type.selectOption("state")
   await expect(modal.getByRole("button", { name: "Add state" }), "nothing to lose, so no question").toBeVisible()
   await expect(confirm).toHaveCount(0)
+
+  // A transition from start to end outlives the last state, and is still something to lose.
+  await modal.getByRole("button", { name: "Add state" }).click()
+  await modal.getByRole("button", { name: "Add transition" }).click()
+  const transition = modal.locator(".easy-mermaid-link")
+  await transition.locator(DROPDOWN).nth(0).selectOption("[*]")
+  await transition.locator(DROPDOWN).nth(2).selectOption("[*]")
+  await modal.locator(".easy-mermaid-node .clickable-icon").click()
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
+  await expect(transition).toHaveCount(1)
+  await type.selectOption("flowchart")
+  await expect(confirm).toContainText("Switching the diagram type clears the current diagram.")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(transition).toHaveCount(1)
 })
 
 /** Adds nodes with these labels and links between them, the way a user would. */
