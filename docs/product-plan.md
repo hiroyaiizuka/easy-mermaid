@@ -76,7 +76,7 @@ Mermaid 記法を書かずに GUI で図を作れて、作った図をレゴブ�
 
 ### Obsidian 側の事実
 
-- ```mermaid のコードブロックは標準で図になる。出典：[Advanced formatting syntax](https://obsidian.md/help/Editing+and+formatting/Advanced+formatting+syntax)
+- Obsidian では、言語を `mermaid` にしたコードブロックが標準で図になる。出典：[Advanced formatting syntax](https://obsidian.md/help/Editing+and+formatting/Advanced+formatting+syntax)
 - API に `loadMermaid(): Promise<any>` がある（Mermaid の global を返す）。読み込み元（同梱かネットワークか）は書かれていない。出典：[loadMermaid](https://docs.obsidian.md/Reference/TypeScript+API/loadMermaid)
 - Canvas の `.canvas` は [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/)。ノードは `id`・`type`・`x`・`y`・`width`・`height` が必須で、`type` は `text`（`text` に Markdown）・`file`（`file` に Vault の中のパス、任意で `subpath`）・`link`・`group`。Mermaid は text ノードに ```mermaid を入れるか、部品ノートを file ノードで置く形が取れる。使い回しの柱に合うのは file ノード（部品ノートを直すと Canvas の図も変わる）。text ノードはコピーなので、元と離れていく。file ノードに `.md` を置けることは仕様に明記がないので、実機で確かめる。
 - Excalidraw プラグイン（[zsviczian/obsidian-excalidraw-plugin](https://github.com/zsviczian/obsidian-excalidraw-plugin)、MIT）の ExcalidrawAutomate に `addMermaid(diagram: string, groupElements?: boolean): Promise<string[] | string>` がある（[ExcalidrawAutomate.d.ts](https://github.com/zsviczian/obsidian-excalidraw-plugin/blob/master/docs/API/ExcalidrawAutomate.d.ts)）。README には「100% ローカルで、通信なしで動く」とある。どの図の種類が線と図形に変わり、どれが画像になるかは未確認。
@@ -111,7 +111,7 @@ MVP に「書く」と「貯めて使い回す」の両方を入れるのは、�
 
 - **図の種類・部品・記法は定義データとして持つ。** 図の種類ごとに「選べる部品（ノードの形、矢印の種類、向きなど）」と「その部品が Mermaid でどう書かれるか」を定義にまとめ、GUI のコードに記法の文字列を埋め込まない。図の種類を足すのは、定義を 1 つ足すことにする。
 - **GUI → Mermaid テキストの生成は 1 か所に寄せる。** GUI は定義に沿った中間の形（図の種類と部品の並び）を作り、Mermaid テキストに直すのは `src/core/` の生成関数 1 つだけ。単体テストはここに集める。
-- **描画エンジンは差し替えられる境界の向こうに置く。** プレビューで図を描く所は「Mermaid テキストを受けて SVG か要素を返す」1 つの口にする。口は非同期（Obsidian 標準の描画が非同期のため。同期の Pele もそのまま包める）にし、新しい描画が始まったら古い結果は捨てる。MVP は Obsidian 標準（`MarkdownRenderer` か `loadMermaid`）をつなぐ。Pele は同じ口に後からつなぐ。
+- **描画エンジンは差し替えられる境界の向こうに置く。** プレビューで図を描く所は「Mermaid テキストを受けて SVG か要素を返す」1 つの口にする。口は非同期（Obsidian 標準の描画が非同期のため。同期の Pele もそのまま包める）にし、新しい描画が始まったら古い結果は捨てる。`MarkdownRenderer` を使うときは描画ごとに `Component` を作り、捨てるときとモーダルを閉じるときに `unload` する。MVP は Obsidian 標準（`MarkdownRenderer` か `loadMermaid`）をつなぐ。Pele は同じ口に後からつなぐ。
 - **保存するのは Mermaid テキストだけ。** どのエンジンで描いても、ノートに残るのは普通の ```mermaid ブロック。
 
 将来の定義として足す候補：Pele の examples にある図の種類は、どれも上流の Mermaid の diagrams フォルダに同じ名前がある（[mermaid-js/mermaid](https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/src/diagrams)、最新は 12.x。確かめたのは種類の名前で、記法の細部は未確認）。ただし Obsidian に同梱の Mermaid は古く、描けない種類がある。
@@ -133,8 +133,8 @@ MVP に「書く」と「貯めて使い回す」の両方を入れるのは、�
 - **Extract Mermaid block to note**
   - カーソルを ```mermaid ブロックの中に置いて実行すると、そのブロックだけが入った部品ノートができる。
   - 元の場所は部品ノートへの埋め込み（頭に `!` が付いたリンク）に置き換わり、読み取りビューと Live Preview で、埋め込みの中に同じ図が描かれる。リンクは Obsidian のリンクの設定に従って作り（`fileManager.generateMarkdownLink` の結果の頭に `!`）、同じ名前のノートが別のフォルダにあっても取り違えない。
-  - 同じ名前の部品ノートがすでにあるときは上書きせず、別の名前で作る。どの OS でもファイル名に使えない文字（`\ / : * ? " < > |`）とリンクを壊す文字（`# ^ [ ]`）は置き換え、Windows の予約名（`CON` など）、先頭の `.`、末尾の `.` と空白も避ける。名前が空になるときは `Mermaid part` に番号を付ける。同じ名前かどうかは大文字と小文字を区別せずに見る。
-  - 扱うのは、Obsidian がノートの最上位の Mermaid の図として描いているブロック（`metadataCache` の sections でコードブロックとして取れる物）だけ。コールアウト・引用・リストの中のブロック、別のコードブロックの中に書かれた ```mermaid の例では、何も変えずに理由を知らせる。
+  - 名前の付け方はオーナーが決める（下の「未確認」）。どの規則になっても、次は守る。同じ名前の部品ノートがすでにあるときは上書きしない（利用者が入力した名前なら聞き直し、自動で付けた名前なら番号を足す）。どの OS でもファイル名に使えない文字（`\ / : * ? " < > |`）とリンクを壊す文字（`# ^ [ ]`）は置き換え、Windows の予約名（`CON` など）、先頭の `.`、末尾の `.` と空白も避ける。名前が空になるときは `Mermaid part` に番号を付ける。同じ名前かどうかは大文字と小文字を区別せずに見る。
+  - 扱うのは、Obsidian がノートの最上位の Mermaid の図として描いているブロックだけ。置き換える直前に、今のエディタのテキストでフェンスの開始と終了の行を確かめ直す（`metadataCache` は編集より遅れることがあるため）。コールアウト・引用・リストの中のブロック、別のコードブロックの中に書かれた ```mermaid の例では、何も変えずに理由を知らせる。
   - ブロックの外で実行すると、何も変えずに理由を知らせる。
 - **Insert Mermaid block from library**
   - 実行すると部品ノートの一覧が出て、選ぶとカーソル位置に埋め込みリンクが入る。一覧に出るのは部品ノートだけ（何を部品ノートとみなすかは、置き場の規則と一緒にオーナーが決める。決まったらここに書く）。
@@ -148,7 +148,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は今はサンプルの `
 
 | 版 | 中身 | 出す前の条件 |
 | --- | --- | --- |
-| 0.1.0 | GUI でフローチャートを挿入、ブロックを部品ノートに切り出す、部品ノートを埋め込む | オーナーが部品ノートの保存形式を決めている。部品ノートの埋め込みで Mermaid が描かれることを、実装の前に実機で確かめてある（切り出しと埋め込みの前提）。`npm run check` と実機 E2E が PASS |
+| 0.1.0（版番号は「未確認」の「版の上げ方」で確定） | GUI でフローチャートを挿入、ブロックを部品ノートに切り出す、部品ノートを埋め込む | オーナーが部品ノートの保存形式を決めている。部品ノートの埋め込みで Mermaid が描かれることを、実装の前に実機で確かめてある（切り出しと埋め込みの前提）。`npm run check` と実機 E2E が PASS |
 | 0.2.0 | Canvas への移植、既存ブロックの GUI 編集、図の種類を増やす | `npm run check` と実機 E2E が PASS |
 | 後回し | Excalidraw への移植、図の一部の切り取り、Pele との連携、AI ファースト | 着手する前に範囲を決め直す |
 
@@ -182,8 +182,9 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は今はサンプルの `
   - ⭐⭐⭐ 置き場は自由、frontmatter（例：`mermaid-part: true`）で見分ける。理由：好きな所に置けるが、ノートに独自の印が残る。
   - ⭐⭐ 元のノートの隣に置く。理由：元との関係は分かりやすいが、部品が Vault 中に散らばり「貯める」感じが出にくい。
 - **Pele をどう使うか**（どれを選んでも、標準の描画を変えるときは設定の opt-in にする。AGENTS.md の約束）
-  - ⭐⭐⭐⭐ GUI のプレビューだけに使い、ノートの描画は標準のまま。理由：標準の描画を壊さずに Pele の速さと表現を GUI で使える。
-  - ⭐⭐⭐ 設定で opt-in すると、ノートの描画も Pele に置き換える。理由：Pele の表現がノートでも見えるが、標準がすでに Pele なら不要。
+  - ⭐⭐⭐⭐ 先に、標準の描画がすでに Pele かを確かめてから決める。理由：標準が Pele なら、何もしなくても Pele の表現がノートで描け、下の 2 つは要らない。
+  - ⭐⭐⭐ 設定で opt-in すると、プレビューとノートの両方を Pele で描く。理由：Pele の表現がプレビューとノートで同じに見えるが、標準の描画との二重持ちになる。
+  - ⭐⭐ GUI のプレビューだけに使い、ノートの描画は標準のまま。理由：標準を変えずに済むが、Pele は配置と見た目が違い、同梱の Mermaid で描けない種類もあるので、プレビューとノートの見た目がずれる。
   - ⭐⭐ 使わない。理由：作る物は減るが、オーナーの狙い（Pele の表現を手書きせずに使う）から遠のく。
 - **MVP の図の種類**
   - ⭐⭐⭐⭐ フローチャートだけ。理由：定義データの形を 1 種類で固め、2 種類目は定義を足すだけで済むか確かめられる。
