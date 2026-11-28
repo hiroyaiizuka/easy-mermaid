@@ -12,7 +12,10 @@ export interface Insertion {
 
 interface Fence {
 	marker: string;
+	/** 行頭（引用の `>` の後ろ）から測ったフェンスの字下げ。リスト記号の幅も含む。 */
 	indent: number;
+	/** リスト項目の行で開いたフェンスなら、その項目の中身の桁。これより浅い行が来たら項目と一緒に終わる。 */
+	listContent: number | null;
 	depth: number;
 	line: number;
 }
@@ -21,7 +24,7 @@ const QUOTE_PREFIX = /^(?:[ \t]*>[ \t]?)+/;
 // 開くフェンスの字下げはいくつでも許す（リストの下に字下げしたフェンスも拾い、取りこぼすよりは外に出す側に倒す）。
 const OPENING_FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const CLOSING_FENCE = /^(\s*)(`{3,}|~{3,})\s*$/;
-const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/;
+const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])[ \t]+/;
 const FRONTMATTER_END = /^---\s*$/;
 
 /**
@@ -70,7 +73,7 @@ function outsideCodeAndFrontmatter(lines: readonly string[], cursor: Position): 
 
 /**
  * カーソルがコードブロックの中（開くフェンスの行を含む）なら、閉じるフェンスの行末を返す。
- * 閉じるフェンスの無いブロック（ノートの終わりか、引用の終わりまで続く。CommonMark）なら、開くフェンスの前に出す。
+ * 閉じるフェンスの無いブロック（ノートの終わりか、引用・リスト項目の終わりまで続く。CommonMark）なら、開くフェンスの前に出す。
  */
 function outsideCodeBlock(lines: readonly string[], cursor: Position, start: number): Position {
 	let open: Fence | null = null;
@@ -79,7 +82,7 @@ function outsideCodeBlock(lines: readonly string[], cursor: Position, start: num
 		const prefix = quotePrefix(line);
 		const body = line.slice(prefix.length);
 		const depth = prefix.split('>').length - 1;
-		if (open !== null && depth < open.depth) {
+		if (open !== null && endsContainer(body, depth, open)) {
 			if (i > cursor.line) return { line: open.line, ch: 0 };
 			open = null;
 		}
@@ -95,10 +98,24 @@ function outsideCodeBlock(lines: readonly string[], cursor: Position, start: num
 }
 
 function openingFence(body: string, depth: number, line: number): Fence | null {
-	const [, indent = '', marker, info = ''] = body.replace(LIST_MARKER, '').match(OPENING_FENCE) ?? [];
+	const listMarker = body.match(LIST_MARKER)?.[0] ?? '';
+	const [, spaces = '', marker, info = ''] = body.slice(listMarker.length).match(OPENING_FENCE) ?? [];
 	// バッククォートのフェンスの後ろにバッククォートがあれば、行頭のインラインコード（CommonMark）。
 	if (!marker || (marker.startsWith('`') && info.includes('`'))) return null;
-	return { marker, indent: indent.length, depth, line };
+	return {
+		marker,
+		indent: listMarker.length + spaces.length,
+		listContent: listMarker ? listMarker.length : null,
+		depth,
+		line,
+	};
+}
+
+/** 引用が浅くなるか、リスト項目より浅い行が来たら、その中で開いたフェンスも終わる。 */
+function endsContainer(body: string, depth: number, open: Fence): boolean {
+	if (depth < open.depth) return true;
+	if (open.listContent === null || !body.trim()) return false;
+	return body.length - body.trimStart().length < open.listContent;
 }
 
 function closes(body: string, depth: number, open: Fence): boolean {

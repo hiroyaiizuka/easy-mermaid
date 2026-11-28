@@ -52,6 +52,17 @@ describe('planInsertion', () => {
 		expect(plan('- item\n- ```js\n  const a = 1;\n  ```\nafter', 2, 14)).toEqual({ ...at(3, 5), text: `\n\n${BLOCK}` });
 	});
 
+	it('closes a list item code block at its content column, however deep the item is', () => {
+		const nested = ['- a', '  - ```js', '    code', '    ```', '', 'end'].join('\n');
+		expect(plan(nested, 5, 3)).toEqual({ ...at(5, 3), text: `\n\n${BLOCK}` });
+		expect(plan(nested, 2, 4), 'inside it').toEqual({ ...at(3, 7), text: `\n\n${BLOCK}` });
+		expect(plan(['10. ```js', '    code', '    ```', '', 'end'].join('\n'), 4, 3)).toEqual({ ...at(4, 3), text: `\n\n${BLOCK}` });
+	});
+
+	it('ends a list item code block where the list item ends', () => {
+		expect(plan(['- ```js', '  code', '', 'para', 'end'].join('\n'), 4, 3)).toEqual({ ...at(4, 3), text: `\n\n${BLOCK}` });
+	});
+
 	it('ends a quoted code block where the quote ends', () => {
 		expect(plan('> ```js\n> code\n\nAfter text', 3, 10)).toEqual({ ...at(3, 10), text: `\n\n${BLOCK}` });
 		expect(plan('> ```js\n> code\n\nAfter text', 1, 2), 'inside it').toEqual({
