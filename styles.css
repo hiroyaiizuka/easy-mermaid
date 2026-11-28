@@ -1,7 +1,7 @@
 /* プラグインの CSS。セレクタはプラグイン固有のクラスで包む（Obsidian 本体のクラスを上書きしない）。 */
 
-/* モーダルの大きさは Obsidian の .modal が読む変数を、このモーダルの中でだけ変える。 */
-.easy-mermaid-modal {
+/* モーダルの大きさは Obsidian の .modal が読む変数を、このモーダルの中でだけ変える。スマートフォンは Obsidian の全画面のまま。 */
+body:not(.is-phone) .easy-mermaid-modal {
 	--dialog-width: min(90vw, 1200px);
 	--dialog-max-width: 90vw;
 	--dialog-max-height: 90vh;
@@ -10,6 +10,7 @@
 
 .easy-mermaid-modal .modal-content {
 	display: flex;
+	flex-direction: column;
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow: hidden;
@@ -51,7 +52,7 @@
 	container-type: size;
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
+	justify-content: safe center;
 }
 
 /* 狭い画面では 1 列にし、図をタイトルの直下に置く。 */
@@ -67,8 +68,26 @@
 	}
 }
 
+/* 低い画面では図とボタンを固定しきれないので、モーダルの中身ごとスクロールさせる。 */
+@media (height < 560px) {
+	.easy-mermaid-modal .modal-content {
+		overflow-y: auto;
+	}
+
+	.easy-mermaid-modal .easy-mermaid-layout {
+		flex: none;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 240px auto auto;
+		grid-template-areas:
+			"preview"
+			"form"
+			"actions";
+		row-gap: var(--size-4-3);
+	}
+}
+
 /* 図は枠に収める。Pele の SVG は幅を枠に合わせて縮めるが、高さには上限が無い。 */
-.easy-mermaid-modal .easy-mermaid-preview svg {
+.easy-mermaid-modal .easy-mermaid-preview .mermaid > svg {
 	display: block;
 	margin-inline: auto;
 	max-width: 100%;

@@ -47,11 +47,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   const insert = modal.getByRole("button", { name: "Insert", exact: true })
   await expect(insert, "nothing to insert without a node").toBeDisabled()
 
-  await modal.getByRole("button", { name: "Add node" }).click()
-  await modal.getByRole("button", { name: "Add node" }).click()
-  await modal.locator(".easy-mermaid-node input[type=text]").nth(0).fill("Start")
-  await modal.locator(".easy-mermaid-node input[type=text]").nth(1).fill("Done")
-  await modal.getByRole("button", { name: "Add link" }).click()
+  await buildDiagram(modal, ["Start", "Done"], [[0, 1]])
   await modal.locator(`.easy-mermaid-link ${DROPDOWN}`).nth(1).selectOption("dotted")
   await modal.locator(".easy-mermaid-link input[type=text]").fill("go")
 
@@ -141,6 +137,12 @@ test("keeps the preview and the Insert button in view without scrolling", async 
     expect(rect.y, `${name} top`).toBeGreaterThanOrEqual(0)
     expect(rect.y + rect.height, `${name} bottom`).toBeLessThanOrEqual(viewport.height)
     expect(rect.x + rect.width, `${name} right`).toBeLessThanOrEqual(viewport.width)
+    const onTop = await locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      return !!hit && (el === hit || el.contains(hit))
+    })
+    expect(onTop, `${name} is not covered or clipped`).toBe(true)
   }
   expect(await modal.evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
 })
