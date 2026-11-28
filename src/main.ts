@@ -1,11 +1,12 @@
-import { Editor, Plugin } from 'obsidian';
-import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings } from './settings';
+import { Editor, MarkdownFileInfo, MarkdownView, Modal, Plugin } from 'obsidian';
+import { extractBlockAtCursor, insertFromLibrary } from './parts';
+import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, partsFolderOf } from './settings';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
 // main.ts は登録とライフサイクルだけ。機能は src/ の下のモジュールに置く。
 export default class EasyMermaidPlugin extends Plugin {
 	settings!: EasyMermaidSettings;
-	private openModal: InsertDiagramModal | null = null;
+	private openModal: Modal | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -16,16 +17,42 @@ export default class EasyMermaidPlugin extends Plugin {
 			id: 'insert-diagram',
 			name: 'Insert Mermaid diagram',
 			editorCallback: (editor: Editor) => {
-				this.openModal?.close();
-				const modal = new InsertDiagramModal(this.app, editor, this.settings.defaultDirection, () => {
-					if (this.openModal === modal) this.openModal = null;
-				});
-				this.openModal = modal;
-				modal.open();
+				this.showModal((onClosed) => new InsertDiagramModal(this.app, editor, this.settings.defaultDirection, onClosed));
+			},
+		});
+
+		this.addCommand({
+			id: 'extract-block',
+			name: 'Extract Mermaid block to note',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				extractBlockAtCursor(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
+			},
+		});
+
+		this.addCommand({
+			id: 'insert-from-library',
+			name: 'Insert Mermaid block from library',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				insertFromLibrary(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
 			},
 		});
 
 		this.addSettingTab(new EasyMermaidSettingTab(this.app, this));
+	}
+
+	/** 設定タブは入力をそのまま書くので、使うときに整える。 */
+	private get partsFolder(): string {
+		return partsFolderOf(this.settings.partsFolder);
+	}
+
+	/** 開いているモーダルは 1 つだけにし、プラグインを止めたときに閉じられるよう覚えておく。 */
+	private showModal(create: (onClosed: () => void) => Modal): void {
+		this.openModal?.close();
+		const modal = create(() => {
+			if (this.openModal === modal) this.openModal = null;
+		});
+		this.openModal = modal;
+		modal.open();
 	}
 
 	async loadSettings() {
