@@ -33,3 +33,22 @@ export function escapeText(label: string): string {
 export function quoteLabel(label: string): string {
 	return `"${escapeEntities(label)}"`;
 }
+
+// 生成が出す文字参照（`#quot;` と `#数字;`）と、改行の `<br>`。
+const ESCAPED = /#(?:quot|(\d{1,7}));|<br>/g;
+const isScalar = (code: number) => code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+
+/** escapeText・quoteLabel の逃がしを戻す。文字にならない参照はそのまま残す（生成し直すと食い違うので、読み取りが断る）。 */
+export function unescapeText(text: string): string {
+	return text.replace(ESCAPED, (match, code?: string) => {
+		if (match === '<br>') return '\n';
+		if (code === undefined) return '"';
+		return isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : match;
+	});
+}
+
+/** quoteLabel が書いた `"…"` の中身を戻す。引用符で囲まれていなければ null。 */
+export function unquoteLabel(quoted: string): string | null {
+	const inner = quoted.match(/^"([^"]*)"$/)?.[1];
+	return inner === undefined ? null : unescapeText(inner);
+}

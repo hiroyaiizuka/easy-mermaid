@@ -3,7 +3,7 @@ import { PLUGIN_ID } from "../obsidian/paths"
 
 // The command IDs the plugin registers. Once released they are stable API:
 // add to this list, never rename. Keep it in sync with src/.
-const COMMAND_IDS = ["insert-diagram", "extract-block", "insert-from-library"].map((id) => `${PLUGIN_ID}:${id}`)
+const COMMAND_IDS = ["insert-diagram", "extract-block", "edit-block", "insert-from-library"].map((id) => `${PLUGIN_ID}:${id}`)
 
 test("loads the plugin outside restricted mode", async ({ obsidian }) => {
   const state = await obsidian.page.evaluate((id) => ({

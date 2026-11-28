@@ -125,6 +125,12 @@ describe('defaultPartName', () => {
 		expect(defaultPartName('stateDiagram\n  state n1 <<choice>>\n  state "Paid" as n2')).toBe('Paid');
 	});
 
+	it('uses the label of the root of a mind map the GUI made', () => {
+		expect(defaultPartName('mindmap\n    n1(-"Plan: Q1"-)\n      n2["Hire"]')).toBe('Plan- Q1');
+		expect(defaultPartName('mindmap\n    n1((" "))\n      n2["Hire"]'), 'a blank root').toBe('Hire');
+		expect(defaultPartName('mindmap\n  root((Hand))\n    Child'), 'a hand-written mind map').toBeNull();
+	});
+
 	it('has no name when no node has a label, or the diagram is one it cannot read', () => {
 		expect(defaultPartName('flowchart LR\n  A --> B')).toBeNull();
 		expect(defaultPartName('sequenceDiagram\n  Alice->>Bob: Hi (there)')).toBeNull();

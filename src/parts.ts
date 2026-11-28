@@ -3,7 +3,7 @@ import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Noti
 import { planEmbedInsertion } from './core/embed';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
-import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
+import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
 import { PartNameModal } from './ui/part-name-modal';
@@ -13,15 +13,6 @@ export type OpenModal = (create: (onClosed: () => void) => Modal) => void;
 
 /** コマンドを実行したエディタの持ち主。別のノートに切り替わると `file` が変わる。 */
 type NoteView = MarkdownView | MarkdownFileInfo;
-
-const MISSING_MESSAGES: Record<MissingReason, string> = {
-	'outside': 'Put the cursor inside a ```mermaid block to extract it.',
-	'code': 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
-	'container': 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
-	'unclosed': 'This ```mermaid block has no closing fence. Close it, then extract it.',
-	'comment': 'The cursor is inside a %% comment, which reading view doesn\'t draw. Nothing was changed.',
-	'other-block': 'The editor reads this part of the note as frontmatter, math, or HTML (an unclosed one runs to the end of the note), not as a ```mermaid block. Nothing was changed.',
-};
 
 /** 切り出すと決めたブロックと、そのとき読んだノート。置き換える直前の確かめ直しに使う。 */
 interface Picked {
@@ -46,7 +37,7 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, s
 	}
 	const lookup = findMermaidBlock(note.lines, note.structure, editor.getCursor().line);
 	if (!lookup.found) {
-		new Notice(MISSING_MESSAGES[lookup.reason]);
+		new Notice(missingBlockMessage(lookup.reason, 'extract'));
 		return;
 	}
 	const { block } = lookup;

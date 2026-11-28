@@ -1,3 +1,5 @@
+import { parseMermaid } from './parse';
+
 /** 名前が空のときの名前。後ろに番号を付けて使う。 */
 export const FALLBACK_PART_NAME = 'Mermaid part';
 /** 名前の UTF-8 のバイト数の上限。ファイル名の上限（多くのファイルシステムで 255 バイト）に `.md` と余裕を残す。 */
@@ -82,8 +84,14 @@ const decodeLabel = (label: string) => label
 	.replace(ENTITY, (entity, code?: string) => (code === undefined ? '"' : isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : entity))
 	.replace(/<br\s*\/?>/gi, ' ');
 
-/** 最初のノードのラベルから作った既定の名前（フローチャート・シーケンス図・状態遷移図）。ラベルが無いか、読めない図なら null。 */
+/**
+ * 最初のノード（マインドマップでは根）のラベルから作った既定の名前。ラベルが空ならその次のノード。
+ * GUI が作った図は読み取り（parse.ts）の結果から、手書きの図はフローチャート・シーケンス図・状態遷移図の行から拾う。
+ * 名前になるラベルが無いか、読めない図なら null。
+ */
 export function defaultPartName(source: string): string | null {
+	const diagram = parseMermaid(source);
+	if (diagram) return firstName(diagram.nodes.map((node) => node.label));
 	// Mermaid の frontmatter（`---`〜`---`）と、`%%` で始まるコメント・設定の行は飛ばす。
 	const lines = withoutFrontmatter(source.split('\n')).filter((line) => line.trim() && !MERMAID_COMMENT.test(line));
 	const [first = '', ...rest] = lines;
@@ -96,6 +104,14 @@ export function defaultPartName(source: string): string | null {
 		const match = line.match(named?.node ?? NODE_WITH_LABEL);
 		const label = named ? (match?.[2] ?? match?.[1]) : (match?.[1] ?? match?.[2]);
 		const name = label === undefined ? null : toPartName(decodeLabel(label));
+		if (name) return name;
+	}
+	return null;
+}
+
+function firstName(labels: readonly string[]): string | null {
+	for (const label of labels) {
+		const name = toPartName(label);
 		if (name) return name;
 	}
 	return null;
