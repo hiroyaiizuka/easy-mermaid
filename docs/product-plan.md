@@ -165,9 +165,9 @@ MVP のマインドマップに入れなかった記法（同じ定義に足す�
 
 ## 受入条件（0.1.0）
 
-4 コマンドとも実装済み。名前と ID は 0.1.0 で出す物で、出した後は ID を変えない（AGENTS.md の「触らないもの」）。
+4 コマンドとも実装済み。コマンド ID は 0.1.0 を出すと変えられなくなる（AGENTS.md の「触らないもの」）ので、タグを打つ前に本人が今の 4 つ（`insert-diagram`・`extract-block`・`edit-block`・`insert-from-library`）でよいかを確かめる。
 
-- **Insert Mermaid diagram**（ID `insert-diagram`。PR #4・#8・#9・#11）
+- **Insert Mermaid diagram**（ID `insert-diagram`。PR #4・#7・#8・#9・#11・#12）
   - ノートを開いてコマンドを実行すると、モーダルが開く。フローチャートの向きとノード・矢印を、記法を打たずに選べる。
   - 「Diagram type」で Sequence diagram を選ぶと、「Direction」の行が消え、参加者（箱 `participant`／人型 `actor`）とメッセージ（6 種：実線矢印 `->>`・点線矢印 `-->>`・実線 `->`・点線 `-->`・× 付き `-x`・非同期 `-)`、ラベル）を組める。プレビューに図が出て、挿入した ```mermaid ブロックは閲覧モードで Obsidian 標準（Pele）が描く。
   - State diagram を選ぶと、向き（4 種）、状態（普通 `state "名前" as id`／choice `<<choice>>`）、遷移（ラベル、始点 `Start [*]`・終点 `End [*]`）を組める。プレビューに図が出て、挿入したブロックは閲覧モードで描かれる。
@@ -215,7 +215,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 | 0.2.0 | 下の表 | `npm run check` と実機 E2E が PASS |
 | 後回し | Excalidraw への移植、図の一部の切り取り、AI ファースト | 着手する前に範囲を決め直す |
 
-0.2.0 に残す物（記法の細部は「Pele に広げる余地を残す設計」の候補の一覧。そこにあって下の表に無い物（`autonumber`・fork／join・状態遷移図の `note`・マインドマップのクラスと Markdown 文字列）は、入れる版をまだ決めていない）：
+0.2.0 に残す物（2026-11-29 に開発マスターが並べた候補。入れるかと順番は、それぞれのチケットで決める。記法の細部は「Pele に広げる余地を残す設計」の候補の一覧。そこにあって下の表に無い物（`autonumber`・fork／join・状態遷移図の `note`・マインドマップのクラスと Markdown 文字列）は、入れる版をまだ決めていない）：
 
 | 分け | 中身 |
 | --- | --- |

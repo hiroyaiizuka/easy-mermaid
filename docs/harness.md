@@ -54,7 +54,7 @@
    cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/
    ```
 3. Obsidian で「別の保管庫を開く」→「保管庫としてフォルダを開く」→ `test-vault` を選ぶ。
-4. 設定 → コミュニティプラグイン →「制限モードをオフ」→ Easy Mermaid を有効にする。
+4. 設定 → コミュニティプラグイン →「制限モードをオフ」→ Easy Mermaid を有効にする（インストール済みの一覧に出なければ、再読み込みのボタンを押す）。
    - 見える物：設定に Easy Mermaid の項目があり、「Default direction」（既定 Top to bottom）と「Parts folder」（既定 `Mermaid`）が並ぶ。
 
 #### GUI で図を作る（3 分）
@@ -115,9 +115,11 @@
 
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
-- タグにするコミットを 1 つ決め、SHA を控える。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA（その SHA のビルドで確認を通した物）。2 回目からは `git fetch origin && git rev-parse origin/main`。
+- 最初に `git fetch origin` で origin/main を最新にする。
+- タグにするコミットを 1 つ決め、SHA を控える。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA（その SHA のビルドで確認を通した物）。2 回目からは `git rev-parse origin/main`。
 - その SHA が origin/main に入っている（`git merge-base --is-ancestor <SHA> origin/main` が成功する）。
-- その SHA で、CI の `check` と `e2e` が緑（`gh run list --commit <SHA>`）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、cancelled なら `gh run rerun <run-id>` で回し直し、緑になってから打つ。
+- main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success で、その中の `check` と `e2e` の両方のジョブが緑。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、cancelled なら `gh run rerun <run-id>` で回し直し、緑になってから打つ。
+- コマンド ID を本人が確かめた（0.1.0 のとき。`docs/product-plan.md` の「受入条件（0.1.0）」の頭）。
 
 最初のリリース（0.1.0）だけ：
 
