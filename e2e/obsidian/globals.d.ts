@@ -18,7 +18,7 @@ interface E2EObsidianApp {
     create(path: string, data: string): Promise<unknown>
     createFolder(path: string): Promise<unknown>
   }
-  /** Per-vault localStorage (the key is prefixed with the app ID). */
+  /** localStorage scoped to this vault: the key is prefixed with the vault's appId. */
   saveLocalStorage(key: string, value: unknown): void
   workspace: {
     layoutReady: boolean

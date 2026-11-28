@@ -4,13 +4,16 @@ import { expect, test } from "../fixtures"
 // The premise of "extract a block to a part note and embed it elsewhere":
 // Obsidian draws the part note's ```mermaid block wherever the note is
 // embedded, and in Canvas. Nothing here calls the plugin; it pins down how
-// Obsidian itself behaves, so an Obsidian update that breaks it shows up here.
+// Obsidian itself behaves. It runs on the pinned OBSIDIAN_VERSION
+// (e2e/obsidian/paths.ts), so it watches whichever engine that version ships.
 
 const PART = "Parts/Part.md"
 const DIAGRAM = "```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n"
+// A text line comes first so the cursor, which opens on line 1, does not sit on
+// the embed and make Live Preview show its source instead.
 const HOSTS = {
-  wikilink: { path: "Host wikilink.md", body: "![[Part]]\n" },
-  "markdown link": { path: "Host markdown link.md", body: "![](Parts/Part.md)\n" },
+  wikilink: { path: "Host wikilink.md", body: "Host\n\n![[Part]]\n" },
+  "markdown link": { path: "Host markdown link.md", body: "Host\n\n![](Parts/Part.md)\n" },
 }
 const CANVAS = {
   path: "Board.canvas",
@@ -39,13 +42,14 @@ async function seedVault(page: Page): Promise<void> {
   )
 }
 
-/** Opens `file` in a new tab and waits until a diagram is drawn under `scope`. */
-async function openAndReadDiagrams(
+/** Opens `file` in a new tab and waits until the diagrams drawn under `scope` are `expected`. */
+async function expectDiagrams(
   page: Page,
   file: string,
   state: Record<string, unknown>,
   scope: string,
-): Promise<string[]> {
+  expected: string[],
+): Promise<void> {
   await page.evaluate(
     async ({ file, state }) => {
       const leaf = window.app.workspace.getLeaf("tab")
@@ -55,53 +59,41 @@ async function openAndReadDiagrams(
     },
     { file, state },
   )
-  const read = () =>
-    page.evaluate(
-      (scope) =>
-        Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(`${scope} svg[aria-roledescription]`) ?? [])
-          // Mermaid 11 calls a flowchart "flowchart-v2"; Pele calls it "flowchart".
-          .map((svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""))
-          .sort(),
-      scope,
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (scope) =>
+          Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(`${scope} svg[aria-roledescription]`) ?? [])
+            // Mermaid 11 calls a flowchart "flowchart-v2"; Pele calls it "flowchart".
+            .map((svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""))
+            .sort(),
+        scope,
+      ),
     )
-  await expect.poll(async () => (await read()).length).toBeGreaterThan(0)
-  return read()
+    .toEqual(expected)
 }
 
 for (const [name, host] of Object.entries(HOSTS)) {
   test(`draws an embedded part note's diagram (${name}, reading view)`, async ({ obsidian }) => {
     await seedVault(obsidian.page)
-    const shown = await openAndReadDiagrams(
-      obsidian.page,
-      host.path,
-      { mode: "preview" },
-      ".markdown-reading-view .internal-embed",
-    )
-    expect(shown).toEqual(["flowchart"])
+    await expectDiagrams(obsidian.page, host.path, { mode: "preview" }, ".markdown-reading-view .internal-embed", [
+      "flowchart",
+    ])
   })
 
   test(`draws an embedded part note's diagram (${name}, Live Preview)`, async ({ obsidian }) => {
     await seedVault(obsidian.page)
-    const shown = await openAndReadDiagrams(
+    await expectDiagrams(
       obsidian.page,
       host.path,
       { mode: "source", source: false },
       ".markdown-source-view .internal-embed",
+      ["flowchart"],
     )
-    expect(shown).toEqual(["flowchart"])
   })
 }
 
 test("draws Mermaid in a Canvas file node and a text node", async ({ obsidian }) => {
   await seedVault(obsidian.page)
-  await openAndReadDiagrams(obsidian.page, CANVAS.path, {}, ".canvas-node")
-  await expect
-    .poll(() =>
-      obsidian.page.evaluate(() =>
-        Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(".canvas-node svg[aria-roledescription]") ?? [])
-          .map((svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""))
-          .sort(),
-      ),
-    )
-    .toEqual(["flowchart", "flowchart"])
+  await expectDiagrams(obsidian.page, CANVAS.path, {}, ".canvas-node", ["flowchart", "flowchart"])
 })

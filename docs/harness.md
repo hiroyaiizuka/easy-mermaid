@@ -9,7 +9,7 @@
 | 型 | `npm run typecheck` | CI | `src/` と `e2e/` |
 | 単体 | `npm test` | CI | vitest。`obsidian` は `tests/obsidian-stub.ts` に差し替え |
 | 審査の再現 | `npm run review:obsidian` | CI、リリース前 | Obsidian の自動審査（manifest・LICENSE・依存・CSS） |
-| 実機 E2E | `npm run test:e2e` | CI（e2e ジョブ）、クラウドのセッション | 本物の Obsidian 1.13.7 で起動・コマンド・設定 |
+| 実機 E2E | `npm run test:e2e` | CI（e2e ジョブ）、クラウドのセッション | 本物の Obsidian 1.13.7 で起動・コマンド・設定と、埋め込み・Canvas の Mermaid の描画 |
 
 `npm run check` は上から「審査の再現」までを順に回す。
 
