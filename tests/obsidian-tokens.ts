@@ -737,12 +737,96 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
-		{ text: '---\ntitle: a\n\ntags: b\n---\nbody', tokens: [] },
-		{ text: '- > quote', tokens: [] },
-		{ text: 'quote', tokens: [] },
-		{ text: '> ---\n> text', tokens: [] },
-		{ text: '---\ntext', tokens: [] },
-		{ text: '    a\n\n    b', tokens: [] },
-		{ text: '```\ncode\n', tokens: [] },
+		{
+			text: '---\ntitle: a\n\ntags: b\n---\nbody',
+			tokens: [
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'atom_hmd-frontmatter@0-5',
+					'hmd-frontmatter_meta@5-7',
+					'hmd-frontmatter@7-8',
+				],
+				[],
+				[
+					'atom_hmd-frontmatter@0-4',
+					'hmd-frontmatter_meta@4-6',
+					'hmd-frontmatter@6-7',
+				],
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[],
+			],
+		},
+		{
+			text: '- > quote',
+			tokens: [
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-9',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-9',
+				],
+			],
+		},
+		{
+			text: 'quote',
+			tokens: [
+				[],
+			],
+		},
+		{
+			text: '> ---\n> text',
+			tokens: [
+				[
+					'HyperMD-hr_HyperMD-hr-bg_HyperMD-quote_HyperMD-quote-1@0-5',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'hr@2-5',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-6',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'quote_quote-1@2-6',
+				],
+			],
+		},
+		{
+			text: '---\ntext',
+			tokens: [
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'hmd-frontmatter@0-4',
+				],
+			],
+		},
+		{
+			text: '    a\n\n    b',
+			tokens: [
+				[
+					'hmd-indented-code_inline-code@4-5',
+				],
+				[],
+				[
+					'hmd-indented-code_inline-code@4-5',
+				],
+			],
+		},
+		{
+			text: '```\ncode\n',
+			tokens: [
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-4',
+					'hmd-codeblock@0-4',
+				],
+				[],
+			],
+		},
 	],
 };

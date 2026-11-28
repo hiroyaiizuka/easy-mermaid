@@ -165,8 +165,7 @@ function readQuote(
 		// 印の無い行（引用の続きとして読まれる怠惰な行）は外す物が無い。新しい行には、前の行と同じ印を付ける。
 		const strip = at === -1 ? 0 : at + 1 + (/[ \t]/.test(text[at + 1] ?? '') ? 1 : 0);
 		strips.push(strip);
-		// 引用の前にあるリストの記号（`- > `）は、新しい行では空白にする。
-		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : text.slice(0, strip).replace(/[^\s>]/g, ' '));
+		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : text.slice(0, strip));
 	}
 	const inner = lines.map((text, k) => text.slice(strips[k]));
 	const structure = read(inner, parse(inner), parse, true);

@@ -30,11 +30,13 @@ describe('readStructure', () => {
 	it('reads the frontmatter, which runs to the end of the note when it never closes', () => {
 		expect(read('---\ntags: a\n---\nbody')).toEqual({ regions: [region([0, 0], [2, 3])], containers: none(4) });
 		expect(read('---\nnot frontmatter\nmore').regions).toEqual([region([0, 0], [2, 4], false)]);
+		expect(read('---\ntitle: a\n\ntags: b\n---\nbody').regions, 'a blank line inside it').toEqual([region([0, 0], [4, 3])]);
 	});
 
 	it('reads fenced code blocks, open or closed', () => {
 		expect(read('```js\ncode\n```\nafter').regions).toEqual([region([0, 0], [2, 3])]);
 		expect(read('```\nunclosed\n\nmore').regions).toEqual([region([0, 0], [3, 4], false)]);
+		expect(read('```\ncode\n').regions, 'ending on a blank line').toEqual([region([0, 0], [2, 0], false)]);
 	});
 
 	it('reads math and comment blocks, open or closed', () => {
@@ -61,6 +63,7 @@ describe('readStructure', () => {
 		expect(read('Para\n\n    indented code\n\n    more indented\n\nafter').regions, 'a blank line inside it').toEqual([
 			region([2, 0], [4, 17]),
 		]);
+		expect(read('    a\n\n    b').regions, 'at the start of the note').toEqual([region([0, 0], [2, 5])]);
 		expect(read('Text\n    not code (lazy)').regions, 'a paragraph continuation').toEqual([]);
 		expect(read('| a | b |\n| - | - |\n| 1 | 2 |\n\nafter').regions).toEqual([region([0, 0], [2, 9])]);
 	});
@@ -167,6 +170,14 @@ describe('readStructure', () => {
 		});
 	});
 
+	it('reads no frontmatter at the top of a quote', () => {
+		expect(read('> ---\n> text')).toEqual({ regions: [], containers: [c('> ', 0, 2), c('> ', 0, 2)] });
+	});
+
+	it('takes a quote marker after a list marker as text, as the editor does', () => {
+		expect(read('- > quote')).toEqual({ regions: [], containers: [c('', 2, 2)] });
+	});
+
 	it('keeps the quote markers as written', () => {
 		expect(read('>quote\n>\n> | t | u |\n> | - | - |')).toEqual({
 			regions: [region([2, 2], [3, 11])],
@@ -186,6 +197,10 @@ describe('planInsertion on a recorded note', () => {
 			to: { line: 1, ch: 0 },
 			text: '  ```mermaid\n  flowchart TB\n  ```',
 		});
+	});
+
+	it('goes before a code block that never closes, even from the end of the note', () => {
+		expect(insert('```\ncode\n', 2, 0)).toEqual({ from: { line: 0, ch: 0 }, to: { line: 0, ch: 0 }, text: `${BLOCK}\n\n` });
 	});
 
 	it('goes after the math block in a list item and stays in the item', () => {
