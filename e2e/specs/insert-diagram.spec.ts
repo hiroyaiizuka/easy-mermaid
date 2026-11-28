@@ -585,3 +585,12 @@ test("is offered in the command palette only while a note is open in an editor",
   await expect.poll(() => page.evaluate(() => window.app.workspace.activeEditor?.editor === undefined)).toBe(true)
   expect(ours(await paletteSuggestions(page, "Insert Mermaid diagram"))).toEqual([])
 })
+
+test("says where the diagram went when it had to go above an unclosed HTML element far from the cursor", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "text <div>open\n\na\n\nb\n\nc\n", { line: 6, ch: 1 })
+  await insertOneNode(page, await openModal(page))
+  await expect(page.locator(".notice", { hasText: "Inserted the diagram above the unclosed HTML element" })).toBeVisible()
+  const text = (await editorText(page)) ?? ""
+  expect(text.indexOf("```mermaid"), "the diagram is above the element").toBeLessThan(text.indexOf("<div>"))
+})

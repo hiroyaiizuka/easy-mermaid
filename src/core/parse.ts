@@ -2,8 +2,8 @@ import type { Diagram, DiagramDefinition, DiagramLink, DiagramNode, GraphDefinit
 import { DIAGRAMS } from './diagrams';
 import { generateMermaid, INDENT, TREE_INDENT } from './generate';
 
-/** 自分が振るノードの id（`n1`, `n2`…）。 */
-const NODE_ID = /^n[1-9]\d*$/;
+/** 自分が振るノードの id（`n1`, `n2`…）。番号は、GUI が数として足していける桁まで。 */
+const NODE_ID = /^n[1-9]\d{0,8}$/;
 
 /**
  * このプラグインの GUI が作った Mermaid テキスト（generateMermaid の出力）を、GUI の中間の形に戻す。
@@ -27,7 +27,7 @@ function parseAs(definition: DiagramDefinition, lines: readonly string[]): Diagr
 		if (!body.every((line) => line.startsWith(INDENT))) return null;
 		const rest = body.map((line) => line.slice(INDENT.length));
 		const parts = definition.structure === 'tree' ? parseTree(definition, rest) : parseGraph(definition, rest);
-		return parts && { type: definition.id, direction, ...parts };
+		return parts && singleLine(parts) ? { type: definition.id, direction, ...parts } : null;
 	}
 	return null;
 }
@@ -46,8 +46,6 @@ function parseGraph(definition: GraphDefinition, lines: readonly string[]): Part
 		}
 		const link = parseLink(definition, line);
 		if (!link) return null;
-		// ラベルの欄は 1 行なので、改行（`<br>`）のあるラベルは GUI が書かない。
-		if (link.label.includes('\n')) return null;
 		links.push(link);
 	}
 	if (!hasOwnIds(nodes)) return null;
@@ -96,13 +94,14 @@ function parseLink(definition: GraphDefinition, line: string): DiagramLink | nul
 	return null;
 }
 
-/**
- * ノードが 1 つ以上あり、どれも自分の振り方の id で、重ならない（GUI はノードの無い図を入れない）。
- * ラベルに改行（`<br>`）も無い。GUI のラベルの欄は 1 行なので改行を書かず、開くと改行が消えてしまう。
- */
+/** ラベルに改行（`<br>`）が無い。GUI のラベルの欄は 1 行なので改行を書かず、開くと改行が黙って消えてしまう。 */
+function singleLine({ nodes, links }: Parts): boolean {
+	return [...nodes, ...links].every((item) => !item.label.includes('\n'));
+}
+
+/** ノードが 1 つ以上あり、どれも自分の振り方の id で、重ならない（GUI はノードの無い図を入れない）。 */
 function hasOwnIds(nodes: readonly DiagramNode[]): boolean {
 	return nodes.length > 0
-		&& nodes.every((node) => !node.label.includes('\n'))
 		&& nodes.every((node) => NODE_ID.test(node.id))
 		&& new Set(nodes.map((node) => node.id)).size === nodes.length;
 }

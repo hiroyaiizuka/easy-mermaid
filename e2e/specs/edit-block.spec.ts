@@ -106,6 +106,7 @@ test("reopens a flowchart inserted from the GUI and saves a changed label in its
   await expect(modal.locator(".easy-mermaid-code code")).toContainText('n2["Finished"]')
   await modal.getByRole("button", { name: "Save", exact: true }).click()
   await expect(modal).toHaveCount(0)
+  expect(await page.evaluate(() => window.e2eLeaf?.view.editor?.getCursor()), "the cursor stays on its line").toEqual({ line: 4, ch: 3 })
 
   const edited = (inserted ?? "").replace('n2["Done"]', 'n2["Finished"]')
   expect(await editorText(page)).toBe(edited)
@@ -254,4 +255,16 @@ test("does not save into a twin block when the opened block was deleted", async 
   await modal.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.locator(".notice", { hasText: "The Mermaid block changed while it was open here" })).toBeVisible()
   expect(await savedText(page, vaultDir)).toBe(left)
+})
+
+test("puts a cursor that was on the closing fence back on the closing fence", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, noteWith(BLOCKS.flowchart), { line: 7, ch: 2 })
+  const modal = await openEditor(page)
+  await modal.getByRole("button", { name: "Add node" }).click()
+  await modal.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  const text = (await editorText(page)) ?? ""
+  expect(text.split("\n")[8], "a node line was added").toBe("```")
+  expect(await page.evaluate(() => window.e2eLeaf?.view.editor?.getCursor())).toEqual({ line: 8, ch: 2 })
 })

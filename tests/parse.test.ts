@@ -153,6 +153,7 @@ describe('parseMermaid refuses what the GUI did not write', () => {
 		['a line added by hand', 'flowchart TB\n    n1["A"]\n    n2["B"]\n    n1 --> n2\n    n2 --> n3'],
 		['a link to an unknown node', 'flowchart TB\n    n1["A"]\n    n1 --> n9'],
 		['an id the GUI does not give', 'flowchart TB\n    a1["A"]'],
+		['an id too long for the GUI to count on from', 'flowchart TB\n    n99999999999999999999["A"]'],
 		['an id starting with zero', 'flowchart TB\n    n0["A"]'],
 		['a repeated id', 'flowchart TB\n    n1["A"]\n    n1["B"]'],
 		['a shape the GUI does not write', 'flowchart TB\n    n1[["A"]]'],
