@@ -80,6 +80,104 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(["flowchart"])
 })
 
+test("builds a sequence diagram without a direction and inserts it", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 4 })
+  const modal = await openModal(page)
+  await modal.locator(DROPDOWN).first().selectOption("sequence")
+  await expect(modal.locator(".setting-item", { hasText: "Direction" }), "no direction to pick").toBeHidden()
+
+  await modal.getByRole("button", { name: "Add participant" }).click()
+  await modal.getByRole("button", { name: "Add participant" }).click()
+  const nodes = modal.locator(".easy-mermaid-node")
+  await nodes.nth(0).locator("input[type=text]").fill("Client")
+  await nodes.nth(1).locator("input[type=text]").fill("Server")
+  await nodes.nth(1).locator(DROPDOWN).selectOption("actor")
+  expect(await nodes.nth(0).locator(`${DROPDOWN} option`).allTextContents()).toEqual(["Box", "Stick figure"])
+
+  await modal.getByRole("button", { name: "Add message" }).click()
+  const message = modal.locator(".easy-mermaid-link").last()
+  expect(await message.locator(DROPDOWN).nth(1).locator("option").allTextContents()).toHaveLength(6)
+  await message.locator(DROPDOWN).nth(1).selectOption("async")
+  await message.locator("input[type=text]").fill("ping: #1;")
+
+  const preview = modal.locator(PREVIEW_SVG)
+  await expect(preview).toContainText("ping: #1;")
+  await expect(preview).toContainText("Server")
+  await modal.locator(".easy-mermaid-link input[type=text]").fill("pong")
+  await expect(preview, "redrawn after the label changed").toContainText("pong")
+
+  await modal.getByRole("button", { name: "Insert", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(await editorText(page)).toBe(
+    [
+      "Text",
+      "",
+      "```mermaid",
+      "sequenceDiagram",
+      "    participant n1 as Client",
+      "    actor n2 as Server",
+      "    n1 -) n2: pong",
+      "```",
+      "",
+    ].join("\n"),
+  )
+  await showReadingView(page, ["sequence"])
+})
+
+test("builds a state diagram with start and end points and inserts it", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 4 })
+  const modal = await openModal(page)
+  const direction = modal.locator(".setting-item", { hasText: "Direction" }).locator(DROPDOWN)
+  await direction.selectOption("LR")
+  await modal.locator(DROPDOWN).first().selectOption("sequence")
+  await modal.locator(DROPDOWN).first().selectOption("state")
+  await expect(direction, "the direction picked for the flowchart carries over a sequence diagram").toHaveValue("LR")
+
+  await modal.getByRole("button", { name: "Add state" }).click()
+  await modal.getByRole("button", { name: "Add state" }).click()
+  const nodes = modal.locator(".easy-mermaid-node")
+  await nodes.nth(0).locator("input[type=text]").fill("Idle")
+  await nodes.nth(1).locator(DROPDOWN).selectOption("choice")
+
+  for (const [from, to, label] of [["[*]", "n1", ""], ["n1", "n2", "check"], ["n2", "[*]", "done: yes"]]) {
+    await modal.getByRole("button", { name: "Add transition" }).click()
+    const row = modal.locator(".easy-mermaid-link").last()
+    await row.locator(DROPDOWN).nth(0).selectOption(from)
+    await row.locator(DROPDOWN).nth(2).selectOption(to)
+    await row.locator("input[type=text]").fill(label)
+  }
+  const row = modal.locator(".easy-mermaid-link").first()
+  expect(await row.locator(DROPDOWN).nth(0).locator("option").allTextContents()).toEqual(["Start [*]", "Idle", "State 2"])
+  expect(await row.locator(DROPDOWN).nth(2).locator("option").allTextContents()).toEqual(["Idle", "State 2", "End [*]"])
+
+  const preview = modal.locator(PREVIEW_SVG)
+  await expect(preview).toContainText("done: yes")
+  await nodes.nth(0).locator("input[type=text]").fill("Waiting")
+  await expect(preview, "redrawn after the label changed").toContainText("Waiting")
+
+  await modal.getByRole("button", { name: "Insert", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(await editorText(page)).toBe(
+    [
+      "Text",
+      "",
+      "```mermaid",
+      "stateDiagram-v2",
+      "    direction LR",
+      '    state "Waiting" as n1',
+      "    state n2 <<choice>>",
+      "    [*] --> n1",
+      "    n1 --> n2 : check",
+      "    n2 --> [*] : done#58; yes",
+      "```",
+      "",
+    ].join("\n"),
+  )
+  await showReadingView(page, ["state"])
+})
+
 /** Adds nodes with these labels and links between them, the way a user would. */
 async function buildDiagram(modal: Locator, labels: string[], links: [from: number, to: number][]): Promise<void> {
   for (const label of labels) {
@@ -178,11 +276,11 @@ async function insertOneNode(page: Page, modal: Locator): Promise<void> {
   await expect(modal).toHaveCount(0)
 }
 
-async function showReadingView(page: Page): Promise<void> {
+async function showReadingView(page: Page, kinds = ["flowchart"]): Promise<void> {
   await page.evaluate(async (file) => {
     await window.e2eLeaf?.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
   }, NOTE)
-  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(["flowchart"])
+  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(kinds)
 }
 
 test("keeps the list going when inserted in a list item", async ({ obsidian }) => {

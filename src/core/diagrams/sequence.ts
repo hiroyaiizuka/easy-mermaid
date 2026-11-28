@@ -1,0 +1,32 @@
+import type { DiagramDefinition, LinkStyle, NodeShape } from '../diagram';
+import { escapeText } from '../label';
+
+// Pele は `as` の後の引用符を文字のまま描くので、参加者名も引用符で囲まずに逃がす。
+// 空の名前は空白の文字参照にして、id が名前として出ないようにする。
+function participant(id: string, name: string, keyword: string): NodeShape {
+	return { id, name, line: (node, label) => `${keyword} ${node} as ${label.trim() ? escapeText(label.trim()) : '#32;'}` };
+}
+
+// メッセージには `:` が要るので、ラベルが無くても `:` は残す（行末に空白は残さない）。
+function message(id: string, name: string, arrow: string): LinkStyle {
+	return { id, name, line: (from, to, label) => `${from} ${arrow} ${to}:${label.trim() ? ` ${escapeText(label.trim())}` : ''}` };
+}
+
+export const SEQUENCE: DiagramDefinition = {
+	id: 'sequence',
+	name: 'Sequence diagram',
+	terms: { node: 'participant', nodes: 'Participants', link: 'message', links: 'Messages' },
+	header: () => ['sequenceDiagram'],
+	shapes: [
+		participant('participant', 'Box', 'participant'),
+		participant('actor', 'Stick figure', 'actor'),
+	],
+	links: [
+		message('solid', 'Arrow', '->>'),
+		message('dotted', 'Dotted arrow', '-->>'),
+		message('solidLine', 'Line', '->'),
+		message('dottedLine', 'Dotted line', '-->'),
+		message('cross', 'Cross', '-x'),
+		message('async', 'Open arrow (async)', '-)'),
+	],
+};
