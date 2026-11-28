@@ -33,12 +33,21 @@ describe('readStructure', () => {
 		expect(read('---\nnot frontmatter\nmore').regions).toEqual([region([0, 0], [2, 4], false, 'frontmatter')]);
 		expect(read('---\ntitle: a\n\ntags: b\n---\nbody').regions, 'a blank line inside it').toEqual([region([0, 0], [4, 3], true, 'frontmatter')]);
 		expect(read('---\na: b\n--- \nbody').regions, 'a space after the closing line').toEqual([region([0, 0], [2, 4], true, 'frontmatter')]);
+		expect(read('---\ndescription: |\n  ```js\n---\nbody\nmore').regions, 'a fence in a YAML value').toEqual([
+			region([0, 0], [3, 3], true, 'frontmatter'),
+		]);
+		// エディタは `...` の後ろも frontmatter として読み続ける。
+		expect(read('---\nlead\n...\nbody').regions, 'only --- closes it').toEqual([region([0, 0], [3, 4], false, 'frontmatter')]);
 	});
 
 	it('reads fenced code blocks, open or closed', () => {
 		expect(read('```js\ncode\n```\nafter').regions).toEqual([region([0, 0], [2, 3])]);
 		expect(read('```\nunclosed\n\nmore').regions).toEqual([region([0, 0], [3, 4], false)]);
 		expect(read('```\ncode\n').regions, 'ending on a blank line').toEqual([region([0, 0], [2, 0], false)]);
+		expect(read('````md\n```\n~~~\n````\nafter').regions, 'a shorter or other fence inside').toEqual([region([0, 0], [3, 4])]);
+		expect(read('~~~\n```\n~~~\nafter').regions, 'a backtick fence inside tildes').toEqual([region([0, 0], [2, 3])]);
+		expect(read('```js\n    ```\n```\nafter').regions, 'a fence indented 4 spaces does not close').toEqual([region([0, 0], [2, 3])]);
+		expect(read('```x``` inline\npara').regions, 'inline code at the start of a line').toEqual([]);
 	});
 
 	it('reads math and comment blocks, open or closed', () => {
@@ -47,10 +56,14 @@ describe('readStructure', () => {
 		expect(read('%%\nunclosed comment\n\nmore').regions).toEqual([region([0, 0], [3, 4], false, 'comment')]);
 	});
 
-	it('reads HTML blocks and comments, but not an element that never closes', () => {
+	it('reads HTML blocks and comments, and an element that never closes runs to the end', () => {
 		expect(read('<div>\nhtml\n</div>\n\nafter').regions).toEqual([region([0, 0], [2, 6], true, 'html')]);
 		expect(read('<!-- html comment\n\nmore -->\n\nafter').regions).toEqual([region([0, 0], [2, 8], true, 'html')]);
-		expect(read('text <div>open\n\nmore').regions).toEqual([]);
+		expect(read('text <div>open\n\nmore').regions).toEqual([region([0, 5], [2, 4], false, 'html')]);
+		// エディタは閉じない要素の後ろを解析しない。コードブロックにも印が付かない。
+		expect(read('text <div>open\n\n```js\ncode\n```').regions, 'a code block after it').toEqual([
+			region([0, 5], [4, 3], false, 'html'),
+		]);
 	});
 
 	it('reads math, a comment and HTML in the middle of a line, but not inline code or links', () => {

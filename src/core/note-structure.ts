@@ -14,14 +14,14 @@ export type ParseMarkdown = (lines: readonly string[]) => LineTokens[];
 
 /**
  * 開きと閉じの印で囲まれる範囲。閉じの印が来なければ、ノートの終わりまで続く（エディタもそう描く）。
- * HTML の要素だけは、閉じていなければ範囲にしない。閲覧モードでは空行で HTML が終わり、段落の中の閉じない
- * `<div>` のせいで、その後ろの挿入が全部その前に戻ってしまうため。
+ * 段落の中の閉じない `<div>` でも、エディタはその後ろを HTML として読み、コードブロックにも印を付けない。
+ * 後ろの構造が分からないので、その前に出す。
  */
 const PAIRS = [
-	{ kind: 'code', begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end', openToEnd: true },
-	{ kind: 'math', begin: 'formatting-math-begin', end: 'formatting-math-end', openToEnd: true },
-	{ kind: 'comment', begin: 'comment-start', end: 'comment-end', openToEnd: true },
-	{ kind: 'html', begin: 'hmd-html-begin', end: 'hmd-html-end', openToEnd: false },
+	{ kind: 'code', begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end' },
+	{ kind: 'math', begin: 'formatting-math-begin', end: 'formatting-math-end' },
+	{ kind: 'comment', begin: 'comment-start', end: 'comment-end' },
+	{ kind: 'html', begin: 'hmd-html-begin', end: 'hmd-html-end' },
 ] as const;
 
 /** 印の付いた行が続く間が 1 つの範囲になるもの。字下げのコードは、間の空行もコードの中。 */
@@ -62,7 +62,7 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 
 /** 種類ごとに別に読む。ある種類が開いたままでも、ほかの種類の開きを見落とさない。 */
 function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
-	return PAIRS.flatMap(({ kind, begin, end, openToEnd }) => {
+	return PAIRS.flatMap(({ kind, begin, end }) => {
 		const regions: Region[] = [];
 		let start: Position | null = null;
 		for (const line of plain) {
@@ -75,7 +75,7 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 				}
 			}
 		}
-		if (start && openToEnd) regions.push({ kind, start, end: endOf(lines, lines.length - 1), closed: false });
+		if (start) regions.push({ kind, start, end: endOf(lines, lines.length - 1), closed: false });
 		return regions;
 	});
 }

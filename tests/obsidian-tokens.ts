@@ -944,12 +944,125 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
-		{ text: '````md\n```\n~~~\n````\nafter', tokens: [] },
-		{ text: '~~~\n```\n~~~\nafter', tokens: [] },
-		{ text: '```js\n    ```\n```\nafter', tokens: [] },
-		{ text: '```x``` inline\npara', tokens: [] },
-		{ text: '---\ndescription: |\n  ```js\n---\nbody\nmore', tokens: [] },
-		{ text: '---\nlead\n...\nbody', tokens: [] },
-		{ text: 'text <div>open\n\n```js\ncode\n```', tokens: [] },
+		{
+			text: '````md\n```\n~~~\n````\nafter',
+			tokens: [
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-6',
+					'formatting_formatting-code-block_hmd-codeblock@0-6',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-3',
+					'hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-3',
+					'hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg@0-4',
+					'formatting_formatting-code-block_hmd-codeblock@0-4',
+				],
+				[],
+			],
+		},
+		{
+			text: '~~~\n```\n~~~\nafter',
+			tokens: [
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-3',
+					'hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+				[],
+			],
+		},
+		{
+			text: '```js\n    ```\n```\nafter',
+			tokens: [
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-5',
+					'formatting_formatting-code-block_hmd-codeblock@0-5',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-7',
+					'hmd-codeblock@0-7',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+				[],
+			],
+		},
+		{
+			text: '```x``` inline\npara',
+			tokens: [
+				[
+					'formatting_formatting-code_inline-code@0-3',
+					'inline-code@3-4',
+					'formatting_formatting-code_formatting-code-end_inline-code@4-7',
+				],
+				[],
+			],
+		},
+		{
+			text: '---\ndescription: |\n  ```js\n---\nbody\nmore',
+			tokens: [
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'atom_hmd-frontmatter@0-11',
+					'hmd-frontmatter_meta@11-14',
+				],
+				[
+					'hmd-frontmatter_string@0-7',
+				],
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[],
+				[],
+			],
+		},
+		{
+			text: '---\nlead\n...\nbody',
+			tokens: [
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'hmd-frontmatter@0-4',
+				],
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'hmd-frontmatter@0-4',
+				],
+			],
+		},
+		{
+			text: 'text <div>open\n\n```js\ncode\n```',
+			tokens: [
+				[
+					'bracket_hmd-html-begin_tag@5-6',
+					'tag@6-9',
+					'bracket_tag@9-10',
+				],
+				[],
+				[],
+				[],
+				[],
+			],
+		},
 	],
 };
