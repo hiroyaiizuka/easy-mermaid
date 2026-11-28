@@ -25,7 +25,8 @@ export class InsertDiagramModal extends Modal {
 		private readonly onClosed: () => void,
 	) {
 		super(app);
-		this.cursor = editor.getCursor();
+		// 選択があれば、選んだ文字は残してその後ろに入れる。
+		this.cursor = editor.getCursor('to');
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
 	}
 
@@ -221,8 +222,7 @@ export class InsertDiagramModal extends Modal {
 
 	private insert(): void {
 		const { editor } = this;
-		const lines = Array.from({ length: editor.lineCount() }, (_, i) => editor.getLine(i));
-		const { from, to, text } = planInsertion(lines, this.cursor, toCodeBlock(generateMermaid(this.diagram)));
+		const { from, to, text } = planInsertion(editor.getValue().split('\n'), this.cursor, toCodeBlock(generateMermaid(this.diagram)));
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();
