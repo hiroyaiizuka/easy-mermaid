@@ -3,8 +3,8 @@ export const FALLBACK_PART_NAME = 'Mermaid part';
 /** 名前の UTF-8 のバイト数の上限。ファイル名の上限（多くのファイルシステムで 255 バイト）に `.md` と余裕を残す。 */
 export const MAX_PART_NAME_BYTES = 200;
 
-// `\ / : * ? " < > |` はどこかの OS でファイル名に使えず、`# ^ [ ]` はリンクを壊す。
-const FORBIDDEN = /[\\/:*?"<>|#^[\]]/g;
+// `\ / : * ? " < > |` はどこかの OS でファイル名に使えず、`# ^ [ ]` はリンクを壊し、`%%` は Obsidian のコメントを開く。
+const FORBIDDEN = /[\\/:*?"<>|#^[\]]|%%+/g;
 const CONTROL = /\p{Cc}/gu;
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
@@ -63,18 +63,23 @@ function firstFree(base: string, from: number, existing: readonly string[]): str
 
 const FLOWCHART_HEADER = /^\s*(?:flowchart|graph)\b/;
 const MERMAID_COMMENT = /^\s*%%/;
-// 英数字の id の後ろに形（[..] (..) {..} ((..)) [[..]] [(..)] ([..]) {{..}}）。ラベルは引用符で囲んでもよい。
+// 英数字の id の後ろに形（[..] (..) {..} ((..)) [[..]] [(..)] ([..]) {{..}}）。引用符で囲んだラベルは括弧を含んでよい。
 // id の前に英数字が来ないことだけを見て、`A-->B[Label]` の B も拾う。
-const NODE_WITH_LABEL = /(?<!\w)\w+(?:\[\[|\[\(|\(\[|\(\(|\{\{|[[({])\s*"?([^"\])}]+?)"?\s*(?:\]\]|\)\]|\]\)|\)\)|\}\}|[\])}])/;
+const NODE_WITH_LABEL = /(?<!\w)\w+(?:\[\[|\[\(|\(\[|\(\(|\{\{|[[({])\s*(?:"([^"]+)"|([^"\])}]+?))\s*(?:\]\]|\)\]|\]\)|\)\)|\}\}|[\])}])/;
+const SUBGRAPH = /^\s*subgraph\b/;
 
 /** フローチャートの最初のノードのラベルから作った既定の名前。ラベルが無いか、フローチャートでなければ null。 */
 export function defaultPartName(source: string): string | null {
 	// Mermaid の frontmatter（`---`〜`---`）と、`%%` で始まるコメント・設定の行は飛ばす。
 	const lines = withoutFrontmatter(source.split('\n')).filter((line) => line.trim() && !MERMAID_COMMENT.test(line));
-	const [header = '', ...body] = lines;
+	const [first = '', ...rest] = lines;
+	// `graph LR; A[Hello] --> B` のように、1 行目の `;` の後ろにも図が続くことがある。
+	const [header = '', ...sameLine] = first.split(';');
 	if (!FLOWCHART_HEADER.test(header)) return null;
-	for (const line of body) {
-		const label = line.match(NODE_WITH_LABEL)?.[1];
+	for (const line of [sameLine.join(';'), ...rest]) {
+		if (SUBGRAPH.test(line)) continue;
+		const match = line.match(NODE_WITH_LABEL);
+		const label = match?.[1] ?? match?.[2];
 		const name = label === undefined ? null : toPartName(label);
 		if (name) return name;
 	}

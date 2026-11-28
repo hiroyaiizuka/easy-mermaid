@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findMermaidBlock, isSameBlock, toPartNoteBody } from '../src/core/mermaid-block';
+import { embedReplacement, findMermaidBlock, isSameBlock, toPartNoteBody } from '../src/core/mermaid-block';
 
 const find = (note: string, line: number) => findMermaidBlock(note.split('\n'), line);
 const found = (start: number, end: number, source: string) => ({ found: true, block: { start, end, source } });
@@ -94,6 +94,8 @@ describe('findMermaidBlock', () => {
 		expect(find('Text %% start\n```mermaid\nA\n```\nend %%\n\n```mermaid\nB\n```', 7)).toMatchObject(found(6, 8, 'B'));
 		expect(find('Inline %%note%% here\n```mermaid\nA\n```', 2)).toMatchObject(found(1, 3, 'A'));
 		expect(find('```mermaid\nA %% not a comment\n```\n```mermaid\nB\n```', 4)).toMatchObject(found(3, 5, 'B'));
+		expect(find('Use `%%` to comment.\n\n```mermaid\nB\n```', 3), '%% in inline code').toMatchObject(found(2, 4, 'B'));
+		expect(find('    %% indented code\n\n```mermaid\nB\n```', 3), '%% in indented code').toMatchObject(found(2, 4, 'B'));
 	});
 
 	it('skips frontmatter', () => {
@@ -137,5 +139,23 @@ describe('toPartNoteBody', () => {
 
 	it('keeps an empty block', () => {
 		expect(toPartNoteBody('')).toBe('```mermaid\n```\n');
+	});
+});
+
+describe('embedReplacement', () => {
+	const replace = (note: string, line: number) => {
+		const lines = note.split('\n');
+		const result = findMermaidBlock(lines, line);
+		if (!result.found) throw new Error('no block');
+		return embedReplacement(lines, result.block, '![[X]]');
+	};
+
+	it('replaces the block with the embed when it already stands alone', () => {
+		expect(replace('A\n\n```mermaid\nB\n```\n\nC', 3)).toEqual({ from: { line: 2, ch: 0 }, to: { line: 4, ch: 3 }, text: '![[X]]' });
+		expect(replace('```mermaid\nB\n```', 1)).toEqual({ from: { line: 0, ch: 0 }, to: { line: 2, ch: 3 }, text: '![[X]]' });
+	});
+
+	it('adds blank lines so the embed is its own paragraph', () => {
+		expect(replace('Intro:\n```mermaid\nB\n```\nMore', 2)).toEqual({ from: { line: 1, ch: 0 }, to: { line: 3, ch: 3 }, text: '\n![[X]]\n' });
 	});
 });

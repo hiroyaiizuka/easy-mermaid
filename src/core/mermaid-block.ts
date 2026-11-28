@@ -20,6 +20,12 @@ export interface MermaidBlock {
  */
 export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed' | 'comment';
 
+export interface Replacement {
+	from: { line: number; ch: number };
+	to: { line: number; ch: number };
+	text: string;
+}
+
 export type BlockLookup = { found: true; block: MermaidBlock } | { found: false; reason: MissingReason };
 
 type Region
@@ -46,6 +52,7 @@ const CLOSING_FENCE = /^(\s*)(`{3,}|~{3,})\s*$/;
 const LIST_MARKER = /^(\s*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
 const QUOTE = /^ {0,3}>/;
 const QUOTE_LEVEL = /^ {0,3}> ?/;
+const INLINE_CODE = /(`+).*?\1/g;
 
 /** `cursorLine` を含む最上位の ```mermaid ブロックか、無い理由。 */
 export function findMermaidBlock(lines: readonly string[], cursorLine: number): BlockLookup {
@@ -81,6 +88,17 @@ export function toPartNoteBody(source: string): string {
 	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
 	const fence = '`'.repeat(Math.max(3, longest + 1));
 	return `${fence}mermaid\n${source ? `${source}\n` : ''}${fence}\n`;
+}
+
+/** ブロックを埋め込みに置き換える範囲と文字列。前後の行に文字があれば空行で挟み、埋め込みを独立した段落にする。 */
+export function embedReplacement(lines: readonly string[], block: MermaidBlock, embed: string): Replacement {
+	const before = block.start > 0 && (lines[block.start - 1] ?? '').trim() !== '';
+	const after = (lines[block.end + 1] ?? '').trim() !== '';
+	return {
+		from: { line: block.start, ch: 0 },
+		to: { line: block.end, ch: (lines[block.end] ?? '').length },
+		text: `${before ? '\n' : ''}${embed}${after ? '\n' : ''}`,
+	};
 }
 
 function missing(reason: MissingReason): BlockLookup {
@@ -122,8 +140,9 @@ function scanRegions(lines: readonly string[], from: number): Region[] {
 				continue;
 			}
 		}
-		// `%%` が奇数個ある行で、コメントが開くか閉じる（コードブロックの中の `%%` は数えない）。
-		const togglesComment = (line.match(/%%/g)?.length ?? 0) % 2 === 1;
+		// `%%` が奇数個ある行で、コメントが開くか閉じる。コードブロック・インラインコード・字下げのコードブロックの `%%` は数えない。
+		const inIndentedCode = commentStart === null && indent >= 4 && lists.length === 0;
+		const togglesComment = !inIndentedCode && (line.replace(INLINE_CODE, '').match(/%%/g)?.length ?? 0) % 2 === 1;
 		if (commentStart !== null) {
 			if (togglesComment) {
 				regions.push({ kind: 'comment', start: commentStart, end: i });

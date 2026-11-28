@@ -1,6 +1,6 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planInsertion } from './core/insertion';
-import { findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
+import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
 import { PartNameModal } from './ui/part-name-modal';
@@ -60,9 +60,9 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 		new Notice('The note changed while the part was being saved. The block was left as it was, and the part note was removed.');
 		return;
 	}
-	const embed = `!${app.fileManager.generateMarkdownLink(part, source.path)}`;
-	editor.replaceRange(embed, { line: block.start, ch: 0 }, { line: block.end, ch: lines[block.end]?.length ?? 0 });
-	editor.setCursor({ line: block.start, ch: embed.length });
+	const { from, to, text } = embedReplacement(lines, block, `!${app.fileManager.generateMarkdownLink(part, source.path)}`);
+	editor.replaceRange(text, from, to);
+	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.trimEnd().length));
 	new Notice(`Saved the block as ${part.path}.`);
 }
 
@@ -113,7 +113,9 @@ function resolveFolder(app: App, folder: string): string {
 	const segments = folder.split('/');
 	for (const [i, segment] of segments.entries()) {
 		const wanted = segment.toLowerCase();
-		const next = current.children.find((child): child is TFolder => child instanceof TFolder && child.name.toLowerCase() === wanted);
+		const folders = current.children.filter((child): child is TFolder => child instanceof TFolder);
+		// 大文字と小文字を区別するファイルシステムで両方あるときは、綴りがぴったり合う方を使う。
+		const next = folders.find((child) => child.name === segment) ?? folders.find((child) => child.name.toLowerCase() === wanted);
 		if (!next) return [current.path, ...segments.slice(i)].filter((part) => part && part !== '/').join('/');
 		current = next;
 	}

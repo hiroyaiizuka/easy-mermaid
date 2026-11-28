@@ -14,6 +14,8 @@ describe('toPartName', () => {
 
 	it('replaces characters that break a link', () => {
 		expect(toPartName('a#b^c[d]e')).toBe('a-b-c-d-e');
+		expect(toPartName('a%%b'), '%% would open an Obsidian comment').toBe('a-b');
+		expect(toPartName('100%')).toBe('100%');
 	});
 
 	it('drops control characters and collapses whitespace', () => {
@@ -89,6 +91,12 @@ describe('defaultPartName', () => {
 		expect(defaultPartName('flowchart LR\n  A{Choose?}')).toBe('Choose-');
 		expect(defaultPartName('flowchart LR\n  A-->B[Label]')).toBe('Label');
 		expect(defaultPartName('flowchart LR\n  A --> B[Label]')).toBe('Label');
+		expect(defaultPartName('flowchart LR\n  A["Say (hi)"]')).toBe('Say (hi)');
+		expect(defaultPartName('graph LR; A[Hello] --> B[World]'), 'a one-line flowchart').toBe('Hello');
+	});
+
+	it('skips subgraph titles', () => {
+		expect(defaultPartName('flowchart TB\n  subgraph S1[Group]\n    A[Inner]\n  end')).toBe('Inner');
 	});
 
 	it('looks past Mermaid frontmatter, directives, and comments', () => {
