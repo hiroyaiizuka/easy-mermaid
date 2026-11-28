@@ -67,6 +67,7 @@ describe('findMermaidBlock', () => {
 		expect(find('> [!note]\n> ```mermaid\n> A\n> ```', 2)).toEqual(missing('container'));
 		expect(find('> > ```mermaid\n> > A\n> > ```', 0)).toEqual(missing('container'));
 		expect(find('> quoted text\n> more', 0)).toEqual(missing('outside'));
+		expect(find('> ---\n> ```mermaid\n> A\n> ```\n> ---', 2), 'a rule in a quote is not frontmatter').toEqual(missing('container'));
 	});
 
 	it('refuses blocks inside list items', () => {

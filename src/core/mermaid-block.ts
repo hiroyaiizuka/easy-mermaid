@@ -31,14 +31,13 @@ interface Region {
 
 interface OpenFence {
 	marker: string;
-	indent: number;
 	start: number;
 	mermaid: boolean;
 	/** フェンスがあるリスト項目の中身の桁。最上位なら null。 */
 	listContent: number | null;
 }
 
-const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
+const FENCE = /^(`{3,}|~{3,})(.*)$/;
 const CLOSING_FENCE = /^(\s*)(`{3,}|~{3,})\s*$/;
 const LIST_MARKER = /^(\s*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
 const QUOTE = /^ {0,3}>/;
@@ -46,7 +45,12 @@ const QUOTE_LEVEL = /^ {0,3}> ?/;
 
 /** `cursorLine` を含む最上位の ```mermaid ブロックか、無い理由。 */
 export function findMermaidBlock(lines: readonly string[], cursorLine: number): BlockLookup {
-	const region = scanRegions(lines).find((r) => r.start <= cursorLine && cursorLine <= (r.end ?? lines.length - 1));
+	return lookUp(lines, cursorLine, frontmatterEnd(lines) + 1);
+}
+
+/** `from` の行から走査する。引用の中を見るときは frontmatter を探さない。 */
+function lookUp(lines: readonly string[], cursorLine: number, from: number): BlockLookup {
+	const region = scanRegions(lines, from).find((r) => r.start <= cursorLine && cursorLine <= (r.end ?? lines.length - 1));
 	if (!region) return QUOTE.test(lines[cursorLine] ?? '') ? lookInQuote(lines, cursorLine) : missing('outside');
 	if (region.inContainer) return missing('container');
 	if (!region.mermaid) return missing('code');
@@ -85,17 +89,17 @@ function lookInQuote(lines: readonly string[], cursorLine: number): BlockLookup 
 	let last = cursorLine;
 	while (last < lines.length - 1 && QUOTE.test(lines[last + 1] ?? '')) last++;
 	const inner = lines.slice(first, last + 1).map((line) => line.replace(QUOTE_LEVEL, ''));
-	const result = findMermaidBlock(inner, cursorLine - first);
+	const result = lookUp(inner, cursorLine - first, 0);
 	if (result.found || result.reason === 'unclosed') return missing('container');
 	return result;
 }
 
-function scanRegions(lines: readonly string[]): Region[] {
+function scanRegions(lines: readonly string[], from: number): Region[] {
 	const regions: Region[] = [];
 	// 今いるリスト項目の中身の桁。内側の項目ほど後ろ。
 	const lists: number[] = [];
 	let open: OpenFence | null = null;
-	for (let i = frontmatterEnd(lines) + 1; i < lines.length; i++) {
+	for (let i = from; i < lines.length; i++) {
 		const line = lines[i] ?? '';
 		const indent = indentOf(line);
 		const blank = !line.trim();
@@ -121,22 +125,22 @@ function scanRegions(lines: readonly string[]): Region[] {
 		if (marker) {
 			const content = marker[0].length;
 			lists.push(content);
-			open = openFence(line.slice(content), content, i, content);
+			open = openFence(line.slice(content), i, content);
 		} else {
 			const listContent = lists.length > 0 ? (lists[lists.length - 1] ?? null) : null;
 			// 最上位で 4 つ以上の字下げは、フェンスでなく字下げのコードブロック。
-			if (listContent !== null || indent <= 3) open = openFence(line.trimStart(), indent, i, listContent);
+			if (listContent !== null || indent <= 3) open = openFence(line.trimStart(), i, listContent);
 		}
 	}
 	if (open !== null) regions.push(regionOf(open, null));
 	return regions;
 }
 
-function openFence(rest: string, indent: number, start: number, listContent: number | null): OpenFence | null {
-	const [, spaces = '', marker, info = ''] = rest.match(FENCE) ?? [];
+function openFence(rest: string, start: number, listContent: number | null): OpenFence | null {
+	const [, marker, info = ''] = rest.match(FENCE) ?? [];
 	// バッククォートのフェンスの後ろにバッククォートがあれば、行頭のインラインコード（CommonMark）。
-	if (!marker || spaces || (marker.startsWith('`') && info.includes('`'))) return null;
-	return { marker, indent, start, mermaid: info.trim().split(/\s+/)[0] === 'mermaid', listContent };
+	if (!marker || (marker.startsWith('`') && info.includes('`'))) return null;
+	return { marker, start, mermaid: info.trim().split(/\s+/)[0] === 'mermaid', listContent };
 }
 
 function closes(line: string, indent: number, open: OpenFence): boolean {

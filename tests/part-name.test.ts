@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPartName, findTakenName, MAX_PART_NAME_LENGTH, numberedPartName, toPartName } from '../src/core/part-name';
+import { defaultPartName, findTakenName, MAX_PART_NAME_BYTES, numberedPartName, toPartName } from '../src/core/part-name';
+
+const bytes = (text: string) => new TextEncoder().encode(text).length;
 
 describe('toPartName', () => {
 	it('keeps an ordinary name', () => {
@@ -35,11 +37,12 @@ describe('toPartName', () => {
 		expect(toPartName('Café')).toBe('Café');
 	});
 
-	it('cuts long names without splitting a character or leaving a trailing space', () => {
-		const name = toPartName(`${'a'.repeat(MAX_PART_NAME_LENGTH - 1)} b`);
-		expect(name).toBe('a'.repeat(MAX_PART_NAME_LENGTH - 1));
-		const emoji = toPartName('😀'.repeat(MAX_PART_NAME_LENGTH + 5));
-		expect(emoji).toBe('😀'.repeat(MAX_PART_NAME_LENGTH));
+	it('cuts long names to the byte limit without splitting a character or leaving a trailing space', () => {
+		expect(toPartName(`${'a'.repeat(MAX_PART_NAME_BYTES - 1)} b`)).toBe('a'.repeat(MAX_PART_NAME_BYTES - 1));
+		// 'あ' is 3 bytes and '😀' is 4 bytes in UTF-8, the unit file systems limit names in.
+		expect(toPartName('あ'.repeat(200))).toBe('あ'.repeat(Math.floor(MAX_PART_NAME_BYTES / 3)));
+		expect(toPartName('😀'.repeat(100))).toBe('😀'.repeat(Math.floor(MAX_PART_NAME_BYTES / 4)));
+		expect(bytes(`${toPartName('あ'.repeat(200))}.md`)).toBeLessThanOrEqual(255);
 	});
 
 	it('returns null when nothing usable is left', () => {
@@ -68,16 +71,18 @@ describe('findTakenName', () => {
 });
 
 describe('defaultPartName', () => {
-	it('uses the label of the first node', () => {
+	it('uses the label of the first node of a flowchart', () => {
 		expect(defaultPartName('flowchart TB\n    n1["Start"]\n    n2["Done"]')).toBe('Start');
 		expect(defaultPartName('graph LR\n  A[Begin here] --> B(End)')).toBe('Begin here');
 		expect(defaultPartName('flowchart LR\n  A((Circle))')).toBe('Circle');
 		expect(defaultPartName('flowchart LR\n  A{Choose?}')).toBe('Choose-');
+		expect(defaultPartName('flowchart LR\n  A-->B[Label]')).toBe('Label');
+		expect(defaultPartName('flowchart LR\n  A --> B[Label]')).toBe('Label');
 	});
 
-	it('falls back when no node has a label', () => {
-		expect(defaultPartName('flowchart LR\n  A --> B')).toBe('Mermaid part');
-		expect(defaultPartName('sequenceDiagram\n  Alice->>Bob: Hi')).toBe('Mermaid part');
-		expect(defaultPartName('')).toBe('Mermaid part');
+	it('has no name when no node has a label, or the diagram is not a flowchart', () => {
+		expect(defaultPartName('flowchart LR\n  A --> B')).toBeNull();
+		expect(defaultPartName('sequenceDiagram\n  Alice->>Bob: Hi (there)')).toBeNull();
+		expect(defaultPartName('')).toBeNull();
 	});
 });

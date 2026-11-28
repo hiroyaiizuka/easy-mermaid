@@ -31,6 +31,19 @@ describe('partsFolderOf', () => {
 		expect(partsFolderOf('  /Diagrams/Parts/ ')).toBe('Diagrams/Parts');
 	});
 
+	it('normalizes separators the way Obsidian writes vault paths', () => {
+		expect(partsFolderOf('Diagrams//Parts')).toBe('Diagrams/Parts');
+		expect(partsFolderOf('Diagrams\\Parts')).toBe('Diagrams/Parts');
+		expect(partsFolderOf('Diagrams / Parts')).toBe('Diagrams/Parts');
+		expect(partsFolderOf('./Parts/.')).toBe('Parts');
+		expect(partsFolderOf('Cafe\u0301')).toBe('Caf\u00e9');
+	});
+
+	it('refuses a path that climbs out of the vault', () => {
+		expect(partsFolderOf('../Shared')).toBe('Mermaid');
+		expect(partsFolderOf('Parts/../../x')).toBe('Mermaid');
+	});
+
 	it('falls back to the default for an empty or missing value', () => {
 		expect(partsFolderOf(' / ')).toBe('Mermaid');
 		expect(partsFolderOf(undefined)).toBe('Mermaid');

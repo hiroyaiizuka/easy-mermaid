@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder } from 'obsidian';
+import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planInsertion } from './core/insertion';
 import { findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, numberedPartName, toPartName } from './core/part-name';
@@ -31,7 +31,8 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, f
 		return;
 	}
 	const { block } = lookup;
-	openModal((onClosed) => new PartNameModal(app, defaultPartName(block.source), (input) => {
+	const suggested = defaultPartName(block.source) ?? numberedPartName(namesIn(app, folder));
+	openModal((onClosed) => new PartNameModal(app, suggested, (input) => {
 		const existing = namesIn(app, folder);
 		const name = toPartName(input);
 		if (name === null) {
@@ -90,9 +91,13 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, fold
 
 /** 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。 */
 function partsIn(app: App, folder: string): TFile[] {
-	return app.vault.getMarkdownFiles()
-		.filter((file) => file.path.startsWith(`${folder}/`))
-		.sort((a, b) => b.stat.mtime - a.stat.mtime);
+	const root = app.vault.getAbstractFileByPath(folder);
+	if (!(root instanceof TFolder)) return [];
+	const parts: TFile[] = [];
+	Vault.recurseChildren(root, (file) => {
+		if (file instanceof TFile && file.extension === 'md') parts.push(file);
+	});
+	return parts.sort((a, b) => b.stat.mtime - a.stat.mtime);
 }
 
 function namesIn(app: App, folder: string): string[] {

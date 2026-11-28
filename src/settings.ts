@@ -25,8 +25,12 @@ export function parseSettings(stored: unknown): EasyMermaidSettings {
  * 設定タブは入力をそのまま settings に書くので、使うたびにもこれを通す。
  */
 export function partsFolderOf(value: unknown): string {
-	const folder = typeof value === 'string' ? value.trim().replace(/^[\s/]+|[\s/]+$/g, '') : '';
-	return folder || DEFAULT_SETTINGS.partsFolder;
+	if (typeof value !== 'string') return DEFAULT_SETTINGS.partsFolder;
+	// Obsidian の normalizePath と同じく、`\` と続いた `/` を 1 つの `/` にし、NFC にそろえる。
+	const segments = value.normalize('NFC').split(/[\\/]+/).map((segment) => segment.trim()).filter((segment) => segment && segment !== '.');
+	// `..` は Vault の外を指しうるので、既定に戻す。
+	if (segments.length === 0 || segments.includes('..')) return DEFAULT_SETTINGS.partsFolder;
+	return segments.join('/');
 }
 
 // 宣言型の設定（Obsidian 1.13 以降）。値の読み書きは既定で this.plugin.settings に対して行われ、saveData まで済む。
