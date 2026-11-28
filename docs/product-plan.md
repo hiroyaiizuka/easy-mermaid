@@ -147,9 +147,9 @@ Obsidian 1.15 から標準の描画が Pele になった（「Obsidian 側の事
 
 ## 受入条件（0.1.0）
 
-コマンド名は仮。コマンド ID はリリース前に確定する。
+実装済みのコマンドは名前と ID を書く。まだのコマンドの名前は仮。コマンド ID はリリース前に確定する。
 
-- **Insert Mermaid diagram (GUI)**
+- **Insert Mermaid diagram (GUI)**（コマンド名 `Insert Mermaid diagram`、ID `insert-diagram`。実装済み（PR #4））
   - ノートを開いてコマンドを実行すると、モーダルが開く。フローチャートの向きとノード・矢印を、記法を打たずに選べる。
   - 選ぶたびに、モーダルの中のプレビューに図が出る（描画の口を通し、MVP は Obsidian 標準で描く）。
   - 「挿入」を押すと、モーダルを開いたときのノートのカーソル位置に ```mermaid ブロックが入り、Obsidian 標準の描画で図として見える。
@@ -169,7 +169,7 @@ Obsidian 1.15 から標準の描画が Pele になった（「Obsidian 側の事
 
 切り出しと部品ノートの一覧は、部品ノートの置き場・名前の規則・見分け方（保存形式）がオーナーに決まるまで実装しない。決まったら、上の受入条件に具体的な規則を書き足す。
 
-smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は今はサンプルの `greet` / `count-selected-words` のまま。MVP のコマンドを実装する PR で差し替える。
+smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram` だけ（テンプレートのサンプルのコマンドは PR #4 で消した）。コマンドを足す PR で書き足す。
 
 ## マイルストーン
 
