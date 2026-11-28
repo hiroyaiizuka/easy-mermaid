@@ -50,7 +50,7 @@ body:not(.is-phone) .easy-mermaid-modal {
 	gap: var(--size-4-2);
 }
 
-/* コードを開いても、図は列の高さの 6 割を下回らない。コードの方が縮んでスクロールする。 */
+/* コードを開いても、図は列の高さの 6 割と 120px を下回らない。コードの方が縮んでスクロールする。 */
 .easy-mermaid-modal .easy-mermaid-code {
 	flex: 0 1 auto;
 	min-height: 0;
@@ -72,7 +72,7 @@ body:not(.is-phone) .easy-mermaid-modal {
 
 .easy-mermaid-modal .easy-mermaid-preview {
 	flex: 1 1 auto;
-	min-height: 60%;
+	min-height: max(60%, 120px);
 	padding: var(--size-4-3);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
@@ -97,19 +97,10 @@ body:not(.is-phone) .easy-mermaid-modal {
 	}
 }
 
-/* 低い画面でも図とボタンは動かさず、入力欄だけをスクロールさせる。入力欄は 1 行ぶん、図の枠は 120px を下回らない。 */
-@media (height < 560px) {
+/* 低い画面でも図とボタンは動かさず、入力欄だけをスクロールさせる。入力欄は 1 行ぶんを下回らない。 */
+@media (width >= 900px) and (height < 560px) {
 	.easy-mermaid-modal .easy-mermaid-layout {
 		grid-template-rows: minmax(64px, 1fr) auto;
-	}
-
-	.easy-mermaid-modal .easy-mermaid-preview {
-		min-height: max(60%, 120px);
-	}
-
-	/* それも入らないほど低いときだけ、中身ごとスクロールして入力欄とボタンに届くようにする。 */
-	.easy-mermaid-modal .modal-content {
-		overflow-y: auto;
 	}
 }
 
@@ -118,6 +109,13 @@ body:not(.is-phone) .easy-mermaid-modal {
 	.easy-mermaid-modal .easy-mermaid-layout {
 		grid-template-rows: minmax(160px, 1fr) minmax(64px, 1fr) auto;
 		row-gap: var(--size-4-2);
+	}
+}
+
+/* 図の枠・入力欄 1 行・ボタンも入らないほど低いときだけ、中身ごとスクロールして入力欄とボタンに届くようにする。 */
+@media (height < 560px) {
+	.easy-mermaid-modal .modal-content {
+		overflow-y: auto;
 	}
 }
 

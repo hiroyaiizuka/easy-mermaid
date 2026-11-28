@@ -385,7 +385,8 @@ async function expectInView(name: string, locator: Locator, viewport: Size): Pro
 async function expectNoModalScroll(modal: Locator): Promise<void> {
   for (const [name, locator] of [["modal", modal], ["modal content", modal.locator(".modal-content")]] as const) {
     const { scrollHeight, clientHeight } = await locator.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }))
-    expect(scrollHeight, `the ${name} does not overflow`).toBeLessThanOrEqual(clientHeight)
+    // scrollHeight and clientHeight are rounded, so a fractional height can differ by a pixel.
+    expect(scrollHeight, `the ${name} does not overflow`).toBeLessThanOrEqual(clientHeight + 1)
   }
 }
 
@@ -458,7 +459,7 @@ test("shrinks a tall diagram to fit the preview", async ({ obsidian }) => {
   expect(drawn.width, "diagram width").toBeLessThanOrEqual(frame.width)
   expect(drawn.height, "diagram height").toBeLessThanOrEqual(frame.height)
   expect(frame.scrolls, "the whole diagram shows without scrolling the preview").toBe(false)
-  expect(drawn.y + drawn.height, "diagram bottom is in the window").toBeLessThanOrEqual(800)
+  expect(drawn.y + drawn.height, "diagram bottom is in the window").toBeLessThanOrEqual(OBSERVED_SIZE.height)
 })
 
 const NODE_BLOCK = ["```mermaid", "flowchart TB", '    n1["Node 1"]', "```"]
