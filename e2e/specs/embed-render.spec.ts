@@ -50,16 +50,19 @@ async function expectDiagrams(
 ): Promise<void> {
   // Drawing Mermaid must not reach the network (the engine ships inside Obsidian).
   const outbound: string[] = []
-  const onRequest = (request: { url(): string }) => {
-    if (/^(https?|wss?):/.test(request.url())) outbound.push(request.url())
+  // WebSockets raise "websocket", not "request", so both are watched.
+  const onTraffic = (traffic: { url(): string }) => {
+    if (/^(https?|wss?):/.test(traffic.url())) outbound.push(traffic.url())
   }
-  page.on("request", onRequest)
+  page.on("request", onTraffic)
+  page.on("websocket", onTraffic)
   try {
     await openAndExpect(page, file, state, scope, expected)
     // Give late fetches (fonts, icons) a moment to show up before judging.
     await page.waitForTimeout(1_000)
   } finally {
-    page.off("request", onRequest)
+    page.off("request", onTraffic)
+    page.off("websocket", onTraffic)
   }
   expect(outbound, "requests that left the machine while drawing").toEqual([])
 }
