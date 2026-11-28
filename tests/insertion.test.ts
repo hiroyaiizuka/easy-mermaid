@@ -71,6 +71,11 @@ describe('planInsertion out of a region it must not enter', () => {
 		expect(plan('Intro\n```\ncode\nmore', 2, 2, open)).toEqual({ ...at(1, 0), text: `${BLOCK}\n\n` });
 	});
 
+	it('takes the end of the note as inside a region that never closes', () => {
+		const open = { regions: [region([0, 0], [2, 0], false)], containers: [] };
+		expect(plan('```\ncode\n', 2, 0, open)).toEqual({ ...at(0, 0), text: `${BLOCK}\n\n` });
+	});
+
 	it('follows the outermost region when one is inside another', () => {
 		const note = '%%\n```\ncode\n```\n%%\nafter';
 		const nested = { regions: [region([1, 0], [3, 3]), region([0, 0], [4, 2])], containers: [] };

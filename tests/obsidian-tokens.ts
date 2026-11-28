@@ -737,5 +737,12 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
+		{ text: '---\ntitle: a\n\ntags: b\n---\nbody', tokens: [] },
+		{ text: '- > quote', tokens: [] },
+		{ text: 'quote', tokens: [] },
+		{ text: '> ---\n> text', tokens: [] },
+		{ text: '---\ntext', tokens: [] },
+		{ text: '    a\n\n    b', tokens: [] },
+		{ text: '```\ncode\n', tokens: [] },
 	],
 };

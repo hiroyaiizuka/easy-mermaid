@@ -20,8 +20,11 @@ const PAIRS = [
 	{ begin: 'hmd-html-begin', end: 'hmd-html-end' },
 ] as const;
 
-/** 印の付いた行が続く間が 1 つの範囲になるもの。 */
-const LINE_RUNS = ['hmd-indented-code', 'HyperMD-table-row'] as const;
+/** 印の付いた行が続く間が 1 つの範囲になるもの。字下げのコードは、間の空行もコードの中。 */
+const LINE_RUNS = [
+	{ name: 'hmd-indented-code', acrossBlankLines: true },
+	{ name: 'HyperMD-table-row', acrossBlankLines: false },
+] as const;
 
 const LIST_LEVEL = /^HyperMD-list-line-(\d+)$/;
 
@@ -29,18 +32,29 @@ const has = (token: Token, name: string) => token.classes.includes(name);
 const lineHas = (tokens: LineTokens | undefined, name: string) => tokens?.some((token) => has(token, name)) ?? false;
 const endOf = (lines: readonly string[], line: number): Position => ({ line, ch: (lines[line] ?? '').length });
 const indexes = (lines: readonly string[], keep: (line: number) => boolean) => lines.map((_, i) => i).filter(keep);
+const isBlank = (text: string | undefined) => (text ?? '').trim() === '';
 
 /**
  * パーサーの印から、図を入れてはいけない範囲と、行ごとの入れ物（引用・リスト項目）を読む。
  * 行の文字から Markdown の構造は推さない。文字を見るのは、印の中の `>` の位置と、行頭の空白の幅だけ。
  */
 export function readStructure(lines: readonly string[], tokens: readonly LineTokens[], parse: ParseMarkdown): NoteStructure {
+	return read(lines, tokens, parse, false);
+}
+
+/** 引用の中身は、ノートの頭ではないので frontmatter を読まない（`> ---` は横線）。 */
+function read(lines: readonly string[], tokens: readonly LineTokens[], parse: ParseMarkdown, inQuote: boolean): NoteStructure {
 	const isQuote = (line: number) => lineHas(tokens[line], 'HyperMD-quote');
 	const plain = indexes(lines, (line) => !isQuote(line));
-	const regions = [...pairedRegions(lines, tokens, plain), ...lineRunRegions(lines, tokens, plain), ...frontmatter(lines, tokens)];
+	const regions = [
+		...pairedRegions(lines, tokens, plain),
+		...lineRunRegions(lines, tokens, plain),
+		...(inQuote ? [] : frontmatter(lines, tokens)),
+	];
 	// 範囲の 2 行目から先にはリストの印が付かないことがある（数式・コメント）。リストの読み取りからは外す。
-	const insideRegion = (line: number) => regions.some(({ start, end }) => start.line < line && line <= end.line);
-	const containers = listContainers(lines, tokens, plain.filter((line) => !insideRegion(line)));
+	const covered = lines.map(() => false);
+	for (const { start, end } of regions) covered.fill(true, start.line + 1, end.line + 1);
+	const containers = listContainers(lines, tokens, plain.filter((line) => !covered[line]));
 	for (const [first, last] of runs(indexes(lines, isQuote))) {
 		readQuote(lines.slice(first, last + 1), tokens.slice(first, last + 1), parse, first, regions, containers);
 	}
@@ -68,7 +82,10 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 }
 
 function lineRunRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
-	return LINE_RUNS.flatMap((name) => runs(plain.filter((line) => lineHas(tokens[line], name))).map(([first, last]) => ({
+	return LINE_RUNS.flatMap(({ name, acrossBlankLines }) => runs(
+		plain.filter((line) => lineHas(tokens[line], name)),
+		acrossBlankLines ? lines : undefined,
+	).map(([first, last]) => ({
 		start: { line: first, ch: 0 },
 		end: endOf(lines, last),
 		closed: true,
@@ -77,7 +94,8 @@ function lineRunRegions(lines: readonly string[], tokens: readonly LineTokens[],
 
 /** frontmatter は 1 行目から続く。閉じの `---` が無ければ、エディタはノートの終わりまで frontmatter として描く。 */
 function frontmatter(lines: readonly string[], tokens: readonly LineTokens[]): Region[] {
-	const [run] = runs(indexes(lines, (line) => lineHas(tokens[line], 'hmd-frontmatter')));
+	// YAML の中の空行には印が付かない。
+	const [run] = runs(indexes(lines, (line) => lineHas(tokens[line], 'hmd-frontmatter')), lines);
 	if (!run || run[0] !== 0) return [];
 	const [, last] = run;
 	const closing = tokens[last] ?? [];
@@ -101,6 +119,12 @@ function listContainers(lines: readonly string[], tokens: readonly LineTokens[],
 	const containers: (LineContainer | undefined)[] = lines.map(() => undefined);
 	const contentColumns: number[] = [];
 	const columnFor = (level: number) => contentColumns[Math.min(level, contentColumns.length) - 1] ?? 0;
+	const nextLevels: number[] = [];
+	for (let k = plain.length - 1, level = 0; k >= 0; k--) {
+		nextLevels[k] = level;
+		const line = plain[k] ?? 0;
+		if (!isBlank(lines[line])) level = listLevel(tokens[line]);
+	}
 	for (const [k, line] of plain.entries()) {
 		const text = lines[line] ?? '';
 		const lineTokens = tokens[line];
@@ -113,9 +137,8 @@ function listContainers(lines: readonly string[], tokens: readonly LineTokens[],
 		} else if (level > 0) {
 			const indent = columnFor(level);
 			containers[line] = { quote: '', indent, contentStart: Math.min(indent, text.length - text.trimStart().length) };
-		} else if (text.trim() === '') {
-			const next = plain.slice(k + 1).find((i) => (lines[i] ?? '').trim() !== '');
-			const nextLevel = next === undefined ? 0 : listLevel(tokens[next]);
+		} else if (isBlank(text)) {
+			const nextLevel = nextLevels[k] ?? 0;
 			const indent = nextLevel > 0 ? columnFor(nextLevel) : 0;
 			if (indent > 0) containers[line] = { quote: '', indent, contentStart: 0 };
 		} else {
@@ -142,10 +165,11 @@ function readQuote(
 		// 印の無い行（引用の続きとして読まれる怠惰な行）は外す物が無い。新しい行には、前の行と同じ印を付ける。
 		const strip = at === -1 ? 0 : at + 1 + (/[ \t]/.test(text[at + 1] ?? '') ? 1 : 0);
 		strips.push(strip);
-		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : text.slice(0, strip));
+		// 引用の前にあるリストの記号（`- > `）は、新しい行では空白にする。
+		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : text.slice(0, strip).replace(/[^\s>]/g, ' '));
 	}
 	const inner = lines.map((text, k) => text.slice(strips[k]));
-	const structure = readStructure(inner, parse(inner), parse);
+	const structure = read(inner, parse(inner), parse, true);
 	const shift = ({ line, ch }: Position): Position => ({ line: first + line, ch: ch + (strips[line] ?? 0) });
 	for (const region of structure.regions) {
 		regions.push({ start: shift(region.start), end: shift(region.end), closed: region.closed });
@@ -160,12 +184,13 @@ function readQuote(
 	}
 }
 
-/** 昇順の行番号を、続いている所ごとの [最初, 最後] に分ける。 */
-function runs(sorted: readonly number[]): [number, number][] {
+/** 昇順の行番号を、続いている所ごとの [最初, 最後] に分ける。`lines` を渡すと、間が空行だけなら続いているとみなす。 */
+function runs(sorted: readonly number[], lines?: readonly string[]): [number, number][] {
 	const result: [number, number][] = [];
 	for (const line of sorted) {
 		const current = result[result.length - 1];
-		if (current && current[1] === line - 1) current[1] = line;
+		const joins = current && (current[1] === line - 1 || (lines && lines.slice(current[1] + 1, line).every(isBlank)));
+		if (current && joins) current[1] = line;
 		else result.push([line, line]);
 	}
 	return result;

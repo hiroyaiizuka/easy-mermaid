@@ -90,7 +90,8 @@ function compare(a: Position, b: Position): number {
 /** いちばん外側の範囲で決める。閉じた範囲なら後ろ、閉じていなければ前（後ろはノートの終わりまで中）。 */
 function outsideRegions(regions: readonly Region[], at: Position): { at: Position; containerLine: number } {
 	const outer = regions
-		.filter((region) => compare(region.start, at) <= 0 && compare(at, region.end) < 0)
+		// 閉じていない範囲はノートの終わりまで続くので、最後の文字の後ろも中。
+		.filter((region) => compare(region.start, at) <= 0 && compare(at, region.end) < (region.closed ? 0 : 1))
 		.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
 	if (!outer) return { at, containerLine: at.line };
 	return { at: outer.closed ? outer.end : outer.start, containerLine: outer.start.line };

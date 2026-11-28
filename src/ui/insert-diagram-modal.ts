@@ -1,3 +1,4 @@
+import type { EditorView } from '@codemirror/view';
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
 import { choiceOptions, type Diagram, type DiagramDefinition, pickDirection } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
@@ -10,6 +11,7 @@ const PREVIEW_DELAY_MS = 300;
 
 export class InsertDiagramModal extends Modal {
 	private readonly cursor: EditorPosition;
+	private readonly view: EditorView | null;
 	private tracker: PositionTracker | null = null;
 	private diagram: Diagram;
 	private nextNodeNumber = 1;
@@ -29,6 +31,7 @@ export class InsertDiagramModal extends Modal {
 		super(app);
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
 		this.cursor = editor.getCursor('to');
+		this.view = editorView(editor);
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
 	}
 
@@ -40,10 +43,19 @@ export class InsertDiagramModal extends Modal {
 		return diagramDefinition(this.diagram.type);
 	}
 
+	open(): void {
+		if (this.view) {
+			super.open();
+			return;
+		}
+		// 構文木が読めないと、コードブロックや frontmatter の中に入れてしまうかもしれない。開かずに知らせる。
+		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a diagram can go.');
+		this.onClosed();
+	}
+
 	onOpen(): void {
 		const { contentEl } = this;
-		const view = editorView(this.editor);
-		this.tracker = view ? trackPosition(view, this.cursor) : null;
+		if (this.view) this.tracker = trackPosition(this.view, this.cursor);
 		this.modalEl.addClass('easy-mermaid-modal');
 		this.setTitle('Insert Mermaid diagram');
 
@@ -226,10 +238,11 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private insert(): void {
-		const { editor } = this;
+		const { editor, view } = this;
+		if (!view) return;
 		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
 		const cursor = this.tracker?.position() ?? this.cursor;
-		const structure = readNoteStructure(editorView(editor));
+		const structure = readNoteStructure(view);
 		const { from, to, text } = planInsertion(editor.getValue().split('\n'), cursor, structure, toCodeBlock(generateMermaid(this.diagram)));
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));

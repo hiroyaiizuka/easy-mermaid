@@ -57,10 +57,9 @@ describe('readStructure', () => {
 		]);
 	});
 
-	it('reads indented code and tables line by line', () => {
-		expect(read('Para\n\n    indented code\n\n    more indented\n\nafter').regions).toEqual([
-			region([2, 0], [2, 17]),
-			region([4, 0], [4, 17]),
+	it('reads indented code and tables from their lines', () => {
+		expect(read('Para\n\n    indented code\n\n    more indented\n\nafter').regions, 'a blank line inside it').toEqual([
+			region([2, 0], [4, 17]),
 		]);
 		expect(read('Text\n    not code (lazy)').regions, 'a paragraph continuation').toEqual([]);
 		expect(read('| a | b |\n| - | - |\n| 1 | 2 |\n\nafter').regions).toEqual([region([0, 0], [2, 9])]);

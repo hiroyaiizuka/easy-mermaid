@@ -8,17 +8,14 @@ import { type LineTokens, type ParseMarkdown, readStructure, type Token } from '
 // 挿入の 1 回だけ待つ。届かなければ、そこまでの解析で決める。
 const PARSE_TIMEOUT_MS = 1000;
 
-const NO_STRUCTURE: NoteStructure = { regions: [], containers: [] };
-
 /** Obsidian の `Editor` の下にある CodeMirror 6 の `EditorView`。型には無いが、1.0 以降のエディタは `cm` に持つ。 */
 export function editorView(editor: Editor): EditorView | null {
 	const { cm } = editor as Editor & { cm?: unknown };
 	return cm instanceof EditorView ? cm : null;
 }
 
-/** エディタの今の構文木から、ノートの構造の事実を読む。`EditorView` が無ければ、構造の無いノートとして扱う。 */
-export function readNoteStructure(view: EditorView | null): NoteStructure {
-	if (!view) return NO_STRUCTURE;
+/** エディタの今の構文木から、ノートの構造の事実を読む。 */
+export function readNoteStructure(view: EditorView): NoteStructure {
 	const { state } = view;
 	return readStructure(state.doc.toJSON(), tokensOf(state), reparse(state.facet(language)));
 }
