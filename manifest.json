@@ -1,0 +1,10 @@
+{
+	"id": "easy-mermaid",
+	"name": "Easy Mermaid",
+	"version": "0.1.0",
+	"minAppVersion": "1.13.0",
+	"description": "Write and fix Mermaid diagrams in Obsidian without wrestling with the syntax.",
+	"author": "Hiroya Iizuka",
+	"authorUrl": "https://github.com/hiroyaiizuka",
+	"isDesktopOnly": false
+}
