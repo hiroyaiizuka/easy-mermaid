@@ -20,25 +20,40 @@ export interface LinkStyle extends Choice {
 /** 選択肢が 1 つも無い定義は作れない（モーダルが最初の選択肢を既定にするため）。 */
 export type NonEmpty<T> = readonly [T, ...T[]];
 
-export interface DiagramDefinition {
+interface BaseDefinition {
 	readonly id: string;
 	readonly name: string;
-	/** 画面に出す呼び名。単数は小文字（`participant`）、複数は見出しの形（`Participants`）。 */
-	readonly terms: { readonly node: string; readonly nodes: string; readonly link: string; readonly links: string };
-	/** 無い図（シーケンス図）では、向きを選ばせない。 */
+	/** 無い図（シーケンス図・マインドマップ）では、向きを選ばせない。 */
 	readonly directions?: NonEmpty<Choice>;
 	/** ノードの行より前に書く行。2 行目からは字下げされる。 */
 	header(direction: string): NonEmpty<string>;
 	readonly shapes: NonEmpty<NodeShape>;
+}
+
+/** ノードと、ノードをつなぐ辺で組む図（フローチャート・シーケンス図・状態遷移図）。 */
+export interface GraphDefinition extends BaseDefinition {
+	readonly structure: 'graph';
+	/** 画面に出す呼び名。単数は小文字（`participant`）、複数は見出しの形（`Participants`）。 */
+	readonly terms: { readonly node: string; readonly nodes: string; readonly link: string; readonly links: string };
 	readonly links: NonEmpty<LinkStyle>;
 	/** ノードのほかに辺の始点・終点に選べる物（状態遷移図の `[*]`）。id がそのまま記法に入る。 */
 	readonly linkEnds?: { readonly from: readonly Choice[]; readonly to: readonly Choice[] };
 }
 
+/** 根 1 つから枝分かれする木（マインドマップ）。辺は無く、親子は DiagramNode.parent で表して字下げで書く。 */
+export interface TreeDefinition extends BaseDefinition {
+	readonly structure: 'tree';
+	readonly terms: { readonly node: string; readonly nodes: string };
+}
+
+export type DiagramDefinition = GraphDefinition | TreeDefinition;
+
 export interface DiagramNode {
 	id: string;
 	label: string;
 	shape: string;
+	/** 木でだけ使う。根には無い。同じ親の子は nodes の並びの順に出る。 */
+	parent?: string;
 }
 
 export interface DiagramLink {
@@ -53,7 +68,45 @@ export interface Diagram {
 	/** 向きの無い図では空文字。 */
 	direction: string;
 	nodes: DiagramNode[];
+	/** 木では空。 */
 	links: DiagramLink[];
+}
+
+export interface TreeEntry {
+	node: DiagramNode;
+	/** 根が 0。 */
+	depth: number;
+}
+
+/**
+ * 木を根から深さ優先でたどった並び。生成とモーダルの行の並びが同じ物を使う。
+ * 話題が無ければ空。根が 1 つでない・親が無い・親をたどって根に着かない（循環）は、GUI と定義の食い違いなので投げる。
+ */
+export function treeOrder(nodes: readonly DiagramNode[]): TreeEntry[] {
+	if (nodes.length === 0) return [];
+	const roots = nodes.filter((node) => node.parent === undefined);
+	const [root, ...others] = roots;
+	if (!root || others.length > 0) throw new Error(`A tree needs exactly one root, but it has ${roots.length}`);
+	const children = new Map<string, DiagramNode[]>(nodes.map((node) => [node.id, []]));
+	for (const node of nodes) {
+		if (node.parent === undefined) continue;
+		const siblings = children.get(node.parent);
+		if (!siblings) throw new Error(`Unknown parent: ${node.parent}`);
+		siblings.push(node);
+	}
+	const order: TreeEntry[] = [];
+	const visit = (node: DiagramNode, depth: number): void => {
+		order.push({ node, depth });
+		for (const child of children.get(node.id) ?? []) visit(child, depth + 1);
+	};
+	visit(root, 0);
+	// 親が 1 つずつなので、根から届かない物は親をたどると輪になっている。
+	if (order.length < nodes.length) {
+		const reached = new Set(order.map((entry) => entry.node));
+		const lost = nodes.filter((node) => !reached.has(node)).map((node) => node.id);
+		throw new Error(`Not under the root (a loop of parents): ${lost.join(', ')}`);
+	}
+	return order;
 }
 
 /** ドロップダウンに渡す `{ id: 表示名 }`。 */

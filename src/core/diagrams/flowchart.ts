@@ -1,4 +1,4 @@
-import type { DiagramDefinition, LinkStyle, NodeShape } from '../diagram';
+import type { GraphDefinition, LinkStyle, NodeShape } from '../diagram';
 import { quoteLabel } from '../label';
 import { DIRECTIONS } from './directions';
 
@@ -11,7 +11,8 @@ function link(id: string, name: string, arrow: string): LinkStyle {
 	return { id, name, line: (from, to, label) => `${from} ${arrow}${label.trim() ? `|${quoteLabel(label)}|` : ''} ${to}` };
 }
 
-export const FLOWCHART: DiagramDefinition = {
+export const FLOWCHART: GraphDefinition = {
+	structure: 'graph',
 	id: 'flowchart',
 	name: 'Flowchart',
 	terms: { node: 'node', nodes: 'Nodes', link: 'link', links: 'Links' },

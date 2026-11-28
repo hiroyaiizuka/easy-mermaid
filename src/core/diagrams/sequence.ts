@@ -1,4 +1,4 @@
-import type { DiagramDefinition, LinkStyle, NodeShape } from '../diagram';
+import type { GraphDefinition, LinkStyle, NodeShape } from '../diagram';
 import { escapeText } from '../label';
 
 // Pele は `as` の後の引用符を文字のまま描くので、参加者名も引用符で囲まずに逃がす。
@@ -12,7 +12,8 @@ function message(id: string, name: string, arrow: string): LinkStyle {
 	return { id, name, line: (from, to, label) => `${from} ${arrow} ${to}:${label.trim() ? ` ${escapeText(label.trim())}` : ''}` };
 }
 
-export const SEQUENCE: DiagramDefinition = {
+export const SEQUENCE: GraphDefinition = {
+	structure: 'graph',
 	id: 'sequence',
 	name: 'Sequence diagram',
 	terms: { node: 'participant', nodes: 'Participants', link: 'message', links: 'Messages' },

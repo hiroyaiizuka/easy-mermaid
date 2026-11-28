@@ -1,13 +1,15 @@
 import type { EditorView } from '@codemirror/view';
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
-import { choiceOptions, type Diagram, type DiagramDefinition, pickDirection } from '../core/diagram';
+import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, pickDirection, type TreeEntry, treeOrder } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
 import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
+import { SwitchTypeModal } from './switch-type-modal';
 
 const PREVIEW_DELAY_MS = 300;
+const ROOT_OPTION = '(root)';
 
 export class InsertDiagramModal extends Modal {
 	private readonly cursor: EditorPosition;
@@ -17,7 +19,14 @@ export class InsertDiagramModal extends Modal {
 	/** 最後に選んだ向き。向きの無い図を挟んでも、次の向きのある図に引き継ぐ。 */
 	private preferredDirection: string;
 	private nextNodeNumber = 1;
+	/** 木で最後に触った行。「Add topic」はその子を足す。 */
+	private selectedId: string | null = null;
+	private typeDropdown!: DropdownComponent;
+	/** 種類を替えるかを聞いている間の確認。閉じたらその答えは捨てる。 */
+	private switchConfirm: SwitchTypeModal | null = null;
 	private nodesEl!: HTMLElement;
+	/** 木の行。選んだ行の印を、行を作り直さずに付け替える。 */
+	private readonly nodeRows = new Map<string, HTMLElement>();
 	private linksEl!: HTMLElement;
 	private preview!: MermaidPreview;
 	private insertButton!: ButtonComponent;
@@ -51,6 +60,12 @@ export class InsertDiagramModal extends Modal {
 		return diagramDefinition(this.diagram.type);
 	}
 
+	/** 辺のある図の定義。木では null。 */
+	private get graph(): GraphDefinition | null {
+		const { definition } = this;
+		return definition.structure === 'graph' ? definition : null;
+	}
+
 	open(): void {
 		if (this.view) {
 			super.open();
@@ -72,15 +87,13 @@ export class InsertDiagramModal extends Modal {
 		this.preview = new MermaidPreview(this.app, layout.createDiv({ cls: 'easy-mermaid-preview' }));
 		const form = layout.createDiv({ cls: 'easy-mermaid-form' });
 
-		new Setting(form).setName('Diagram type').addDropdown((dropdown) => dropdown
-			.addOptions(choiceOptions(DIAGRAMS))
-			.setValue(this.diagram.type)
-			.onChange((type) => {
-				this.diagram = this.emptyDiagram(diagramDefinition(type));
-				this.nextNodeNumber = 1;
-				this.renderDefinition();
-				this.refresh();
-			}));
+		new Setting(form).setName('Diagram type').addDropdown((dropdown) => {
+			this.typeDropdown = dropdown
+				.addOptions(choiceOptions(DIAGRAMS))
+				.setValue(this.diagram.type)
+				.onChange((type) => this.requestType(type));
+		});
+
 		this.directionSetting = new Setting(form).setName('Direction').addDropdown((dropdown) => {
 			this.directionDropdown = dropdown.onChange((direction) => {
 				this.diagram.direction = direction;
@@ -110,6 +123,9 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	onClose(): void {
+		const confirm = this.switchConfirm;
+		this.switchConfirm = null;
+		confirm?.close();
 		this.schedulePreview.cancel();
 		this.tracker?.stop();
 		this.preview.unload();
@@ -117,27 +133,60 @@ export class InsertDiagramModal extends Modal {
 		this.onClosed();
 	}
 
+	/** 中身（状態遷移図ではノードの無い `[*] --> [*]` も）があるときは、消す前に確かめる。 */
+	private requestType(type: string): void {
+		if (this.diagram.nodes.length === 0 && this.diagram.links.length === 0) {
+			this.switchType(type);
+			return;
+		}
+		const confirm = new SwitchTypeModal(this.app, (switched) => {
+			if (this.switchConfirm !== confirm) return;
+			this.switchConfirm = null;
+			if (switched) this.switchType(type);
+			else this.typeDropdown.setValue(this.diagram.type);
+		});
+		this.switchConfirm = confirm;
+		confirm.open();
+	}
+
+	private switchType(type: string): void {
+		this.diagram = this.emptyDiagram(diagramDefinition(type));
+		this.nextNodeNumber = 1;
+		this.selectedId = null;
+		this.renderDefinition();
+		this.refresh();
+	}
+
 	private addNode(): void {
 		const number = this.nextNodeNumber++;
-		this.diagram.nodes.push({
+		const node: DiagramNode = {
 			id: `n${number}`,
 			label: `${capitalize(this.definition.terms.node)} ${number}`,
 			shape: this.definition.shapes[0].id,
-		});
+		};
+		if (this.definition.structure === 'tree') {
+			const { nodes } = this.diagram;
+			const parent = nodes.find((n) => n.id === this.selectedId) ?? nodes.find((n) => n.parent === undefined);
+			if (parent) node.parent = parent.id;
+			else this.selectedId = node.id;
+		}
+		this.diagram.nodes.push(node);
 		this.refresh();
 	}
 
 	private addLink(): void {
+		const { graph } = this;
+		if (!graph) return;
 		const [first, second] = this.diagram.nodes;
 		if (!first) {
-			const { node, link } = this.definition.terms;
+			const { node, link } = graph.terms;
 			new Notice(`Add a ${node} before adding a ${link}.`);
 			return;
 		}
 		this.diagram.links.push({
 			from: first.id,
 			to: (second ?? first).id,
-			style: this.definition.links[0].id,
+			style: graph.links[0].id,
 			label: '',
 		});
 		this.refresh();
@@ -159,29 +208,38 @@ export class InsertDiagramModal extends Modal {
 		this.schedulePreview();
 	}
 
-	/** 図の種類で変わる所（向きの選択肢と、ノードと辺の呼び名）を描き直す。 */
+	/** 図の種類で変わる所（向きの選択肢、辺の欄の有無、ノードと辺の呼び名）を描き直す。 */
 	private renderDefinition(): void {
 		const { directions, terms } = this.definition;
+		const { graph } = this;
 		this.directionSetting.settingEl.toggle(directions !== undefined);
 		this.directionDropdown.selectEl.empty();
 		if (directions) this.directionDropdown.addOptions(choiceOptions(directions)).setValue(this.diagram.direction);
 		this.nodesHeading.setName(terms.nodes);
 		this.addNodeButton.setButtonText(`Add ${terms.node}`);
-		this.linksHeading.setName(terms.links);
-		this.addLinkButton.setButtonText(`Add ${terms.link}`);
+		this.linksHeading.settingEl.toggle(graph !== null);
+		this.linksEl.toggle(graph !== null);
+		if (graph) {
+			this.linksHeading.setName(graph.terms.links);
+			this.addLinkButton.setButtonText(`Add ${graph.terms.link}`);
+		}
 	}
 
 	private renderNodes(): void {
 		this.nodesEl.empty();
-		for (const node of this.diagram.nodes) {
-			new Setting(this.nodesEl)
+		this.nodeRows.clear();
+		const tree = this.definition.structure === 'tree';
+		const rows = tree ? treeOrder(this.diagram.nodes) : this.diagram.nodes.map((node) => ({ node, depth: 0 }));
+		rows.forEach(({ node, depth }, i) => {
+			const below = tree ? subtree(rows, i, depth) : [];
+			const row = new Setting(this.nodesEl)
 				.setClass('easy-mermaid-node')
 				.addText((text) => text
 					.setPlaceholder('Label')
 					.setValue(node.label)
 					.onChange((label) => {
 						node.label = label;
-						this.renameNodeInLinks(node.id, label || node.id);
+						this.renameNodeInOptions(node.id, label || node.id);
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
@@ -190,29 +248,70 @@ export class InsertDiagramModal extends Modal {
 					.onChange((shape) => {
 						node.shape = shape;
 						this.changed();
-					}))
-				.addExtraButton((button) => button
-					.setIcon('trash')
-					.setTooltip(`Remove ${this.definition.terms.node}`)
-					.onClick(() => {
-						this.diagram.nodes = this.diagram.nodes.filter((n) => n !== node);
-						this.diagram.links = this.diagram.links.filter((l) => l.from !== node.id && l.to !== node.id);
-						this.refresh();
 					}));
-		}
+			if (tree) {
+				this.nodeRows.set(node.id, row.settingEl);
+				row.setClass('easy-mermaid-topic');
+				row.settingEl.setCssProps({ '--easy-mermaid-depth': String(depth) });
+				row.settingEl.toggleClass('is-selected', node.id === this.selectedId);
+				row.settingEl.addEventListener('focusin', () => this.select(node.id));
+				const excluded = new Set([node, ...below]);
+				row.addDropdown((dropdown) => this.parentDropdown(dropdown, node, rows.map((r) => r.node).filter((n) => !excluded.has(n))));
+			}
+			const { node: term } = this.definition.terms;
+			row.addExtraButton((button) => button
+				.setIcon('trash')
+				.setTooltip(below.length > 0 ? `Remove ${term} and the ${below.length} below it` : `Remove ${term}`)
+				.onClick(() => {
+					const removed = new Set([node, ...below]);
+					this.diagram.nodes = this.diagram.nodes.filter((n) => !removed.has(n));
+					this.diagram.links = this.diagram.links.filter((l) => l.from !== node.id && l.to !== node.id);
+					if (!this.diagram.nodes.some((n) => n.id === this.selectedId)) this.selectedId = null;
+					this.refresh();
+				}));
+		});
 	}
 
-	/** 矢印の始点・終点の選択肢の表示名だけを直す。入力のたびに矢印の行を作り直さない。 */
-	private renameNodeInLinks(id: string, name: string): void {
-		for (const option of Array.from(this.linksEl.querySelectorAll('option'))) {
-			if (option.value === id) option.textContent = name;
+	/** 根は親を選べない。ほかは candidates（自分と自分の下の物を除いた話題）から選ぶ。 */
+	private parentDropdown(dropdown: DropdownComponent, node: DiagramNode, candidates: readonly DiagramNode[]): void {
+		dropdown.selectEl.addClass('easy-mermaid-parent');
+		dropdown.selectEl.setAttribute('aria-label', 'Parent');
+		if (node.parent === undefined) {
+			dropdown.addOption('', ROOT_OPTION).setDisabled(true);
+			return;
+		}
+		dropdown
+			.addOptions(choiceOptions(candidates.map((n) => ({ id: n.id, name: n.label || n.id }))))
+			.setValue(node.parent)
+			.onChange((parent) => {
+				node.parent = parent;
+				// 同じ親の子は並びの順に出るので、移した話題は新しい親の最後の子にする。
+				this.diagram.nodes = [...this.diagram.nodes.filter((n) => n !== node), node];
+				this.refresh();
+			});
+	}
+
+	private select(id: string): void {
+		this.selectedId = id;
+		for (const [rowId, rowEl] of this.nodeRows) rowEl.toggleClass('is-selected', rowId === id);
+	}
+
+	/** 始点・終点・親の選択肢の表示名だけを直す。入力のたびに行を作り直さない。 */
+	private renameNodeInOptions(id: string, name: string): void {
+		const selects = [...Array.from(this.linksEl.querySelectorAll('select')), ...Array.from(this.nodesEl.querySelectorAll<HTMLSelectElement>('select.easy-mermaid-parent'))];
+		for (const select of selects) {
+			for (const option of Array.from(select.options)) {
+				if (option.value === id) option.textContent = name;
+			}
 		}
 	}
 
 	private renderLinks(): void {
 		this.linksEl.empty();
+		const { graph } = this;
+		if (!graph) return;
 		const nodes = this.diagram.nodes.map((n) => ({ id: n.id, name: n.label || n.id }));
-		const ends = this.definition.linkEnds;
+		const ends = graph.linkEnds;
 		const fromOptions = choiceOptions([...(ends?.from ?? []), ...nodes]);
 		const toOptions = choiceOptions([...nodes, ...(ends?.to ?? [])]);
 		for (const link of this.diagram.links) {
@@ -226,7 +325,7 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
-					.addOptions(choiceOptions(this.definition.links))
+					.addOptions(choiceOptions(graph.links))
 					.setValue(link.style)
 					.onChange((style) => {
 						link.style = style;
@@ -248,7 +347,7 @@ export class InsertDiagramModal extends Modal {
 					}))
 				.addExtraButton((button) => button
 					.setIcon('trash')
-					.setTooltip(`Remove ${this.definition.terms.link}`)
+					.setTooltip(`Remove ${graph.terms.link}`)
 					.onClick(() => {
 						this.diagram.links = this.diagram.links.filter((l) => l !== link);
 						this.refresh();
@@ -278,6 +377,13 @@ export class InsertDiagramModal extends Modal {
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();
 	}
+}
+
+/** 深さ優先の並びで、深さ depth の i 番目の下にある物（次に同じ深さ以下が来るまで）。 */
+function subtree(rows: readonly TreeEntry[], i: number, depth: number): DiagramNode[] {
+	const rest = rows.slice(i + 1);
+	const end = rest.findIndex((row) => row.depth <= depth);
+	return (end === -1 ? rest : rest.slice(0, end)).map((row) => row.node);
 }
 
 /** `participant` → `Participant`。 */

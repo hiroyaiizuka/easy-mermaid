@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Diagram, pickDirection } from '../src/core/diagram';
 import { FLOWCHART } from '../src/core/diagrams/flowchart';
+import { MINDMAP } from '../src/core/diagrams/mindmap';
 import { SEQUENCE } from '../src/core/diagrams/sequence';
 import { STATE } from '../src/core/diagrams/state';
 import { generateMermaid, toCodeBlock } from '../src/core/generate';
@@ -256,6 +257,98 @@ describe('generateMermaid for a state diagram', () => {
 		expect(STATE.links.map((l) => l.id)).toEqual(['transition']);
 		expect(STATE.directions?.map((d) => d.id)).toEqual(['TB', 'LR', 'BT', 'RL']);
 		expect(STATE.linkEnds).toEqual({ from: [{ id: '[*]', name: 'Start [*]' }], to: [{ id: '[*]', name: 'End [*]' }] });
+	});
+});
+
+function mindmap(nodes: Diagram['nodes']): Diagram {
+	return { type: 'mindmap', direction: '', nodes, links: [] };
+}
+
+describe('generateMermaid for a mind map', () => {
+	it('writes the tree depth first, two spaces deeper for each level', () => {
+		const source = generateMermaid(mindmap([
+			{ id: 'n1', label: 'Plan', shape: 'circle' },
+			{ id: 'n2', label: 'Goals', shape: 'default', parent: 'n1' },
+			{ id: 'n3', label: 'Risks', shape: 'default', parent: 'n1' },
+			{ id: 'n4', label: 'Ship 0.1', shape: 'rounded', parent: 'n2' },
+			{ id: 'n5', label: 'Late', shape: 'bang', parent: 'n3' },
+		]));
+
+		expect(source).toBe([
+			'mindmap',
+			'    n1(("Plan"))',
+			'      n2(-"Goals"-)',
+			'        n4("Ship 0.1")',
+			'      n3(-"Risks"-)',
+			'        n5))"Late"((',
+		].join('\n'));
+	});
+
+	it('keeps the children of a topic in the order of the nodes, wherever they are listed', () => {
+		const source = generateMermaid(mindmap([
+			{ id: 'n3', label: 'C', shape: 'default', parent: 'n1' },
+			{ id: 'n1', label: 'Root', shape: 'default' },
+			{ id: 'n4', label: 'A', shape: 'default', parent: 'n1' },
+			{ id: 'n2', label: 'B', shape: 'default', parent: 'n1' },
+		]));
+		expect(source.split('\n').slice(1)).toEqual([
+			'    n1(-"Root"-)',
+			'      n3(-"C"-)',
+			'      n4(-"A"-)',
+			'      n2(-"B"-)',
+		]);
+	});
+
+	it.each([
+		['default', 'n1(-"A"-)'],
+		['square', 'n1["A"]'],
+		['rounded', 'n1("A")'],
+		['circle', 'n1(("A"))'],
+		['bang', 'n1))"A"(('],
+		['cloud', 'n1)"A"('],
+		['hexagon', 'n1{{"A"}}'],
+	])('writes the %s shape', (shape, line) => {
+		expect(generateMermaid(mindmap([{ id: 'n1', label: 'A', shape }])).split('\n')[1]).toBe(`    ${line}`);
+	});
+
+	it.each([
+		['(a) [b] {c}', '"(a) #91;b#93; #123;c#125;"'],
+		['#1; x', '"#35;1#59; x"'],
+		['say "hi"', '"say #quot;hi#quot;"'],
+		['one\ntwo', '"one<br>two"'],
+		['', '" "'],
+	])('quotes and escapes the label %j', (label, quoted) => {
+		expect(generateMermaid(mindmap([{ id: 'n1', label, shape: 'square' }])).split('\n')[1]).toBe(`    n1[${quoted}]`);
+	});
+
+	it.each([
+		['no root', [{ id: 'n1', label: 'A', shape: 'default', parent: 'n2' }, { id: 'n2', label: 'B', shape: 'default', parent: 'n1' }], 'A tree needs exactly one root, but it has 0'],
+		['two roots', [{ id: 'n1', label: 'A', shape: 'default' }, { id: 'n2', label: 'B', shape: 'default' }], 'A tree needs exactly one root, but it has 2'],
+		['a missing parent', [{ id: 'n1', label: 'A', shape: 'default' }, { id: 'n2', label: 'B', shape: 'default', parent: 'n9' }], 'Unknown parent: n9'],
+		['a cycle', [
+			{ id: 'n1', label: 'A', shape: 'default' },
+			{ id: 'n2', label: 'B', shape: 'default', parent: 'n3' },
+			{ id: 'n3', label: 'C', shape: 'default', parent: 'n2' },
+		], 'Not under the root (a loop of parents): n2, n3'],
+	])('rejects a tree with %s', (_, nodes, message) => {
+		expect(() => generateMermaid(mindmap(nodes))).toThrow(message);
+	});
+
+	it('writes only the header for a mind map without topics', () => {
+		expect(generateMermaid(mindmap([]))).toBe('mindmap');
+	});
+
+	it('rejects links, which a tree cannot have', () => {
+		expect(() => generateMermaid({
+			...mindmap([{ id: 'n1', label: 'A', shape: 'default' }]),
+			links: [{ from: 'n1', to: 'n1', style: 'arrow', label: '' }],
+		})).toThrow('A tree has no links');
+	});
+
+	it('offers seven shapes and no direction', () => {
+		expect(MINDMAP.shapes.map((s) => s.id)).toEqual(['default', 'square', 'rounded', 'circle', 'bang', 'cloud', 'hexagon']);
+		expect(MINDMAP.directions).toBeUndefined();
+		expect(pickDirection(MINDMAP, 'LR')).toBe('');
 	});
 });
 

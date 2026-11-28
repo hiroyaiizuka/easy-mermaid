@@ -178,6 +178,151 @@ test("builds a state diagram with start and end points and inserts it", async ({
   await showReadingView(page, ["state"])
 })
 
+test("builds a mind map as a tree of topics and inserts it", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 4 })
+  const modal = await openModal(page)
+  await modal.locator(DROPDOWN).first().selectOption("mindmap")
+  await expect(modal.locator(".setting-item", { hasText: "Direction" }), "no direction to pick").toBeHidden()
+  await expect(modal.getByRole("button", { name: /^Add (link|message|transition)$/ }), "no links in a tree").toHaveCount(0)
+
+  const addTopic = modal.getByRole("button", { name: "Add topic" })
+  const rows = modal.locator(".easy-mermaid-node")
+  const label = (i: number) => rows.nth(i).locator("input[type=text]")
+  const shape = (i: number) => rows.nth(i).locator(DROPDOWN).nth(0)
+  const parent = (i: number) => rows.nth(i).locator(`${DROPDOWN}.easy-mermaid-parent`)
+
+  // The first topic is the root; each new topic goes under the row touched last.
+  await addTopic.click()
+  await label(0).fill("Plan (v1)")
+  await addTopic.click()
+  await addTopic.click()
+  await label(1).fill("Goals")
+  await addTopic.click()
+  await expect(rows).toHaveCount(4)
+  await label(2).fill("Ship #1; now")
+  await label(3).fill("Risks")
+  await addTopic.click()
+  await label(4).fill("Late")
+  expect(await shape(0).locator("option").allTextContents()).toEqual(["Default", "Square", "Rounded", "Circle", "Bang", "Cloud", "Hexagon"])
+  await shape(2).selectOption("rounded")
+  await shape(3).selectOption("hexagon")
+  await shape(4).selectOption("bang")
+
+  await expect(parent(0), "the root has no parent to pick").toBeDisabled()
+  await expect(parent(0)).toHaveText("(root)")
+  expect(await parent(1).locator("option").allTextContents(), "not itself or a topic below it").toEqual(["Plan (v1)", "Risks", "Late"])
+  const lefts = await rows.locator("input[type=text]").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)))
+  expect(lefts[1], "children of the root line up").toBe(lefts[3])
+  expect(lefts[2], "grandchildren line up").toBe(lefts[4])
+  const indent = await rows.evaluateAll((els) => els.map((el) => [el.style.cssText, getComputedStyle(el).paddingInlineStart, el.className]))
+  expect(lefts[1], `a child sits right of the root ${JSON.stringify(indent)}`).toBeGreaterThan(lefts[0])
+  expect(lefts[2], "a grandchild sits right of its parent").toBeGreaterThan(lefts[1])
+
+  const preview = modal.locator(PREVIEW_SVG)
+  await expect(preview).toContainText("Ship #1; now")
+  await label(4).fill("Too late")
+  await expect(preview, "redrawn after the label changed").toContainText("Too late")
+
+  await modal.getByRole("button", { name: "Insert", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(await editorText(page)).toBe(
+    [
+      "Text",
+      "",
+      "```mermaid",
+      "mindmap",
+      '    n1(-"Plan (v1)"-)',
+      '      n2(-"Goals"-)',
+      '        n4("Ship #35;1#59; now")',
+      '      n3{{"Risks"}}',
+      '        n5))"Too late"((',
+      "```",
+      "",
+    ].join("\n"),
+  )
+  await showReadingView(page, ["mindmap"])
+  const drawn = page.locator(".markdown-reading-view svg[aria-roledescription]")
+  for (const text of ["Plan (v1)", "Goals", "Ship #1; now", "Risks", "Too late"]) await expect(drawn).toContainText(text)
+  const shapes = await drawn.locator("g.pele-node").evaluateAll((els) => els.map((el) => el.getAttribute("class")))
+  for (const kind of ["branch", "rounded", "hex", "bang"]) {
+    expect(shapes.some((c) => c?.split(" ").includes(`pele-shape-${kind}`)), `${kind} is drawn`).toBe(true)
+  }
+})
+
+test("removes a topic with the topics below it", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  const modal = await openModal(page)
+  await modal.locator(DROPDOWN).first().selectOption("mindmap")
+  const addTopic = modal.getByRole("button", { name: "Add topic" })
+  const rows = modal.locator(".easy-mermaid-node")
+  await addTopic.click()
+  await addTopic.click()
+  await rows.nth(1).locator("input[type=text]").focus()
+  await addTopic.click()
+  await addTopic.click()
+  await rows.nth(0).locator("input[type=text]").focus()
+  await addTopic.click()
+  await expect(rows).toHaveCount(5)
+
+  const remove = rows.nth(1).locator(".clickable-icon")
+  await expect(remove, "the row says what else goes").toHaveAttribute("aria-label", "Remove topic and the 2 below it")
+  await remove.click()
+  await expect(rows).toHaveCount(2)
+  expect(await rows.locator("input[type=text]").evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual(["Topic 1", "Topic 5"])
+})
+
+test("asks before switching the diagram type clears the diagram", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  const modal = await openModal(page)
+  const type = modal.locator(DROPDOWN).first()
+  const confirm = page.locator(".easy-mermaid-switch-confirm")
+  await buildDiagram(modal, ["Start", "Done"], [[0, 1]])
+
+  await type.selectOption("mindmap")
+  await expect(confirm).toContainText("Switching the diagram type clears the current diagram.")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(type, "back to the type being edited").toHaveValue("flowchart")
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(2)
+  await expect(modal.locator(".easy-mermaid-link")).toHaveCount(1)
+  await expect(modal.locator(PREVIEW_SVG)).toContainText("Done")
+
+  await type.selectOption("mindmap")
+  await page.keyboard.press("Escape")
+  await expect(confirm, "Escape keeps editing too").toHaveCount(0)
+  await expect(modal, "and leaves the diagram modal open").toBeVisible()
+  await expect(type).toHaveValue("flowchart")
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(2)
+
+  await type.selectOption("sequence")
+  await confirm.getByRole("button", { name: "Switch", exact: true }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(type).toHaveValue("sequence")
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
+  await expect(modal.getByRole("button", { name: "Add participant" })).toBeVisible()
+
+  await type.selectOption("state")
+  await expect(modal.getByRole("button", { name: "Add state" }), "nothing to lose, so no question").toBeVisible()
+  await expect(confirm).toHaveCount(0)
+
+  // A transition from start to end outlives the last state, and is still something to lose.
+  await modal.getByRole("button", { name: "Add state" }).click()
+  await modal.getByRole("button", { name: "Add transition" }).click()
+  const transition = modal.locator(".easy-mermaid-link")
+  await transition.locator(DROPDOWN).nth(0).selectOption("[*]")
+  await transition.locator(DROPDOWN).nth(2).selectOption("[*]")
+  await modal.locator(".easy-mermaid-node .clickable-icon").click()
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
+  await expect(transition).toHaveCount(1)
+  await type.selectOption("flowchart")
+  await expect(confirm).toContainText("Switching the diagram type clears the current diagram.")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(transition).toHaveCount(1)
+})
+
 /** Adds nodes with these labels and links between them, the way a user would. */
 async function buildDiagram(modal: Locator, labels: string[], links: [from: number, to: number][]): Promise<void> {
   for (const label of labels) {
