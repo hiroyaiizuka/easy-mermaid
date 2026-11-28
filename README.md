@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw on the right as you go, and insert it into your note as a plain ```mermaid block. Extract any block into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin draws nothing itself and sends nothing over the network.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw on the right as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin draws nothing itself and sends nothing over the network.
 
 ---
 
@@ -14,7 +14,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 ## 必要な物
 
-- Obsidian 1.15.0 以上（デスクトップ・モバイルとも）。
+- Obsidian 1.15.0 以上。動作を確かめたのはデスクトップ版です（モバイルでも読み込めますが、まだ確かめていません）。
 - 図を描くのは Obsidian 標準の Mermaid 描画です（1.15 以降は Pele）。プラグインは描画エンジンを同梱しません。
 - 通信はしません。部品ノートは Vault の中の普通の Markdown ノートとして保存します。
 

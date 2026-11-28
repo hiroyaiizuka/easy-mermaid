@@ -42,9 +42,9 @@
 
 #### 準備（3 分）
 
-1. リポジトリのルートで main を最新にしてビルドする。
+1. main を開いている作業コピー（チケットの worktree ではない方。`git worktree list` で `[main]` の付いた所）で、main を最新にしてビルドする。
    ```sh
-   git switch main && git pull
+   git pull
    npm install && npm run build
    ```
 2. `test-vault/` を作り、プラグインを置く。
@@ -70,8 +70,12 @@
 10. もう一度 Insert Mermaid diagram →「Diagram type」を **Sequence diagram** に。
     - 見える物：Direction の行が無くなり、欄の名前が Participants／Messages になる。
     - 参加者 2 つ（形 Box と Stick figure）、メッセージ 1 つ（ラベル hello）→ Insert → 描かれる。
-11. もう一度 → **Mind map**。「Add topic」で根（Plan）、その下に 2 つ（A、B）、A の下に 1 つ（A-1。「Add topic」は最後に触った行の子を足す。各行の「Parent」でも親を選べる）。
-    - 見える物：Links の欄が無い。行が深さぶん字下げされる。Insert → 描かれる。
+11. もう一度 → **Mind map**。「Add topic」は、最後に触った行の子を足す（無ければ根の子）。次の順で木を作る。
+    1. 「Add topic」→ ラベル Plan（これが根）。
+    2. 「Add topic」→ ラベル A（Plan の子になる）。
+    3. Plan の行のラベル欄を 1 回クリックしてから「Add topic」→ ラベル B（Plan の子になる）。
+    4. A の行のラベル欄をクリックしてから「Add topic」→ ラベル A-1（A の子になる）。
+    - 見える物：Links の欄が無い。行が深さぶん字下げされる。各行の「Parent」のドロップダウンで親を選び直せる（根は `(root)`）。Insert → 描かれる。
     - ついでに：中身がある状態で Diagram type を替えようとすると、「Switch diagram type?」の確認（「Switching the diagram type clears the current diagram.」）が出る。「Keep editing」で種類も中身も残る。
 
 #### 開き直して直す（1 分）
@@ -110,15 +114,25 @@
 
 タグは `manifest.json` の version と同じ文字列（`v` なし）。タグを push すると `.github/workflows/release.yml` が動き、タグと `manifest.json` の version が同じかを確かめ、`npm run check` を通してから、attestation 付きで GitHub Release を作る（`main.js`・`manifest.json`・`styles.css` を添付）。タグ打ちとリリースは本人の指示があるときだけ（AGENTS.md）。
 
+release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
+
+- タグにするコミット（origin/main の先頭）で、CI の `check` と `e2e` が緑。
+- オーナーが上の「0.1.0 の確認（10 分）」を通した（0.1.0 のとき）。
+
 最初のリリース（0.1.0）だけ：
 
 1. `npm version` は打たない。`manifest.json`（version `0.1.0`・minAppVersion `1.15.0`）・`package.json`（version `0.1.0`）・`versions.json`（`{"0.1.0": "1.15.0"}`）がすでにそろっている。`npm version patch` を打つと、未リリースの 0.1.0 が 0.1.1 になる。
-2. main の最新のコミットでタグ `0.1.0` を作って push する（`git tag 0.1.0 && git push origin 0.1.0`）。
+2. origin/main の先頭にタグ `0.1.0` を付けて push する。手元で何を開いているかに左右されないよう、origin/main を名指しする。
+   ```sh
+   git fetch origin
+   git tag 0.1.0 origin/main
+   git push origin 0.1.0
+   ```
 3. Release ができたら、コミュニティプラグインへの提出は本人が行う。
 
 2 回目から：
 
-1. ブランチで `npm version patch` か `npm version minor`（`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げる）。PR にして main に入れる。
-2. main に入ったら、`manifest.json` の version と同じタグを push する。
+1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げてステージする。コミットして PR にし、main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
+2. main に入ったら、上の 0.1.0 の 2 と同じく `git fetch origin` → `git tag <version> origin/main` → `git push origin <version>`。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。
