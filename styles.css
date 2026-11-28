@@ -97,21 +97,16 @@ body:not(.is-phone) .easy-mermaid-modal {
 	}
 }
 
-/* 低い画面では図とボタンを固定しきれないので、モーダルの中身ごとスクロールさせる。 */
+/* 低い画面でも図とボタンは動かさない。1 列にして図の高さを抑え、入力欄だけをスクロールさせる。 */
 @media (height < 560px) {
-	.easy-mermaid-modal .modal-content {
-		overflow-y: auto;
-	}
-
 	.easy-mermaid-modal .easy-mermaid-layout {
-		flex: none;
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: 240px auto auto;
+		grid-template-rows: 40vh minmax(0, 1fr) auto;
 		grid-template-areas:
 			"preview"
 			"form"
 			"actions";
-		row-gap: var(--size-4-3);
+		row-gap: var(--size-4-2);
 	}
 }
 
