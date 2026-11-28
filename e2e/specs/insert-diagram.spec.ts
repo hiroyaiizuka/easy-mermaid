@@ -28,6 +28,9 @@ async function openModal(page: Page): Promise<Locator> {
   return modal
 }
 
+// Obsidian 1.13 puts a hidden copy of each dropdown next to it to measure its width.
+const DROPDOWN = "select.dropdown:not(.is-measuring)"
+
 const editorText = (page: Page) => page.evaluate(() => window.app.workspace.activeEditor?.editor?.getValue())
 
 /** Diagram kinds drawn under `scope` in the open leaf (Mermaid 11 says "flowchart-v2", Pele "flowchart"). */
@@ -53,8 +56,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await modal.locator(".easy-mermaid-node input[type=text]").nth(0).fill("Start")
   await modal.locator(".easy-mermaid-node input[type=text]").nth(1).fill("Done")
   await modal.getByRole("button", { name: "Add link" }).click()
-  console.log("DEBUG-MODAL " + (await page.locator(".modal-container").evaluate((e) => e.outerHTML)))
-  await modal.locator(".easy-mermaid-link select").nth(1).selectOption("dotted")
+  await modal.locator(`.easy-mermaid-link ${DROPDOWN}`).nth(1).selectOption("dotted")
   await modal.locator(".easy-mermaid-link input[type=text]").fill("go")
 
   const preview = modal.locator(".easy-mermaid-preview svg[aria-roledescription]")
@@ -89,7 +91,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
 const CLOSERS: Record<string, (page: Page, modal: Locator) => Promise<void>> = {
   "the cancel button": (_page, modal) => modal.getByRole("button", { name: "Cancel" }).click(),
   Escape: (page) => page.keyboard.press("Escape"),
-  "the close button": (_page, modal) => modal.locator(".modal-close-button").click(),
+  "the close button": (page, modal) => modal.locator(".modal-header-button", { has: page.locator(".lucide-x") }).click(),
 }
 
 for (const [closer, close] of Object.entries(CLOSERS)) {
@@ -112,11 +114,10 @@ for (const [closer, close] of Object.entries(CLOSERS)) {
 
 test("is not available without an open editor", async ({ obsidian }) => {
   const { page } = obsidian
-  const ran = await page.evaluate((id) => {
-    window.app.workspace.detachLeavesOfType("markdown")
-    return window.app.commands.executeCommandById(id)
-  }, COMMAND)
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("markdown"))
+  // The active editor is updated after the leaves go, not during the call.
+  await expect.poll(() => page.evaluate(() => window.app.workspace.activeEditor?.editor === undefined)).toBe(true)
 
-  expect(ran).toBe(false)
+  expect(await page.evaluate((id) => window.app.commands.executeCommandById(id), COMMAND)).toBe(false)
   await expect(page.locator(".easy-mermaid-modal")).toHaveCount(0)
 })
