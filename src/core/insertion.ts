@@ -21,7 +21,8 @@ const QUOTE_PREFIX = /^(?:[ \t]*>[ \t]?)+/;
 // 開くフェンスの字下げはいくつでも許す（リストの下に字下げしたフェンスも拾い、取りこぼすよりは外に出す側に倒す）。
 const OPENING_FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const CLOSING_FENCE = /^(\s*)(`{3,}|~{3,})\s*$/;
-const FRONTMATTER_END = /^(?:---|\.\.\.)\s*$/;
+const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/;
+const FRONTMATTER_END = /^---\s*$/;
 
 /**
  * カーソル位置に ```mermaid ブロックを入れる場所と文字列を決める。
@@ -69,7 +70,7 @@ function outsideCodeAndFrontmatter(lines: readonly string[], cursor: Position): 
 
 /**
  * カーソルがコードブロックの中（開くフェンスの行を含む）なら、閉じるフェンスの行末を返す。
- * 閉じないブロックはノートの終わりまで続く（CommonMark）ので、その前に出す。
+ * 閉じるフェンスの無いブロック（ノートの終わりか、引用の終わりまで続く。CommonMark）なら、開くフェンスの前に出す。
  */
 function outsideCodeBlock(lines: readonly string[], cursor: Position, start: number): Position {
 	let open: Fence | null = null;
@@ -78,6 +79,10 @@ function outsideCodeBlock(lines: readonly string[], cursor: Position, start: num
 		const prefix = quotePrefix(line);
 		const body = line.slice(prefix.length);
 		const depth = prefix.split('>').length - 1;
+		if (open !== null && depth < open.depth) {
+			if (i > cursor.line) return { line: open.line, ch: 0 };
+			open = null;
+		}
 		if (open === null) {
 			if (i > cursor.line) return cursor;
 			open = openingFence(body, depth, i);
@@ -90,7 +95,7 @@ function outsideCodeBlock(lines: readonly string[], cursor: Position, start: num
 }
 
 function openingFence(body: string, depth: number, line: number): Fence | null {
-	const [, indent = '', marker, info = ''] = body.match(OPENING_FENCE) ?? [];
+	const [, indent = '', marker, info = ''] = body.replace(LIST_MARKER, '').match(OPENING_FENCE) ?? [];
 	// バッククォートのフェンスの後ろにバッククォートがあれば、行頭のインラインコード（CommonMark）。
 	if (!marker || (marker.startsWith('`') && info.includes('`'))) return null;
 	return { marker, indent: indent.length, depth, line };

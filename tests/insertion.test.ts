@@ -48,6 +48,18 @@ describe('planInsertion', () => {
 		expect(plan('Intro\n```\ncode\nmore', 2, 2)).toEqual({ ...at(1, 0), text: `${BLOCK}\n\n` });
 	});
 
+	it('moves out of a code block that opens on a list item line', () => {
+		expect(plan('- item\n- ```js\n  const a = 1;\n  ```\nafter', 2, 14)).toEqual({ ...at(3, 5), text: `\n\n${BLOCK}` });
+	});
+
+	it('ends a quoted code block where the quote ends', () => {
+		expect(plan('> ```js\n> code\n\nAfter text', 3, 10)).toEqual({ ...at(3, 10), text: `\n\n${BLOCK}` });
+		expect(plan('> ```js\n> code\n\nAfter text', 1, 2), 'inside it').toEqual({
+			...at(0, 2),
+			text: '```mermaid\n> flowchart TB\n> ```\n> \n> ',
+		});
+	});
+
 	it('closes a fence only at the same quote depth', () => {
 		const note = '```md\n> ```js\n> x\n> ```\n```\nText';
 		expect(plan(note, 5, 4), 'after the outer block').toEqual({ ...at(5, 4), text: `\n\n${BLOCK}` });
@@ -79,6 +91,7 @@ describe('planInsertion', () => {
 
 	it('moves out of the frontmatter', () => {
 		expect(plan('---\ntags: a\n---\nbody', 1, 7)).toEqual({ ...at(2, 3), text: `\n\n${BLOCK}` });
+		expect(plan('---\nlead\n...\nbody', 1, 4), 'only --- closes the frontmatter').toEqual({ ...at(1, 4), text: `\n\n${BLOCK}` });
 		expect(plan('---\nnot frontmatter', 1, 15), 'no closing line').toEqual({ ...at(1, 15), text: `\n\n${BLOCK}` });
 		expect(plan('---\ndescription: |\n  ```js\n---\nbody\nmore', 4, 4), 'a fence inside the frontmatter').toEqual({
 			...at(4, 4),
