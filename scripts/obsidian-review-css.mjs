@@ -27,8 +27,8 @@
 // 31 times is a gate people learn to ignore.
 
 // The bot names a fixed Obsidian version in its message rather than the
-// plugin's own minAppVersion (this plugin declares 1.13.0 and was told about
-// 1.11.4). It is a constant on their side, so it is a constant here too, and it
+// plugin's own minAppVersion (this plugin declared 1.13.0 at the time and was
+// told about 1.11.4). It is a constant on their side, so it is a constant here too, and it
 // goes stale the same way theirs does.
 const OBSIDIAN_BASELINE = "1.11.4";
 
