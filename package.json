@@ -1,7 +1,7 @@
 {
 	"name": "easy-mermaid",
 	"version": "0.1.0",
-	"description": "Write and fix Mermaid diagrams in Obsidian without wrestling with the syntax.",
+	"description": "Write and fix Mermaid diagrams without wrestling with the syntax.",
 	"main": "main.js",
 	"private": true,
 	"scripts": {
