@@ -1,8 +1,8 @@
 # Easy Mermaid
 
-Write and fix Mermaid diagrams without wrestling with the syntax.
+Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Obsidian で、構文に悩まずに Mermaid の図を書いて直せるようにするプラグインです。
+Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図をレゴブロックのように貯めて使い回せるようにするプラグインです。
 
 > 開発中です。まだ利用できる機能はありません。
 

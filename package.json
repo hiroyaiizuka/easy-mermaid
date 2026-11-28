@@ -1,7 +1,7 @@
 {
 	"name": "easy-mermaid",
 	"version": "0.1.0",
-	"description": "Write and fix Mermaid diagrams without wrestling with the syntax.",
+	"description": "Build Mermaid diagrams from a GUI and reuse them like building blocks.",
 	"main": "main.js",
 	"private": true,
 	"scripts": {

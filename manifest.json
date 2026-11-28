@@ -3,7 +3,7 @@
 	"name": "Easy Mermaid",
 	"version": "0.1.0",
 	"minAppVersion": "1.13.0",
-	"description": "Write and fix Mermaid diagrams without wrestling with the syntax.",
+	"description": "Build Mermaid diagrams from a GUI and reuse them like building blocks.",
 	"author": "Hiroya Iizuka",
 	"authorUrl": "https://github.com/hiroyaiizuka",
 	"isDesktopOnly": false
