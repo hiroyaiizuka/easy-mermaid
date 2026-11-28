@@ -108,12 +108,26 @@ for (const [closer, close] of Object.entries(CLOSERS)) {
   })
 }
 
-test("is not available without an open editor", async ({ obsidian }) => {
+/** The command names the command palette suggests for `query`. */
+async function paletteSuggestions(page: Page, query: string): Promise<string[]> {
+  expect(await page.evaluate(() => window.app.commands.executeCommandById("command-palette:open"))).toBe(true)
+  const prompt = page.locator(".prompt")
+  await prompt.locator(".prompt-input").fill(query)
+  await expect(prompt.locator(".suggestion-item, .suggestion-empty").first()).toBeVisible()
+  const names = await prompt.locator(".suggestion-item").allInnerTexts()
+  await page.keyboard.press("Escape")
+  await expect(prompt).toHaveCount(0)
+  return names
+}
+
+test("is offered in the command palette only while a note is open in an editor", async ({ obsidian }) => {
   const { page } = obsidian
+  const ours = (names: string[]) => names.filter((name) => name.includes("Insert Mermaid diagram"))
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  expect(ours(await paletteSuggestions(page, "Insert Mermaid diagram"))).toHaveLength(1)
+
   await page.evaluate(() => window.app.workspace.detachLeavesOfType("markdown"))
   // The active editor is updated after the leaves go, not during the call.
   await expect.poll(() => page.evaluate(() => window.app.workspace.activeEditor?.editor === undefined)).toBe(true)
-
-  expect(await page.evaluate((id) => window.app.commands.executeCommandById(id), COMMAND)).toBe(false)
-  await expect(page.locator(".easy-mermaid-modal")).toHaveCount(0)
+  expect(ours(await paletteSuggestions(page, "Insert Mermaid diagram"))).toEqual([])
 })
