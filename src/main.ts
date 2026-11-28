@@ -5,15 +5,20 @@ import { InsertDiagramModal } from './ui/insert-diagram-modal';
 // main.ts は登録とライフサイクルだけ。機能は src/ の下のモジュールに置く。
 export default class EasyMermaidPlugin extends Plugin {
 	settings!: EasyMermaidSettings;
+	private openModal: InsertDiagramModal | null = null;
 
 	async onload() {
 		await this.loadSettings();
+		// プラグインを止めたら、開いているモーダルも閉じてタイマーと描画を片付ける。
+		this.register(() => this.openModal?.close());
 
 		this.addCommand({
 			id: 'insert-diagram',
 			name: 'Insert Mermaid diagram',
 			editorCallback: (editor: Editor) => {
-				new InsertDiagramModal(this.app, editor, this.settings.defaultDirection).open();
+				this.openModal?.close();
+				this.openModal = new InsertDiagramModal(this.app, editor, this.settings.defaultDirection);
+				this.openModal.open();
 			},
 		});
 

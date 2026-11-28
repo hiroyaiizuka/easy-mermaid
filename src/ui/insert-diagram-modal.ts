@@ -137,7 +137,7 @@ export class InsertDiagramModal extends Modal {
 					.setValue(node.label)
 					.onChange((label) => {
 						node.label = label;
-						this.renderLinks();
+						this.renameNodeInLinks(node.id, label || node.id);
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
@@ -155,6 +155,13 @@ export class InsertDiagramModal extends Modal {
 						this.diagram.links = this.diagram.links.filter((l) => l.from !== node.id && l.to !== node.id);
 						this.refresh();
 					}));
+		}
+	}
+
+	/** 矢印の始点・終点の選択肢の表示名だけを直す。入力のたびに矢印の行を作り直さない。 */
+	private renameNodeInLinks(id: string, name: string): void {
+		for (const option of Array.from(this.linksEl.querySelectorAll('option'))) {
+			if (option.value === id) option.textContent = name;
 		}
 	}
 
