@@ -19,7 +19,7 @@ const MISSING_MESSAGES: Record<MissingReason, string> = {
 	'code': 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
 	'container': 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
 	'unclosed': 'This ```mermaid block has no closing fence. Close it, then extract it.',
-	'comment': 'This ```mermaid block is inside a %% comment, so it isn\'t drawn. Nothing was changed.',
+	'comment': 'This ```mermaid block is inside a %% comment, so it isn\'t drawn in reading view. Nothing was changed.',
 	'math-or-html': 'The cursor is in a math block or an HTML block, where the editor doesn\'t read a ```mermaid block. Nothing was changed.',
 };
 

@@ -95,6 +95,9 @@ describe('findMermaidBlock', () => {
 		for (const line of [0, 1, 2]) expect(find(note, line)).toEqual(missing('container'));
 		expect(find('- > a\n  > b\n\n  ```mermaid\n  A\n  ```', 4), 'a block later in the same item').toEqual(missing('container'));
 		expect(find('> callout text\n- > ```mermaid\n  > A\n  > ```', 2), 'right after another quote').toEqual(missing('container'));
+		// 入れ子のリストの記号にも、エディタは印を付けない。1 行目は文字のまま（中のブロックは閉じていない引用の中）。
+		expect(find('- - > ```mermaid\n    > A\n    > ```', 2), 'in a nested list item').toEqual(missing('container'));
+		expect(find('- - > ```mermaid\n    > A\n    > ```', 0), 'in a nested list item').toEqual(missing('outside'));
 	});
 
 	it('follows the editor where a list item\'s code block runs on past its item', () => {
@@ -128,6 +131,7 @@ describe('findMermaidBlock', () => {
 		expect(find('$$\n```mermaid\nA\n```\n$$', 2)).toEqual(missing('math-or-html'));
 		// 閲覧モードは描くが、Live Preview は HTML として読み、描かない。
 		expect(find('<details>\n\n```mermaid\nA\n```\n\n</details>', 3)).toEqual(missing('math-or-html'));
+		expect(find('  <details>\n\n```mermaid\nA\n```\n\n  </details>', 3), 'an indented HTML block').toEqual(missing('math-or-html'));
 		// 段落の中で閉じない要素の後ろも、エディタは HTML として読む。ブロックではないので、外と知らせる。
 		expect(find('text <div>open\n\n```mermaid\nA\n```', 3)).toEqual(missing('outside'));
 		expect(find('Some <b>bold\ntext</b> here', 1), 'an element wrapped across a paragraph').toEqual(missing('outside'));
@@ -137,6 +141,9 @@ describe('findMermaidBlock', () => {
 		const note = '    %% x\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
 		expect(find(note, 7)).toMatchObject(found(6, 8, 'B'));
 		expect(find(note, 3)).toEqual(missing('comment'));
+		const twice = '    %% a\n\n    %% b\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
+		expect(find(twice, 9), 'two of them').toMatchObject(found(8, 10, 'B'));
+		expect(find(twice, 5), 'two of them').toEqual(missing('comment'));
 	});
 
 	it('skips frontmatter', () => {

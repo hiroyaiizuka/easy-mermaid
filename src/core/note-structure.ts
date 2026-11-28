@@ -47,11 +47,12 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 	const isMarkedQuote = (line: number) => lineHas(tokens[line], 'HyperMD-quote');
 	// エディタは、リスト項目の 1 行目から始まる引用に印を付けない（2 行目からは付ける）。
 	// 次の行の引用の印が、この項目の中身の桁から始まっていれば、この行も同じ引用の頭として読む。
-	const opensQuoteInItem = (line: number) => {
+	const quoteHeads = lines.map((text, line) => {
 		const item = tokens[line]?.find((token) => has(token, 'formatting-list'));
 		const next = tokens[line + 1]?.find((token) => has(token, 'formatting-quote'));
-		return item !== undefined && next?.from === item.to && isMarkedQuote(line + 1) && (lines[line] ?? '')[item.to] === '>';
-	};
+		return item !== undefined && next?.from === item.to && isMarkedQuote(line + 1) && text[item.to] === '>';
+	});
+	const opensQuoteInItem = (line: number) => quoteHeads[line] ?? false;
 	const isQuote = (line: number) => isMarkedQuote(line) || opensQuoteInItem(line);
 	const plain = indexes(lines, (line) => !isQuote(line));
 	const regions = [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planInsertion } from '../src/core/insertion';
+import { type NoteStructure, planInsertion } from '../src/core/insertion';
 import { movedAwayMessage } from '../src/core/insertion-notice';
 import { planEmbedInsertion } from '../src/core/embed';
 import { recordedStructure } from './recorded-structure';
@@ -26,6 +26,24 @@ describe('movedAwayMessage', () => {
 		);
 		expect(message('text <div>open\n\na\n\nb\n\nc', 6)).toBe(
 			'Inserted the diagram above the unclosed HTML element, because the editor reads the rest of the note as part of it.',
+		);
+	});
+
+	it('names the unclosed region even when going above it also leaves a closed one', () => {
+		// 閉じていないコメントが表の行の途中で始まる。前に出ると表の中に入るので、表の前まで出る。
+		const lines = ['| a |', '| - |', '| b %% c |', '', 'd', '', 'e', '', 'f'];
+		const structure: NoteStructure = {
+			regions: [
+				{ kind: 'table', start: { line: 0, ch: 0 }, end: { line: 2, ch: 9 }, closed: true },
+				{ kind: 'comment', start: { line: 2, ch: 4 }, end: { line: 8, ch: 1 }, closed: false },
+			],
+			containers: [],
+		};
+		const cursor = { line: 8, ch: 1 };
+		const insertion = planInsertion(lines, cursor, structure, BLOCK);
+		expect(insertion.from).toEqual({ line: 0, ch: 0 });
+		expect(movedAwayMessage(lines, cursor, structure, insertion, BLOCK, 'diagram')).toBe(
+			'Inserted the diagram above the unclosed %% comment, because the editor reads the rest of the note as part of it.',
 		);
 	});
 

@@ -109,7 +109,8 @@ function outsideRegions(regions: readonly Region[], cursor: Position): { at: Pos
 			.filter((region) => contains(region, at))
 			.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
 		if (!outer) break;
-		left = outer;
+		// 前に出始めたら、知らせるのはその閉じていない範囲（その後に出た範囲は、前に出る途中で通っただけ）。
+		if (!backward) left = outer;
 		containerLine = outer.start.line;
 		backward ||= !outer.closed;
 		at = backward ? outer.start : outer.end;
@@ -117,7 +118,7 @@ function outsideRegions(regions: readonly Region[], cursor: Position): { at: Pos
 	return { at, containerLine, left };
 }
 
-/** カーソルが入れてはいけない範囲の中にあるとき、planInsertion が最後に出た範囲（入れた所はその前か後ろ）。外なら null。 */
+/** カーソルが入れてはいけない範囲の中にあるとき、planInsertion が出た範囲。閉じていればその後ろに、閉じていなければその前に入れた。外なら null。 */
 export function escapedRegion(lines: readonly string[], cursor: Position, structure: NoteStructure): Region | null {
 	return outsideRegions(structure.regions, clamp(lines, cursor)).left;
 }
