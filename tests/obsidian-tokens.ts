@@ -828,5 +828,8 @@ export const RECORDING: Recording = {
 				[],
 			],
 		},
+		{ text: '---\na: b\n--- \nbody', tokens: [] },
+		{ text: '> [!note]\n> $$\n> x\n> $$', tokens: [] },
+		{ text: '[!note]\n$$\nx\n$$', tokens: [] },
 	],
 };

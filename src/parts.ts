@@ -1,0 +1,143 @@
+import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
+import { planEmbedInsertion } from './core/embed';
+import { editorView, readNote } from './editor-structure';
+import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
+import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
+import { PartLibraryModal } from './ui/part-library-modal';
+import { PartNameModal } from './ui/part-name-modal';
+
+/** モーダルを開く口。プラグインを止めたときに閉じられるよう、main.ts が開いているモーダルを覚えておく。 */
+export type OpenModal = (create: (onClosed: () => void) => Modal) => void;
+
+/** コマンドを実行したエディタの持ち主。別のノートに切り替わると `file` が変わる。 */
+type NoteView = MarkdownView | MarkdownFileInfo;
+
+const MISSING_MESSAGES: Record<MissingReason, string> = {
+	outside: 'Put the cursor inside a ```mermaid block to extract it.',
+	code: 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
+	container: 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
+	unclosed: 'This ```mermaid block has no closing fence. Close it, then extract it.',
+	comment: 'This ```mermaid block is inside a %% comment, so it isn\'t drawn. Nothing was changed.',
+};
+
+/** カーソルのある ```mermaid ブロックを、名前を聞いて部品ノートに切り出し、元の場所を埋め込みに置き換える。 */
+export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
+	const folder = resolveFolder(app, setting);
+	const source = view.file;
+	if (!source) {
+		new Notice('Save the note before extracting a block from it.');
+		return;
+	}
+	const lookup = findMermaidBlock(editor.getValue().split('\n'), editor.getCursor().line);
+	if (!lookup.found) {
+		new Notice(MISSING_MESSAGES[lookup.reason]);
+		return;
+	}
+	const { block } = lookup;
+	// 自動で付けた名前（ラベルか `Mermaid part N`）は、使われていれば番号を足して出す。
+	const label = defaultPartName(block.source);
+	const existingAtOpen = namesIn(app, folder);
+	const suggested = label === null ? numberedPartName(existingAtOpen) : freePartName(label, existingAtOpen);
+	openModal((onClosed) => new PartNameModal(app, suggested, (input) => {
+		const existing = namesIn(app, folder);
+		const typed = toPartName(input);
+		// 入力された名前が使われていたら、上書きせずに聞き直す。
+		const taken = typed === null ? null : findTakenName(typed, existing);
+		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
+		extract(app, editor, view, source, block, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
+			new Notice(`Could not extract the block: ${error instanceof Error ? error.message : String(error)}`);
+		});
+		return null;
+	}, onClosed));
+}
+
+async function extract(app: App, editor: Editor, view: NoteView, source: TFile, block: MermaidBlock, folder: string, name: string): Promise<void> {
+	await ensureFolder(app, folder);
+	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
+	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストで同期で確かめ直す。
+	const lines = editor.getValue().split('\n');
+	if (view.file !== source || !isSameBlock(lines, block)) {
+		await app.fileManager.trashFile(part);
+		new Notice('The note changed while the part was being saved. The block was left as it was, and the part note was removed.');
+		return;
+	}
+	const { from, to, text } = embedReplacement(lines, block, `!${app.fileManager.generateMarkdownLink(part, source.path)}`);
+	editor.replaceRange(text, from, to);
+	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.trimEnd().length));
+	new Notice(`Saved the block as ${part.path}.`);
+}
+
+/** 部品ノートの一覧を出し、選んだ物の埋め込みをカーソル位置に独立した段落として入れる。 */
+export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
+	const folder = resolveFolder(app, setting);
+	const source = view.file;
+	const cursor = editor.getCursor('to');
+	const sourcePath = source?.path ?? '';
+	openModal((onClosed) => new PartLibraryModal(app, partsIn(app, folder), folder, (part) => {
+		if (view.file !== source) {
+			new Notice('The note was switched while the list was open. Nothing was inserted.');
+			return;
+		}
+		if (part === source) {
+			new Notice('A part can\'t be embedded in itself.');
+			return;
+		}
+		const cm = editorView(editor);
+		const note = cm && readNote(cm);
+		if (!note) {
+			new Notice('Easy Mermaid could not read this note in time, so nothing was inserted.');
+			return;
+		}
+		const embed = `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`;
+		const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
+		editor.replaceRange(text, from, to);
+		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
+	}, onClosed));
+}
+
+/** 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。 */
+function partsIn(app: App, folder: string): TFile[] {
+	const root = app.vault.getAbstractFileByPath(folder);
+	if (!(root instanceof TFolder)) return [];
+	const parts: TFile[] = [];
+	Vault.recurseChildren(root, (file) => {
+		if (file instanceof TFile && file.extension === 'md') parts.push(file);
+	});
+	return parts.sort((a, b) => b.stat.mtime - a.stat.mtime);
+}
+
+function namesIn(app: App, folder: string): string[] {
+	const found = app.vault.getAbstractFileByPath(folder);
+	return found instanceof TFolder ? found.children.map((child) => child.name) : [];
+}
+
+/**
+ * 設定のフォルダを、Vault にあるフォルダの綴りに合わせる（大文字と小文字を区別せずに探す）。
+ * macOS や Windows では `mermaid` と `Mermaid` は同じフォルダなので、綴りが違っても同じ物を指す。
+ */
+function resolveFolder(app: App, folder: string): string {
+	let current: TFolder = app.vault.getRoot();
+	const segments = folder.split('/');
+	for (const [i, segment] of segments.entries()) {
+		const wanted = segment.toLowerCase();
+		const folders = current.children.filter((child): child is TFolder => child instanceof TFolder);
+		// 大文字と小文字を区別するファイルシステムで両方あるときは、綴りがぴったり合う方を使う。
+		// 設定は NFC にそろえてあるが、ディスクの名前は NFD のこともある（macOS の古い Vault や同期ツール）。
+		const next = folders.find((child) => child.name.normalize('NFC') === segment)
+			?? folders.find((child) => child.name.normalize('NFC').toLowerCase() === wanted);
+		if (!next) return [current.path, ...segments.slice(i)].filter((part) => part && part !== '/').join('/');
+		current = next;
+	}
+	return current.path;
+}
+
+async function ensureFolder(app: App, folder: string): Promise<void> {
+	let path = '';
+	for (const segment of folder.split('/')) {
+		path = path ? `${path}/${segment}` : segment;
+		const found = app.vault.getAbstractFileByPath(path);
+		if (found instanceof TFolder) continue;
+		if (found) throw new Error(`${path} is a file, not a folder.`);
+		await app.vault.createFolder(path);
+	}
+}

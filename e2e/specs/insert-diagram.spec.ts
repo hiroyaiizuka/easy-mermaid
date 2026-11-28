@@ -157,6 +157,26 @@ for (const { name, body, cursor, check } of BLOCKS) {
   })
 }
 
+const QUOTED_BLOCKS = [
+  { name: "a math block", body: ["$$", "x^2", "$$"], check: ".callout .math-block" },
+  { name: "a comment", body: ["%%", "secret", "%%"], check: null },
+]
+
+for (const { name, body, check } of QUOTED_BLOCKS) {
+  test(`goes after ${name} inside a callout and stays in the callout`, async ({ obsidian }) => {
+    const { page } = obsidian
+    const quoted = ["> [!note] Title", ...body.map((line) => `> ${line}`)]
+    await openNote(page, [...quoted, "", "After", ""].join("\n"), { line: 2, ch: 3 })
+    await insertOneNode(page, await openModal(page))
+    expect(await editorText(page)).toBe([...quoted, "> ", ...NODE_BLOCK.map((line) => `> ${line}`), "", "After", ""].join("\n"))
+
+    await showReadingView(page)
+    await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view .callout")).toEqual(["flowchart"])
+    if (check) await expect(page.locator(`.markdown-reading-view ${check}`)).toHaveCount(1)
+    else await expect(page.locator(".markdown-reading-view")).not.toContainText("secret")
+  })
+}
+
 test("goes after a code block inside a callout and stays in the callout", async ({ obsidian }) => {
   const { page } = obsidian
   // The editor leaves the inside of a quote unparsed, so this runs the parser again on it.

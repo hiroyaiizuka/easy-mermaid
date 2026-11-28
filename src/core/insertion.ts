@@ -68,8 +68,8 @@ export function planInsertion(
 	const newLines = [...(head ? ['', ''] : []), ...block.split('\n'), ...(tail ? ['', ''] : [])];
 	const text = newLines
 		.map((text, i) => {
-			// 最初の行の前には、元の行の印がもう付いている。行頭（空行・怠惰な行）なら、印から付ける。
-			if (i === 0) return from.ch === 0 ? prefix + text : text;
+			// 最初の行の前には元の行の印がある。足りない分（空行・字下げの浅い行）だけ付ける。
+			if (i === 0) return head ? text : prefix.slice(from.ch) + text;
 			// 空行には引用の印だけを付け、字下げの空白は残さない。後ろに続く元の行の頭には全部付ける。
 			const isTailLine = tail !== '' && i === newLines.length - 1;
 			return text === '' && !isTailLine ? quote : prefix + text;

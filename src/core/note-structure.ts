@@ -98,8 +98,9 @@ function frontmatter(lines: readonly string[], tokens: readonly LineTokens[]): R
 	const [run] = runs(indexes(lines, (line) => lineHas(tokens[line], 'hmd-frontmatter')), lines);
 	if (!run || run[0] !== 0) return [];
 	const [, last] = run;
-	const closing = tokens[last] ?? [];
-	const closed = last > 0 && closing.length === 1 && closing.every((token) => has(token, 'def'));
+	// 閉じの `---` には `def` が付く（キーは `atom`）。
+	const closing = tokens[last]?.[0];
+	const closed = last > 0 && closing !== undefined && closing.from === 0 && has(closing, 'def');
 	return [{ start: { line: 0, ch: 0 }, end: endOf(lines, last), closed }];
 }
 

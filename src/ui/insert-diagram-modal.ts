@@ -4,7 +4,7 @@ import { choiceOptions, type Diagram, type DiagramDefinition, pickDirection } fr
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
-import { editorView, type PositionTracker, readNoteStructure, trackPosition } from '../editor-structure';
+import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
 
 const PREVIEW_DELAY_MS = 300;
@@ -239,11 +239,14 @@ export class InsertDiagramModal extends Modal {
 
 	private insert(): void {
 		const { editor, view } = this;
-		if (!view) return;
+		const note = view && readNote(view);
+		if (!note) {
+			new Notice('The note is too long to read in time, so the diagram was not inserted. Try again.');
+			return;
+		}
 		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
 		const cursor = this.tracker?.position() ?? this.cursor;
-		const structure = readNoteStructure(view);
-		const { from, to, text } = planInsertion(editor.getValue().split('\n'), cursor, structure, toCodeBlock(generateMermaid(this.diagram)));
+		const { from, to, text } = planInsertion(note.lines, cursor, note.structure, toCodeBlock(generateMermaid(this.diagram)));
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();

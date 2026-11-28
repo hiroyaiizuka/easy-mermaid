@@ -1,11 +1,11 @@
-import { ensureSyntaxTree, language, type Language, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, language, type syntaxTree } from '@codemirror/language';
 import { Compartment, EditorState, StateEffect, type Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { Editor } from 'obsidian';
 import type { NoteStructure, Position } from './core/insertion';
 import { type LineTokens, type ParseMarkdown, readStructure, type Token } from './core/note-structure';
 
-// 挿入の 1 回だけ待つ。届かなければ、そこまでの解析で決める。
+// 挿入の 1 回だけ待つ。届かなければ、入れる場所を決めない。
 const PARSE_TIMEOUT_MS = 1000;
 
 /** Obsidian の `Editor` の下にある CodeMirror 6 の `EditorView`。型には無いが、1.0 以降のエディタは `cm` に持つ。 */
@@ -14,15 +14,35 @@ export function editorView(editor: Editor): EditorView | null {
 	return cm instanceof EditorView ? cm : null;
 }
 
-/** エディタの今の構文木から、ノートの構造の事実を読む。 */
-export function readNoteStructure(view: EditorView): NoteStructure {
-	const { state } = view;
-	return readStructure(state.doc.toJSON(), tokensOf(state), reparse(state.facet(language)));
+/** ある時点のノートの行と、その行に対する構造の事実。 */
+export interface NoteSnapshot {
+	lines: string[];
+	structure: NoteStructure;
 }
 
-function tokensOf(state: EditorState): LineTokens[] {
-	const tree = ensureSyntaxTree(state, state.doc.length, PARSE_TIMEOUT_MS) ?? syntaxTree(state);
-	return lineTokens(tree, state.doc);
+/**
+ * エディタの今の構文木から、ノートの行と構造の事実を読む。
+ * 時間内に解析し終わらなければ null。途中までの構文木では、その先の範囲が分からない。
+ */
+export function readNote(view: EditorView): NoteSnapshot | null {
+	const { state } = view;
+	const tokens = tokensOf(state);
+	if (!tokens) return null;
+	const lines = state.doc.toJSON();
+	let complete = true;
+	const markdown = state.facet(language);
+	const reparse: ParseMarkdown = (inner) => {
+		const innerTokens = markdown ? tokensOf(EditorState.create({ doc: inner.join('\n'), extensions: markdown.extension })) : null;
+		if (!innerTokens) complete = false;
+		return innerTokens ?? [];
+	};
+	const structure = readStructure(lines, tokens, reparse);
+	return complete ? { lines, structure } : null;
+}
+
+function tokensOf(state: EditorState): LineTokens[] | null {
+	const tree = ensureSyntaxTree(state, state.doc.length, PARSE_TIMEOUT_MS);
+	return tree && lineTokens(tree, state.doc);
 }
 
 function lineTokens(tree: ReturnType<typeof syntaxTree>, doc: Text): LineTokens[] {
@@ -39,11 +59,6 @@ function lineTokens(tree: ReturnType<typeof syntaxTree>, doc: Text): LineTokens[
 		},
 	});
 	return tokens;
-}
-
-/** 引用の中身を、ノートと同じ言語だけを入れた別の state で解析する。ノートとエディタには触れない。 */
-function reparse(markdown: Language | null): ParseMarkdown {
-	return (lines) => (markdown ? tokensOf(EditorState.create({ doc: lines.join('\n'), extensions: markdown.extension })) : []);
 }
 
 export interface PositionTracker {

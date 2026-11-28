@@ -169,6 +169,17 @@ describe('planInsertion in a list item', () => {
 		expect(plan('- a\n\n  more', 1, 0, structure)).toEqual({ ...at(1, 0), text: '  ```mermaid\n  flowchart TB\n  ```' });
 	});
 
+	it('indents the block on a blank quote line inside a quoted list item', () => {
+		const item = container('> ', 2);
+		const structure = { regions: [], containers: [item, container('>', 2, 1), item] };
+		expect(plan('> - a\n>\n> - b', 1, 1, structure)).toEqual({ ...at(1, 1), text: '  ```mermaid\n>  flowchart TB\n>  ```' });
+	});
+
+	it('indents the block on a lazy line that is indented less than the item', () => {
+		const structure = { regions: [], containers: [container('', 2), container('', 2, 1)] };
+		expect(plan('- a\n b', 1, 0, structure)).toEqual({ ...at(1, 1), text: ' ```mermaid\n  flowchart TB\n  ```\n\n  ' });
+	});
+
 	it('keeps a list inside a quote', () => {
 		const structure = { regions: [], containers: [container('> ', 2)] };
 		expect(plan('> - item', 0, 8, structure)).toEqual({ ...at(0, 8), text: '\n> \n>   ```mermaid\n>   flowchart TB\n>   ```' });

@@ -8,14 +8,20 @@ src/
 ├─ settings.ts                設定（宣言型）
 ├─ preview.ts                 描画の口。Mermaid テキストを要素に描く（MVP は MarkdownRenderer）
 ├─ editor-structure.ts        エディタ（CodeMirror 6）の構文木から行ごとの印を取り出す。引用の中身の解析し直しと、モーダルを開いている間のカーソル位置の追跡
+├─ parts.ts                   部品ノートへの切り出しと、一覧からの埋め込みの挿入（Vault とエディタを触るのはここ）
 ├─ ui/
-│  └─ insert-diagram-modal.ts 図を組み立てて挿入するモーダル。定義を読んで部品を並べる
+│  ├─ insert-diagram-modal.ts 図を組み立てて挿入するモーダル。定義を読んで部品を並べる
+│  ├─ part-name-modal.ts      切り出す部品ノートの名前を聞くモーダル
+│  └─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）
 └─ core/                      Obsidian に依存しない処理（単体テストの主な対象）
    ├─ diagram.ts              定義の型（DiagramDefinition）と中間の形（Diagram）
    ├─ diagrams/               図の種類の定義（今は flowchart.ts だけ）と、その一覧
    ├─ generate.ts             中間の形 → Mermaid テキスト（生成はここだけ）
    ├─ note-structure.ts       行ごとの印 → 構造の事実（入れてはいけない範囲と、行ごとの引用・リスト項目の入れ物）
-   └─ insertion.ts            構造の事実とカーソル → 入れる場所と文字列（範囲の外に出す・行を分ける・引用とリスト項目の中に残す）
+   ├─ insertion.ts            構造の事実とカーソル → 入れる場所と文字列（範囲の外に出す・行を分ける・引用とリスト項目の中に残す）
+   ├─ embed.ts                埋め込みを入れる場所と文字列（insertion.ts に、隣の行と空行で離す処理を足す）
+   ├─ mermaid-block.ts        カーソルのある最上位の ```mermaid ブロックの範囲か、切り出せない理由。部品ノートの本文
+   └─ part-name.ts            部品ノートの名前（使えない文字の置き換え・予約名・NFC・バイト数・同じ名前・既定の名前）
 ```
 
 ## 設計判断の記録
@@ -24,7 +30,9 @@ src/
 
 - 2026-11-28 図の種類・部品・記法は定義データとして持ち、GUI のコードに記法を埋め込まない。GUI → Mermaid テキストの生成は `src/core/` の 1 か所に寄せる。プレビューの描画は「Mermaid テキスト → SVG か要素」の 1 つの口の向こうに置き、MVP は Obsidian 標準をつなぐ。理由：後で Pele の表現（図の種類）に広げるとき、定義を足すだけで済むようにする。詳しくは `docs/product-plan.md` の「Pele に広げる余地を残す設計」。口の向こうにつなぐ物は、下の同じ日の記録。崩れる条件：図の種類ごとに GUI の形が大きく違い、共通の定義で表せなくなったとき。
 - （2026-11-28 の開発マスター決定）描画の口の向こうは Obsidian 標準（`MarkdownRenderer` か `loadMermaid`）だけにし、Pele をプラグインに同梱しない。理由：Obsidian 1.15 から標準の描画が Pele になった（公開された 1.13.4〜1.14.5 は Mermaid 11.13.0）。標準を使えば、プレビューとノートが同じエンジンで描かれる（`docs/product-plan.md` の「Obsidian 側の事実」）。崩れる条件：1.15 より前の版にも Pele の表現を届けると決めたとき（`minAppVersion` を 1.15.0 より下げるとき）、または Obsidian が標準のエンジンをまた変えたとき。
-- 2026-11-28 部品として切り出した Mermaid は、普通の Markdown ノート（```mermaid ブロック入り）として保存する。独自形式のファイルや隠しデータベースは作らない。理由：Markdown のノートが唯一の正本で、プラグインを外しても読めるようにするため。オーナーの「メモとして切り分けられる」から開発マスターが読んだ推奨で、AGENTS.md の約束にした。置き場・名前・見分け方などの未決と、決まるまで実装しないことは `docs/product-plan.md` の「受入条件」と「未確認」に置く。別の形を望まれたら、この記録と AGENTS.md の約束を一緒に直す。
+- 2026-11-28 部品として切り出した Mermaid は、普通の Markdown ノート（```mermaid ブロック入り）として保存する。独自形式のファイルや隠しデータベースは作らない。理由：Markdown のノートが唯一の正本で、プラグインを外しても読めるようにするため。オーナーの「メモとして切り分けられる」から開発マスターが読んだ推奨で、AGENTS.md の約束にした。置き場・名前・見分け方は、下の同じ日の本人決定で決まった。別の形を望まれたら、この記録と AGENTS.md の約束を一緒に直す。
 - 2026-11-28 コマンドは `Insert Mermaid diagram`（ID `insert-diagram`）の 1 つにし、図の種類はモーダルの中で選ぶ。理由：図の種類を足すたびにコマンドを増やさず、定義を足すだけで選べるようにする。今は定義が 1 つなので、選ぶ欄は出るが押せない。崩れる条件：図の種類ごとに別のコマンドを出したい、と決めたとき（リリース後はコマンド ID を変えられないので、変えるならリリース前）。
 - 2026-11-28 テンプレートのサンプル（`greet`・`count-selected-words` のコマンド、`greeting` の設定、`src/core/word-count.ts`）を消した。理由：プラグインの機能と関係が無く、残すとコマンドパレットに出てしまう。
+- 2026-11-28（本人決定）部品ノートの置き場は設定のフォルダ（既定 `Mermaid/`、設定キー `partsFolder`）。名前は切り出すときに入力する。そのフォルダ（とその下のフォルダ）のノートを部品とみなす。理由：フォルダを見れば部品が一覧でき、プラグインを外しても分かる。崩れる条件：部品をフォルダの外にも置きたい（frontmatter などの印で見分ける）と決めたとき。
+- 2026-11-28 切り出すブロックは、エディタの今のテキストを `src/core/mermaid-block.ts` で走査して決め、`metadataCache` の sections は使わない。部品ノートを保存した後、置き換える直前にもう一度同じ走査で同じ行・同じ本文かを確かめ、合わなければ置き換えずに部品ノートを消す。理由：`metadataCache` は編集より遅れることがあり、確かめ直しは必ず今のテキストで行う必要がある。走査が 1 つなら、最初の判定と確かめ直しが食い違わない。崩れる条件：行から Markdown の構造を推す走査の限界（`insertion.ts` の既知の制限と同じ。数式・コメント・HTML ブロックの中など）が問題になったとき。
 - 2026-11-28 挿入位置は、行から Markdown の構造を推す自作の走査をやめ、Obsidian のエディタの構文木（CodeMirror 6、`@codemirror/language` の `ensureSyntaxTree`）から決める。理由：自作の走査は、PR #4 のコードレビューで同じ前提のまま 5 回続けて取りこぼした（開発マスター決定）。構文木は編集と同時に更新されるので、`metadataCache` の sections のように遅れない。見るのは、構文木のノード名を `_` で分けた CSS の class（`HyperMD-codeblock-begin`・`formatting-math-begin`・`comment-start`・`hmd-html-begin`・`hmd-indented-code`・`HyperMD-table-row`・`hmd-frontmatter`・`HyperMD-list-line-N`・`formatting-list`・`formatting-quote` など）で、名前の全体の一致は見ない。エディタは引用の中身を解析しない（`> ```` をインラインコードとして読み、リストの印も付けない）ので、引用の印を 1 段外した中身を、同じ言語だけを入れた別の `EditorState` で解析し直す。印の読み方は Obsidian 1.15.1 で記録した物（`tests/obsidian-tokens.ts`）で単体テストし、`e2e/specs/markdown-tokens.spec.ts` が固定した版でも同じかを確かめる。閉じていない範囲（コード・数式・コメント・HTML の要素・frontmatter）は、エディタがノートの終わりまでそれとして描くので、その前に出す。モーダルを開いている間の編集は、`EditorView.updateListener` を Compartment で足して `ChangeSet.mapPos` で開いたときの位置を写し、閉じるときに外す。崩れる条件：Obsidian がエディタの Markdown のパーサーを替えるか、class の名前を変えたとき（`markdown-tokens.spec.ts` が落ちる）。エディタの state ごと差し替えられたときは写せず、開いたときの行と桁に戻る（それでも範囲の中には入れない）。

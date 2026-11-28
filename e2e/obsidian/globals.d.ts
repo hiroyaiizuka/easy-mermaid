@@ -20,8 +20,10 @@ interface E2EEditor {
 
 interface E2EObsidianApp {
   vault: {
-    adapter: { basePath: string }
+    adapter: { basePath: string; exists(path: string): Promise<boolean>; read(path: string): Promise<string> }
     getName(): string
+    getAbstractFileByPath(path: string): unknown
+    modify(file: unknown, data: string): Promise<void>
     create(path: string, data: string): Promise<unknown>
     createFolder(path: string): Promise<unknown>
   }
