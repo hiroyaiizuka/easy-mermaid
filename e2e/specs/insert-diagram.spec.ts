@@ -31,7 +31,7 @@ async function openModal(page: Page): Promise<Locator> {
   return modal
 }
 
-// Obsidian can put a hidden copy of a dropdown next to it to measure its width (seen on 1.13).
+// Obsidian can put a hidden copy of a dropdown next to it to measure its width.
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 
 // The preview keeps a render in progress hidden until it replaces the shown one.
@@ -82,6 +82,89 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
     await window.e2eLeaf?.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
   }, NOTE)
   await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(["flowchart"])
+})
+
+/** Adds nodes with these labels and links between them, the way a user would. */
+async function buildDiagram(modal: Locator, labels: string[], links: [from: number, to: number][]): Promise<void> {
+  for (const label of labels) {
+    await modal.getByRole("button", { name: "Add node" }).click()
+    await modal.locator(".easy-mermaid-node input[type=text]").last().fill(label)
+  }
+  for (const [from, to] of links) {
+    await modal.getByRole("button", { name: "Add link" }).click()
+    const row = modal.locator(".easy-mermaid-link").last()
+    await row.locator(DROPDOWN).nth(0).selectOption(`n${from + 1}`)
+    await row.locator(DROPDOWN).nth(2).selectOption(`n${to + 1}`)
+  }
+}
+
+/** The size the owner's observation found too small for the old one-column modal. */
+async function sizeWindow(page: Page): Promise<void> {
+  await page.evaluate(() => window.require("@electron/remote").getCurrentWindow().setContentSize(1280, 800))
+  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([1280, 800])
+}
+
+const box = async (locator: Locator) => {
+  const rect = await locator.boundingBox()
+  if (!rect) throw new Error("not laid out")
+  return rect
+}
+
+test("redraws the preview when a label changes", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  const modal = await openModal(page)
+  await buildDiagram(modal, ["Start", "Done"], [[0, 1]])
+  const preview = modal.locator(PREVIEW_SVG)
+  await expect(preview).toContainText("Done")
+
+  await modal.locator(".easy-mermaid-node input[type=text]").nth(1).fill("Finished")
+  await expect(preview).toContainText("Finished")
+  await expect(preview).not.toContainText("Done")
+})
+
+test("keeps the preview and the Insert button in view without scrolling", async ({ obsidian }) => {
+  const { page } = obsidian
+  await sizeWindow(page)
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  const modal = await openModal(page)
+  await buildDiagram(modal, ["Start", "Decide?", "Done"], [[0, 1], [1, 2], [1, 0]])
+  await expect(modal.locator(PREVIEW_SVG)).toContainText("Decide?")
+
+  const viewport = { width: 1280, height: 800 }
+  for (const [name, locator] of [
+    ["preview", modal.locator(".easy-mermaid-preview")],
+    ["diagram", modal.locator(PREVIEW_SVG)],
+    ["Insert button", modal.getByRole("button", { name: "Insert", exact: true })],
+  ] as const) {
+    const rect = await box(locator)
+    expect(rect.y, `${name} top`).toBeGreaterThanOrEqual(0)
+    expect(rect.y + rect.height, `${name} bottom`).toBeLessThanOrEqual(viewport.height)
+    expect(rect.x + rect.width, `${name} right`).toBeLessThanOrEqual(viewport.width)
+  }
+  expect(await modal.evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
+})
+
+test("shrinks a tall diagram to fit the preview", async ({ obsidian }) => {
+  const { page } = obsidian
+  await sizeWindow(page)
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  const modal = await openModal(page)
+  const labels = Array.from({ length: 10 }, (_, i) => `Step ${i + 1}`)
+  await buildDiagram(modal, labels, labels.slice(1).map((_, i) => [i, i + 1]))
+  const svg = modal.locator(PREVIEW_SVG)
+  await expect(svg).toContainText("Step 10")
+
+  const frame = await modal.locator(".easy-mermaid-preview").evaluate((el) => ({
+    width: el.clientWidth,
+    height: el.clientHeight,
+    scrolls: el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight,
+  }))
+  const drawn = await box(svg)
+  expect(drawn.width, "diagram width").toBeLessThanOrEqual(frame.width)
+  expect(drawn.height, "diagram height").toBeLessThanOrEqual(frame.height)
+  expect(frame.scrolls, "the whole diagram shows without scrolling the preview").toBe(false)
+  expect(drawn.y + drawn.height, "diagram bottom is in the window").toBeLessThanOrEqual(800)
 })
 
 const NODE_BLOCK = ["```mermaid", "flowchart TB", '    n1["Node 1"]', "```"]
