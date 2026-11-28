@@ -17,7 +17,7 @@ src/
 │  └─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）
 └─ core/                      Obsidian に依存しない処理（単体テストの主な対象）
    ├─ diagram.ts              定義の型（DiagramDefinition）と中間の形（Diagram）
-   ├─ diagrams/               図の種類の定義（flowchart.ts・sequence.ts・state.ts・mindmap.ts）と、その一覧
+   ├─ diagrams/               図の種類の定義（flowchart.ts・sequence.ts・state.ts・mindmap.ts）と、その一覧（index.ts）。共通の向き（directions.ts。設定の選択肢にも使う）と、形・辺の書式の組み立て（pattern.ts）
    ├─ generate.ts             中間の形 → Mermaid テキスト（定義の行の書式を呼んで並べる）
    ├─ parse.ts                generate.ts の逆。自分が書いた Mermaid テキスト → 中間の形（定義の行の読み取りを呼ぶ。読めなければ null）
    ├─ label.ts                ラベルを Mermaid の文字参照で逃がす（引用符で囲む形と囲まない形）

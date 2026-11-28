@@ -48,7 +48,7 @@
    git rev-parse HEAD origin/main   # 2 行が同じ SHA であること（違えば手元の main に push していないコミットがある）。この SHA を控える。リリースでタグを付けるのはこのコミット
    npm ci && npm run build
    ```
-2. 空の `test-vault/` を作り、プラグインを置く。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
+2. 空の `test-vault/` を作り、プラグインを置く。前に Obsidian で `test-vault` を開いたことがあれば、先にその窓を閉じ、保管庫の一覧（「保管庫を管理」）からも外しておく（開いたまま消すと、Obsidian が古い設定を書き戻す）。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
    ```sh
    rm -rf test-vault   # 前の test-vault を消す（残したい物は先に移しておく）
    mkdir -p test-vault/.obsidian/plugins/easy-mermaid
@@ -66,7 +66,7 @@
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
    - 見える物：左に入力欄（Diagram type・Direction・Nodes・Links）、右に大きなプレビュー（ノードが無い間は「Add a node to see a preview.」の文だけ）。ノードが無い間は「Insert」が押せない。幅が狭いウィンドウでは、図は入力欄の上に出る。
 7. 「Add node」を 3 回。ラベルを Start／Decide?／Done、形を Rectangle／Diamond／Rounded に。
-   - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない（低いウィンドウでも、図とボタンは動かず入力欄だけがスクロールする。1 列でとても低いとき（高さ 400px 前後より下）だけは中身ごとスクロールする。README の「分かっている制限」）。
+   - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない（ふつうの大きさのウィンドウで。極端に低いときのふるまいは README の「分かっている制限」）。
 8. 「Add link」を 2 回。Start→Decide?、Decide?→Done（ラベル yes）。Direction を Left to right に替える。
    - 見える物：図が横向きになる。
 9. 「Insert」。閲覧モードに切り替える。
@@ -118,7 +118,7 @@
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
 - 最初に `git fetch origin` で origin/main を最新にする。
-- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭で確認をやり直すか、本人が進んだ分を見てそのまま出すと決める。
+- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。この SHA を「控えた SHA」として下の手順で使う。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭で確認をやり直してから、その新しい先頭に打つ。
 - その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、手で Check を回す（`workflow_dispatch`）と、先頭の SHA の push の実行も止まる。cancelled なら `gh run rerun <run-id>` で回し直す。
 - 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：plugin ID（`manifest.json` の `id` = `easy-mermaid`）、コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
 
