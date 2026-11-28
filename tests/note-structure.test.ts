@@ -100,7 +100,7 @@ describe('readStructure', () => {
 			'',
 			'after',
 		].join('\n'))).toEqual({
-			regions: [region([9, 0], [11, 6])],
+			regions: [region([9, 3], [11, 6])],
 			containers: [
 				c('', 2, 2),
 				c('', 2, 2),
@@ -147,7 +147,7 @@ describe('readStructure', () => {
 		]);
 		expect(read('- item\n  %%\n  c\n  %%\n  more').containers[4], 'the item goes on after the comment').toEqual(c('', 2, 2));
 		expect(read('- item\n  ```\n  unclosed in item\n\nafter item').regions, 'a fence that never closes').toEqual([
-			region([1, 0], [4, 10], false),
+			region([1, 2], [4, 10], false),
 		]);
 		expect(read('- item\n\n        list indented code\n\nend')).toEqual({
 			regions: [region([2, 0], [2, 26], true, 'indented-code')],

@@ -1,4 +1,4 @@
-import { ensureSyntaxTree, language, type syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, indentUnit, language, type syntaxTree } from '@codemirror/language';
 import { Compartment, EditorState, StateEffect, type Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { Editor } from 'obsidian';
@@ -33,7 +33,9 @@ export function readNote(view: EditorView): NoteSnapshot | null {
 	const lines = state.doc.toJSON();
 	let complete = true;
 	const reparse: ParseMarkdown = (inner) => {
-		const innerTokens = tokensOf(EditorState.create({ doc: inner.join('\n'), extensions: markdown.extension }), deadline);
+		// 字下げの幅はエディタの設定に揃える（タブの字下げのリストや字下げのコード）。
+		const extensions = [markdown.extension, EditorState.tabSize.of(state.tabSize), indentUnit.of(state.facet(indentUnit))];
+		const innerTokens = tokensOf(EditorState.create({ doc: inner.join('\n'), extensions }), deadline);
 		if (!innerTokens) complete = false;
 		return innerTokens ?? [];
 	};

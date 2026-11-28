@@ -84,6 +84,13 @@ describe('planInsertion out of a region it must not enter', () => {
 		expect(plan(note, 2, 2, nested)).toEqual({ ...at(4, 2), text: `\n\n${BLOCK}` });
 	});
 
+	it('leaves an overlapping region too when the end of one falls inside the other', () => {
+		// 表の途中で閉じないコメントが始まる。表の後ろは、まだコメントの中。
+		const note = '| a |\n| %% |\n| b |\nafter';
+		const overlap = { regions: [region([0, 0], [2, 5], true, 'table'), region([1, 2], [3, 5], false, 'comment')], containers: [] };
+		expect(plan(note, 2, 3, overlap)).toEqual({ ...at(0, 0), text: `${BLOCK}\n\n` });
+	});
+
 	it('splits the line after a region that ends in the middle of it', () => {
 		const comment = { regions: [region([0, 5], [0, 13])], containers: [] };
 		expect(plan('Text %%note%% more', 0, 8, comment)).toEqual({ ...at(0, 13, 14), text: `\n\n${BLOCK}\n\n` });

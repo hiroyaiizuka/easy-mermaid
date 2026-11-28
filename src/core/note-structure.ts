@@ -18,10 +18,11 @@ export type ParseMarkdown = (lines: readonly string[]) => LineTokens[];
  * 後ろの構造が分からないので、その前に出す。
  */
 const PAIRS = [
-	{ kind: 'code', begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end' },
-	{ kind: 'math', begin: 'formatting-math-begin', end: 'formatting-math-end' },
-	{ kind: 'comment', begin: 'comment-start', end: 'comment-end' },
-	{ kind: 'html', begin: 'hmd-html-begin', end: 'hmd-html-end' },
+	// コードブロックの開きの印は行全体（リストの字下げも含む）に付く。始まりはフェンスの印の所にする。
+	{ kind: 'code', begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end', startAt: 'formatting-code-block' },
+	{ kind: 'math', begin: 'formatting-math-begin', end: 'formatting-math-end', startAt: null },
+	{ kind: 'comment', begin: 'comment-start', end: 'comment-end', startAt: null },
+	{ kind: 'html', begin: 'hmd-html-begin', end: 'hmd-html-end', startAt: null },
 ] as const;
 
 /** 印の付いた行が続く間が 1 つの範囲になるもの。字下げのコードは、間の空行もコードの中。 */
@@ -62,7 +63,7 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 
 /** 種類ごとに別に読む。ある種類が開いたままでも、ほかの種類の開きを見落とさない。 */
 function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
-	return PAIRS.flatMap(({ kind, begin, end }) => {
+	return PAIRS.flatMap(({ kind, begin, end, startAt }) => {
 		const regions: Region[] = [];
 		let start: Position | null = null;
 		for (const line of plain) {
@@ -71,7 +72,8 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 					regions.push({ kind, start, end: { line, ch: token.to }, closed: true });
 					start = null;
 				} else if (!start && has(token, begin)) {
-					start = { line, ch: token.from };
+					const marker = startAt === null ? token : tokens[line]?.find((other) => has(other, startAt)) ?? token;
+					start = { line, ch: marker.from };
 				}
 			}
 		}

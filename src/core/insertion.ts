@@ -90,13 +90,27 @@ function compare(a: Position, b: Position): number {
 	return a.line - b.line || a.ch - b.ch;
 }
 
-/** いちばん外側の範囲で決める。閉じた範囲なら後ろ、閉じていなければ前（後ろはノートの終わりまで中）。 */
-function outsideRegions(regions: readonly Region[], at: Position): { at: Position; containerLine: number } {
-	const outer = regions
-		// 閉じていない範囲はノートの終わりまで続くので、最後の文字の後ろも中。
-		.filter((region) => compare(region.start, at) < (region.kind === 'frontmatter' ? 1 : 0)
-			&& compare(at, region.end) < (region.closed ? 0 : 1))
-		.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
-	if (!outer) return { at, containerLine: at.line };
-	return { at: outer.closed ? outer.end : outer.start, containerLine: outer.start.line };
+function contains(region: Region, at: Position): boolean {
+	// 閉じていない範囲はノートの終わりまで続くので、最後の文字の後ろも中。
+	return compare(region.start, at) < (region.kind === 'frontmatter' ? 1 : 0) && compare(at, region.end) < (region.closed ? 0 : 1);
+}
+
+/**
+ * いちばん外側の範囲で決める。閉じた範囲なら後ろ、閉じていなければ前（後ろはノートの終わりまで中）。
+ * 出た所が、重なっている別の範囲の中なら、そこからも出る。一度前に出たら、後は前にだけ出る（行き来しない）。
+ */
+function outsideRegions(regions: readonly Region[], cursor: Position): { at: Position; containerLine: number } {
+	let at = cursor;
+	let containerLine = cursor.line;
+	let backward = false;
+	for (let moves = 0; moves <= regions.length * 2; moves++) {
+		const outer = regions
+			.filter((region) => contains(region, at))
+			.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
+		if (!outer) break;
+		containerLine = outer.start.line;
+		backward ||= !outer.closed;
+		at = backward ? outer.start : outer.end;
+	}
+	return { at, containerLine };
 }
