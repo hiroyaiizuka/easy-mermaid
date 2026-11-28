@@ -54,12 +54,11 @@ body:not(.is-phone) .easy-mermaid-modal {
 .easy-mermaid-modal .easy-mermaid-code {
 	flex: 0 1 auto;
 	min-height: 0;
+	max-height: 14em;
 	overflow: auto;
 }
 
 .easy-mermaid-modal .easy-mermaid-code pre {
-	max-height: 12em;
-	overflow: auto;
 	margin: var(--size-4-1) 0 0;
 	user-select: text;
 }

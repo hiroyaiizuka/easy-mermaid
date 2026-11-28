@@ -216,9 +216,9 @@ describe('embedReplacement', () => {
 });
 
 describe('blockReplacement', () => {
-	it('replaces the block from fence to fence and leaves the lines around it alone', () => {
+	it('replaces the body of the block and leaves its fences and the lines around it alone', () => {
 		const note = 'A\n\n```mermaid\nB\n```\n\nC';
-		const { from, to, text } = blockReplacement(note.split('\n'), blockAt(note, 3), '```mermaid\nD\n```');
+		const { from, to, text } = blockReplacement(note.split('\n'), blockAt(note, 3), 'D');
 		const lines = note.split('\n');
 		const offset = (pos: { line: number; ch: number }) => lines.slice(0, pos.line).join('\n').length + (pos.line > 0 ? 1 : 0) + pos.ch;
 		expect(note.slice(0, offset(from)) + text + note.slice(offset(to))).toBe('A\n\n```mermaid\nD\n```\n\nC');

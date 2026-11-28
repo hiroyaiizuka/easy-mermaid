@@ -1,11 +1,9 @@
 import type { Diagram, DiagramDefinition, DiagramLink, DiagramNode, GraphDefinition, TreeDefinition } from './diagram';
 import { DIAGRAMS } from './diagrams';
-import { generateMermaid } from './generate';
+import { generateMermaid, INDENT, TREE_INDENT } from './generate';
 
 /** 自分が振るノードの id（`n1`, `n2`…）。 */
 const NODE_ID = /^n[1-9]\d*$/;
-const INDENT = '    ';
-const TREE_INDENT = '  ';
 
 /**
  * このプラグインの GUI が作った Mermaid テキスト（generateMermaid の出力）を、GUI の中間の形に戻す。
@@ -80,9 +78,10 @@ function parseTree(definition: TreeDefinition, lines: readonly string[]): Parts 
 }
 
 function parseNode(definition: DiagramDefinition, line: string): DiagramNode | null {
+	// 読めた物を書き直して同じ行になる形を選ぶ（形の記号が重なっても、取り違えない）。
 	for (const shape of definition.shapes) {
 		const read = shape.parse(line);
-		if (read) return { id: read.id, label: read.label, shape: shape.id };
+		if (read && shape.line(read.id, read.label) === line) return { id: read.id, label: read.label, shape: shape.id };
 	}
 	return null;
 }
@@ -90,7 +89,7 @@ function parseNode(definition: DiagramDefinition, line: string): DiagramNode | n
 function parseLink(definition: GraphDefinition, line: string): DiagramLink | null {
 	for (const style of definition.links) {
 		const read = style.parse(line);
-		if (read) return { ...read, style: style.id };
+		if (read && style.line(read.from, read.to, read.label) === line) return { ...read, style: style.id };
 	}
 	return null;
 }

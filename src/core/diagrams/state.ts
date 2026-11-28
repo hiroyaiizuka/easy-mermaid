@@ -1,10 +1,7 @@
 import type { GraphDefinition } from '../diagram';
-import { escapeText, quoteLabel, unescapeText } from '../label';
+import { BLANK, escapeText, quoteLabel, unescapeText } from '../label';
 import { DIRECTIONS } from './directions';
 import { END, matcher, NODE_ID, QUOTED } from './pattern';
-
-/** 名前が空のときに書く物。`" "` だと id が名前として出るので、空白の文字参照にする。 */
-const BLANK = '#32;';
 
 const readState = matcher(`state ${QUOTED} as ${NODE_ID}`);
 const readChoice = matcher(`state ${NODE_ID} <<choice>>`);
@@ -18,7 +15,7 @@ export const STATE: GraphDefinition = {
 	directions: DIRECTIONS,
 	header: (direction) => ['stateDiagram-v2', `direction ${direction}`],
 	shapes: [
-		// `state "名前" as id` なら名前に空白や記号を入れられる。
+		// `state "名前" as id` なら名前に空白や記号を入れられる。`" "` だと id が名前として出るので、空は文字参照にする。
 		{
 			id: 'state',
 			name: 'State',

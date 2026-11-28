@@ -34,6 +34,9 @@ export function quoteLabel(label: string): string {
 	return `"${escapeEntities(label)}"`;
 }
 
+/** 引用符で囲まない名前やラベルが空のときに書く、空白の文字参照（シーケンス図の参加者名と、状態遷移図の状態名）。 */
+export const BLANK = '#32;';
+
 // 生成が出す文字参照（`#quot;` と `#数字;`）と、改行の `<br>`。
 const ESCAPED = /#(?:quot|(\d{1,7}));|<br>/g;
 const isScalar = (code: number) => code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);

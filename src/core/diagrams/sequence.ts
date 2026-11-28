@@ -1,9 +1,6 @@
 import type { GraphDefinition, LinkStyle, NodeShape } from '../diagram';
-import { escapeText, unescapeText } from '../label';
+import { BLANK, escapeText, unescapeText } from '../label';
 import { END, literal, matcher, NODE_ID } from './pattern';
-
-/** 名前が空のときに書く空白の文字参照。 */
-const BLANK = '#32;';
 
 /** 名前とメッセージは trim して書くので、読んだ物も trim する（空白の文字参照だけなら空）。 */
 const readText = (text: string) => unescapeText(text).trim();

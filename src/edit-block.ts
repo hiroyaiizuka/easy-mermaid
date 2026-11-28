@@ -1,12 +1,12 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Notice } from 'obsidian';
-import { generateMermaid, toCodeBlock } from './core/generate';
+import { generateMermaid } from './core/generate';
 import { blockReplacement, findMermaidBlock, isSameBlock, missingBlockMessage } from './core/mermaid-block';
 import { parseMermaid } from './core/parse';
 import { editorView, readNote, trackPosition } from './editor-structure';
 import type { OpenModal } from './parts';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
-export const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or was edited by hand), so it can\'t be opened here. Nothing was changed.';
+const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or was edited by hand), so it can\'t be opened here. Nothing was changed.';
 
 /**
  * カーソルのある ```mermaid ブロックを GUI のモーダルで開き直し、「Save」でブロックを丸ごと書き直す。
@@ -43,7 +43,8 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 			new Notice('The note was switched while the diagram was open. Nothing was saved.');
 			return false;
 		}
-		const note = cm.state === opened.state ? opened : readNote(cm);
+		// テキストが同じままなら、構造も開いたときと同じなので読み直さない（解析の時間切れで、変わっていないノートを断らない）。
+		const note = cm.state.doc === opened.state.doc ? opened : readNote(cm);
 		if (!note) {
 			new Notice('Easy Mermaid could not read the structure of this note, so nothing was saved. Try again.');
 			return false;
@@ -54,7 +55,7 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 			new Notice('The Mermaid block changed while it was open here, so it was left as it was. Nothing was saved.');
 			return false;
 		}
-		const { from, to, text } = blockReplacement(note.lines, now, toCodeBlock(source));
+		const { from, to, text } = blockReplacement(note.lines, now, source);
 		editor.replaceRange(text, from, to);
 		return true;
 	};

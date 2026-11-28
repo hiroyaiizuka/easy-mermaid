@@ -229,3 +229,14 @@ test("leaves a ~~~ fence and blank lines alone when saved without a change", asy
   await expect(modal).toHaveCount(0)
   expect(await savedText(page, vaultDir)).toBe(body)
 })
+
+test("keeps the fence lines of the block when it saves an edit", async ({ obsidian }) => {
+  const { page, vaultDir } = obsidian
+  const body = ["Before", "", "~~~mermaid wide", ...BLOCKS.flowchart, "~~~", "", "After", ""].join("\n")
+  await openNote(page, body, { line: 3, ch: 1 })
+  const modal = await openEditor(page)
+  await labels(modal).first().fill("Begin")
+  await modal.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(await savedText(page, vaultDir)).toBe(body.replace('"Start"', '"Begin"'))
+})

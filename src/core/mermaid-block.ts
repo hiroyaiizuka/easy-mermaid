@@ -88,9 +88,14 @@ export function embedReplacement(lines: readonly string[], block: MermaidBlock, 
 	};
 }
 
-/** ブロック（フェンスごと）を `block`（```mermaid ブロックの文字列）に置き換える範囲と文字列。前後の行には触らない。 */
-export function blockReplacement(lines: readonly string[], block: MermaidBlock, text: string): Replacement {
-	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: (lines[block.end] ?? '').length }, text };
+/**
+ * ブロックの本文を `source` に置き換える範囲と文字列。フェンスの行（`~~~` や info 文字列も）と、前後の行には触らない。
+ * 範囲はフェンスごとにし、本文が空のブロックでも同じ形で書けるようにする。
+ */
+export function blockReplacement(lines: readonly string[], block: MermaidBlock, source: string): Replacement {
+	const open = block.lines[0] ?? '';
+	const close = block.lines[block.lines.length - 1] ?? '';
+	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: (lines[block.end] ?? '').length }, text: `${open}\n${source}\n${close}` };
 }
 
 /** カーソルの所にブロックが無いときに知らせる文。`action` は、ブロックにしようとしたこと（`extract`・`edit`）。 */
