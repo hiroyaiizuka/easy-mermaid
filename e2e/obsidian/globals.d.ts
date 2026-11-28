@@ -11,6 +11,11 @@ interface E2ELeaf {
   setViewState(state: { type: string; state?: Record<string, unknown>; active?: boolean }): Promise<void>
 }
 
+interface E2EEditor {
+  getValue(): string
+  setCursor(pos: { line: number; ch: number }): void
+}
+
 interface E2EObsidianApp {
   vault: {
     adapter: { basePath: string }
@@ -20,6 +25,7 @@ interface E2EObsidianApp {
   }
   workspace: {
     layoutReady: boolean
+    activeEditor: { editor?: E2EEditor } | null
     getLeaf(newLeaf?: boolean | "tab"): E2ELeaf
     getLeavesOfType(type: string): unknown[]
     detachLeavesOfType(type: string): void
