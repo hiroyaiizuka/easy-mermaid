@@ -828,8 +828,67 @@ export const RECORDING: Recording = {
 				[],
 			],
 		},
-		{ text: '---\na: b\n--- \nbody', tokens: [] },
-		{ text: '> [!note]\n> $$\n> x\n> $$', tokens: [] },
-		{ text: '[!note]\n$$\nx\n$$', tokens: [] },
+		{
+			text: '---\na: b\n--- \nbody',
+			tokens: [
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'atom_hmd-frontmatter@0-1',
+					'hmd-frontmatter_meta@1-3',
+					'hmd-frontmatter@3-4',
+				],
+				[
+					'def_hmd-frontmatter@0-4',
+				],
+				[],
+			],
+		},
+		{
+			text: '> [!note]\n> $$\n> x\n> $$',
+			tokens: [
+				[
+					'HyperMD-callout_HyperMD-quote_HyperMD-quote-1@0-9',
+					'formatting_formatting-quote_formatting-quote-1_hmd-callout_quote_quote-1@0-9',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1_HyperMD-quote-lazy@0-4',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'formatting_formatting-math_formatting-math-begin_math_math-block@2-4',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1_HyperMD-quote-lazy@0-3',
+					'math@0-3',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1_HyperMD-quote-lazy@0-4',
+					'math@0-2',
+					'formatting_formatting-math_formatting-math-end_math_math-@2-4',
+				],
+			],
+		},
+		{
+			text: '[!note]\n$$\nx\n$$',
+			tokens: [
+				[
+					'formatting_formatting-link_hmd-barelink_link@0-1',
+					'hmd-barelink_link@1-6',
+					'formatting_formatting-link_hmd-barelink_link@6-7',
+				],
+				[
+					'HyperMD-math@0-2',
+					'formatting_formatting-math_formatting-math-begin_math_math-block@0-2',
+				],
+				[
+					'HyperMD-math@0-1',
+					'math@0-1',
+				],
+				[
+					'HyperMD-math@0-2',
+					'formatting_formatting-math_formatting-math-end_math_math-@0-2',
+				],
+			],
+		},
 	],
 };

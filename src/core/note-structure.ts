@@ -162,7 +162,8 @@ function readQuote(
 	const quotes: string[] = [];
 	for (const [k, text] of lines.entries()) {
 		const marker = tokens[k]?.find((token) => has(token, 'formatting-quote'));
-		const at = marker ? text.indexOf('>', marker.from) : -1;
+		// 引用の中で数式が始まると、エディタは続く行の `>` まで数式として読み、印を付けない。引用の行の頭の `>` は印として外す。
+		const at = marker ? text.indexOf('>', marker.from) : (text.match(/^ {0,3}>/)?.[0].length ?? 0) - 1;
 		// 印の無い行（引用の続きとして読まれる怠惰な行）は外す物が無い。新しい行には、前の行と同じ印を付ける。
 		const strip = at === -1 ? 0 : at + 1 + (/[ \t]/.test(text[at + 1] ?? '') ? 1 : 0);
 		strips.push(strip);

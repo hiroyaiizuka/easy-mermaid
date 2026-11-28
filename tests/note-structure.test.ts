@@ -31,6 +31,7 @@ describe('readStructure', () => {
 		expect(read('---\ntags: a\n---\nbody')).toEqual({ regions: [region([0, 0], [2, 3])], containers: none(4) });
 		expect(read('---\nnot frontmatter\nmore').regions).toEqual([region([0, 0], [2, 4], false)]);
 		expect(read('---\ntitle: a\n\ntags: b\n---\nbody').regions, 'a blank line inside it').toEqual([region([0, 0], [4, 3])]);
+		expect(read('---\na: b\n--- \nbody').regions, 'a space after the closing line').toEqual([region([0, 0], [2, 4])]);
 	});
 
 	it('reads fenced code blocks, open or closed', () => {
@@ -167,6 +168,13 @@ describe('readStructure', () => {
 		expect(read('> ```js\n> code\n\nAfter text')).toEqual({
 			regions: [region([0, 2], [1, 6], false)],
 			containers: [c('> ', 0, 2), c('> ', 0, 2), undefined, undefined],
+		});
+	});
+
+	it('reads a math block in a callout, whose lines the editor takes as math, markers and all', () => {
+		expect(read('> [!note]\n> $$\n> x\n> $$')).toEqual({
+			regions: [region([1, 2], [3, 4])],
+			containers: [c('> ', 0, 2), c('> ', 0, 2), c('> ', 0, 2), c('> ', 0, 2)],
 		});
 	});
 
