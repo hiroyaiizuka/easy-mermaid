@@ -1,0 +1,121 @@
+{
+	"obsidian": "unrecorded",
+	"snippets": [
+		{
+			"text": "---\ntags: a\n---\nbody",
+			"tokens": []
+		},
+		{
+			"text": "---\nnot frontmatter\nmore",
+			"tokens": []
+		},
+		{
+			"text": "Para\n\n    indented code\n\n    more indented\n\nafter",
+			"tokens": []
+		},
+		{
+			"text": "Text\n    not code (lazy)",
+			"tokens": []
+		},
+		{
+			"text": "- item one\n  continued\n\n  para in item\n  - nested\n    - deeper\n\n      deeper para\n1. ordered\n   ```js\n   in list code\n   ```\n\nafter",
+			"tokens": []
+		},
+		{
+			"text": "- a\n\n  ```\n  x\n  ```\n\n- b",
+			"tokens": []
+		},
+		{
+			"text": "- a\n\n  - b",
+			"tokens": []
+		},
+		{
+			"text": "- item\n  $$\n  x\n  $$\n- next",
+			"tokens": []
+		},
+		{
+			"text": "- item\n  ```\n  unclosed in item\n\nafter item",
+			"tokens": []
+		},
+		{
+			"text": "- item\n\n        list indented code\n\nend",
+			"tokens": []
+		},
+		{
+			"text": "$$\nx\n\ny\n$$\n\n%%\nc\n\nd\n%%\nafter",
+			"tokens": []
+		},
+		{
+			"text": "$$\nunclosed math\n\nmore",
+			"tokens": []
+		},
+		{
+			"text": "%%\nunclosed comment\n\nmore",
+			"tokens": []
+		},
+		{
+			"text": "<div>\nhtml\n</div>\n\nafter",
+			"tokens": []
+		},
+		{
+			"text": "text <div>open\n\nmore",
+			"tokens": []
+		},
+		{
+			"text": "<!-- html comment\n\nmore -->\n\nafter",
+			"tokens": []
+		},
+		{
+			"text": "Last $$inline$$ %%c%% `x` <span>s</span> [[link]] **b**",
+			"tokens": []
+		},
+		{
+			"text": "| a | b |\n| - | - |\n| 1 | 2 |\n\nafter",
+			"tokens": []
+		},
+		{
+			"text": "```js\ncode\n```\nafter",
+			"tokens": []
+		},
+		{
+			"text": "```\nunclosed\n\nmore",
+			"tokens": []
+		},
+		{
+			"text": "> [!note] Title\n> ```js\n> code\n> ```\n> - item\n>   cont\n\nafter",
+			"tokens": []
+		},
+		{
+			"text": "[!note] Title\n```js\ncode\n```\n- item\n  cont",
+			"tokens": []
+		},
+		{
+			"text": "> quote\nlazy\n> > nested\n> > ```\n> > x\n> > ```",
+			"tokens": []
+		},
+		{
+			"text": "quote\nlazy\n> nested\n> ```\n> x\n> ```",
+			"tokens": []
+		},
+		{
+			"text": "nested\n```\nx\n```",
+			"tokens": []
+		},
+		{
+			"text": "> ```js\n> code\n\nAfter text",
+			"tokens": []
+		},
+		{
+			"text": "```js\ncode",
+			"tokens": []
+		},
+		{
+			"text": ">quote\n>\n> | t | u |\n> | - | - |",
+			"tokens": []
+		},
+		{
+			"text": "quote\n\n| t | u |\n| - | - |",
+			"tokens": []
+		}
+	]
+}

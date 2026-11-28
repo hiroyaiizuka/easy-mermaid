@@ -53,3 +53,20 @@ interface Window {
   /** The leaf a spec opened last, kept between page.evaluate() calls. */
   e2eLeaf?: E2ELeaf
 }
+
+/** The CodeMirror 6 view under an Obsidian editor, as far as markdown-tokens.spec.ts reads it. */
+interface E2ECodeMirrorEditor extends E2EEditor {
+  setValue(text: string): void
+  cm: {
+    state: {
+      doc: { length: number; lines: number; lineAt(pos: number): { number: number; from: number; to: number } }
+      values: ({ tree?: unknown; context?: E2EParseContext } | null | undefined)[]
+    }
+  }
+}
+
+interface E2EParseContext {
+  tree: { iterate(spec: { enter(node: { name: string; from: number; to: number; type: { isTop: boolean } }): void }): void }
+  updateViewport(viewport: { from: number; to: number }): void
+  work(time: number, upto: number): boolean
+}
