@@ -3,6 +3,6 @@ import { DEFAULT_SETTINGS } from '../src/settings';
 
 describe('DEFAULT_SETTINGS', () => {
 	it('has a value for every setting', () => {
-		expect(DEFAULT_SETTINGS).toEqual({ greeting: 'Hello' });
+		expect(DEFAULT_SETTINGS).toEqual({ defaultDirection: 'TB' });
 	});
 });

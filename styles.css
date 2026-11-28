@@ -1,1 +1,19 @@
 /* プラグインの CSS。セレクタはプラグイン固有のクラスで包む（Obsidian 本体のクラスを上書きしない）。 */
+
+.easy-mermaid-modal .easy-mermaid-node .setting-item-info,
+.easy-mermaid-modal .easy-mermaid-link .setting-item-info {
+	display: none;
+}
+
+.easy-mermaid-modal .easy-mermaid-preview {
+	min-height: 120px;
+	margin-block: var(--size-4-3);
+	padding: var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: auto;
+}
+
+.easy-mermaid-modal .easy-mermaid-preview-message {
+	color: var(--text-muted);
+}

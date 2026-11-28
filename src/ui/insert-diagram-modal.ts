@@ -1,0 +1,220 @@
+import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
+import type { Diagram, DiagramDefinition } from '../core/diagram';
+import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
+import { generateMermaid, toCodeBlock } from '../core/generate';
+import { blockInsertion } from '../core/insertion';
+import { MermaidPreview } from '../preview';
+
+const PREVIEW_DELAY_MS = 300;
+
+function options(choices: readonly { id: string; name: string }[]): Record<string, string> {
+	return Object.fromEntries(choices.map((c) => [c.id, c.name]));
+}
+
+export class InsertDiagramModal extends Modal {
+	private readonly cursor: EditorPosition;
+	private diagram: Diagram;
+	private nextNodeNumber = 1;
+	private nodesEl!: HTMLElement;
+	private linksEl!: HTMLElement;
+	private preview!: MermaidPreview;
+	private insertButton!: ButtonComponent;
+	private directionDropdown!: DropdownComponent;
+	private readonly schedulePreview = debounce(() => this.renderPreview(), PREVIEW_DELAY_MS, true);
+
+	constructor(app: App, private readonly editor: Editor, defaultDirection: string) {
+		super(app);
+		this.cursor = editor.getCursor();
+		this.diagram = { type: DIAGRAMS[0]?.id ?? '', direction: defaultDirection, nodes: [], links: [] };
+	}
+
+	private get definition(): DiagramDefinition {
+		return diagramDefinition(this.diagram.type);
+	}
+
+	onOpen(): void {
+		const { contentEl } = this;
+		this.modalEl.addClass('easy-mermaid-modal');
+		this.setTitle('Insert Mermaid diagram');
+
+		new Setting(contentEl).setName('Diagram type').addDropdown((dropdown) => dropdown
+			.addOptions(options(DIAGRAMS))
+			.setValue(this.diagram.type)
+			.setDisabled(DIAGRAMS.length < 2)
+			.onChange((type) => {
+				this.diagram = { type, direction: diagramDefinition(type).directions[0]?.id ?? '', nodes: [], links: [] };
+				this.renderDirections();
+				this.refresh();
+			}));
+		new Setting(contentEl).setName('Direction').addDropdown((dropdown) => {
+			this.directionDropdown = dropdown.onChange((direction) => {
+				this.diagram.direction = direction;
+				this.changed();
+			});
+		});
+		this.renderDirections();
+
+		new Setting(contentEl).setName('Nodes').setHeading().addButton((button) => button
+			.setButtonText('Add node')
+			.onClick(() => this.addNode()));
+		this.nodesEl = contentEl.createDiv({ cls: 'easy-mermaid-nodes' });
+
+		new Setting(contentEl).setName('Links').setHeading().addButton((button) => button
+			.setButtonText('Add link')
+			.onClick(() => this.addLink()));
+		this.linksEl = contentEl.createDiv({ cls: 'easy-mermaid-links' });
+
+		this.preview = new MermaidPreview(this.app, contentEl.createDiv({ cls: 'easy-mermaid-preview' }));
+
+		new Setting(contentEl)
+			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
+			.addButton((button) => {
+				this.insertButton = button.setButtonText('Insert').setCta().onClick(() => this.insert());
+			});
+
+		this.refresh();
+	}
+
+	onClose(): void {
+		this.schedulePreview.cancel();
+		this.preview.unload();
+		this.contentEl.empty();
+	}
+
+	private addNode(): void {
+		const number = this.nextNodeNumber++;
+		this.diagram.nodes.push({
+			id: `n${number}`,
+			label: `Node ${number}`,
+			shape: this.definition.shapes[0]?.id ?? '',
+		});
+		this.refresh();
+	}
+
+	private addLink(): void {
+		const [first, second] = this.diagram.nodes;
+		if (!first) {
+			new Notice('Add a node before adding a link.');
+			return;
+		}
+		this.diagram.links.push({
+			from: first.id,
+			to: (second ?? first).id,
+			style: this.definition.links[0]?.id ?? '',
+			label: '',
+		});
+		this.refresh();
+	}
+
+	private refresh(): void {
+		this.renderNodes();
+		this.renderLinks();
+		this.changed();
+	}
+
+	private changed(): void {
+		this.insertButton.setDisabled(this.diagram.nodes.length === 0);
+		if (this.diagram.nodes.length === 0) {
+			this.schedulePreview.cancel();
+			this.preview.showMessage('Add a node to see a preview.');
+			return;
+		}
+		this.schedulePreview();
+	}
+
+	private renderDirections(): void {
+		this.directionDropdown.selectEl.empty();
+		this.directionDropdown.addOptions(options(this.definition.directions)).setValue(this.diagram.direction);
+	}
+
+	private renderNodes(): void {
+		this.nodesEl.empty();
+		for (const node of this.diagram.nodes) {
+			new Setting(this.nodesEl)
+				.setClass('easy-mermaid-node')
+				.addText((text) => text
+					.setPlaceholder('Label')
+					.setValue(node.label)
+					.onChange((label) => {
+						node.label = label;
+						this.renderLinks();
+						this.changed();
+					}))
+				.addDropdown((dropdown) => dropdown
+					.addOptions(options(this.definition.shapes))
+					.setValue(node.shape)
+					.onChange((shape) => {
+						node.shape = shape;
+						this.changed();
+					}))
+				.addExtraButton((button) => button
+					.setIcon('trash')
+					.setTooltip('Remove node')
+					.onClick(() => {
+						this.diagram.nodes = this.diagram.nodes.filter((n) => n !== node);
+						this.diagram.links = this.diagram.links.filter((l) => l.from !== node.id && l.to !== node.id);
+						this.refresh();
+					}));
+		}
+	}
+
+	private renderLinks(): void {
+		this.linksEl.empty();
+		const nodeOptions = Object.fromEntries(this.diagram.nodes.map((n) => [n.id, n.label || n.id]));
+		for (const link of this.diagram.links) {
+			new Setting(this.linksEl)
+				.setClass('easy-mermaid-link')
+				.addDropdown((dropdown) => dropdown
+					.addOptions(nodeOptions)
+					.setValue(link.from)
+					.onChange((from) => {
+						link.from = from;
+						this.changed();
+					}))
+				.addDropdown((dropdown) => dropdown
+					.addOptions(options(this.definition.links))
+					.setValue(link.style)
+					.onChange((style) => {
+						link.style = style;
+						this.changed();
+					}))
+				.addDropdown((dropdown) => dropdown
+					.addOptions(nodeOptions)
+					.setValue(link.to)
+					.onChange((to) => {
+						link.to = to;
+						this.changed();
+					}))
+				.addText((text) => text
+					.setPlaceholder('Label')
+					.setValue(link.label)
+					.onChange((label) => {
+						link.label = label;
+						this.changed();
+					}))
+				.addExtraButton((button) => button
+					.setIcon('trash')
+					.setTooltip('Remove link')
+					.onClick(() => {
+						this.diagram.links = this.diagram.links.filter((l) => l !== link);
+						this.refresh();
+					}));
+		}
+	}
+
+	private renderPreview(): void {
+		void this.preview.render(generateMermaid(this.diagram));
+	}
+
+	private insert(): void {
+		if (this.diagram.nodes.length === 0) {
+			new Notice('Add at least one node before inserting.');
+			return;
+		}
+		const block = toCodeBlock(generateMermaid(this.diagram));
+		const text = blockInsertion(this.editor.getLine(this.cursor.line), this.cursor.ch, block);
+		this.editor.replaceRange(text, this.cursor);
+		this.editor.setCursor(this.editor.offsetToPos(this.editor.posToOffset(this.cursor) + text.length));
+		this.close();
+	}
+}
