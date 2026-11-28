@@ -381,6 +381,14 @@ async function expectInView(name: string, locator: Locator, viewport: Size): Pro
   expect(onTop, `${name} is not covered or clipped`).toBe(true)
 }
 
+/** Fails if the modal or its content overflows, which would let them scroll the diagram away. */
+async function expectNoModalScroll(modal: Locator): Promise<void> {
+  for (const [name, locator] of [["modal", modal], ["modal content", modal.locator(".modal-content")]] as const) {
+    const { scrollHeight, clientHeight } = await locator.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }))
+    expect(scrollHeight, `the ${name} does not overflow`).toBeLessThanOrEqual(clientHeight)
+  }
+}
+
 test("keeps the preview and the Insert button in view without scrolling", async ({ obsidian }) => {
   const { page } = obsidian
   await sizeWindow(page)
@@ -392,11 +400,11 @@ test("keeps the preview and the Insert button in view without scrolling", async 
   await expectInView("preview", modal.locator(".easy-mermaid-preview"), OBSERVED_SIZE)
   await expectInView("diagram", modal.locator(PREVIEW_SVG), OBSERVED_SIZE)
   await expectInView("Insert button", modal.getByRole("button", { name: "Insert", exact: true }), OBSERVED_SIZE)
-  expect(await modal.locator(".modal-content").evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
+  await expectNoModalScroll(modal)
 })
 
 // Short windows: a small laptop, the size from the two-column modal's observation, and a narrow split screen.
-for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, { width: 760, height: 480 }]) {
+for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, { width: 760, height: 480 }, { width: 760, height: 420 }]) {
   test(`keeps the diagram and the Insert button in view while the fields scroll at ${size.width}x${size.height}`, async ({ obsidian }) => {
     const { page } = obsidian
     await sizeWindow(page, size)
@@ -425,7 +433,10 @@ for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, 
     await expect(modal.locator(".easy-mermaid-code")).toHaveAttribute("open", "")
     await expectInView("diagram with the code open", diagram, size)
     await expectInView("Insert button with the code open", insert, size)
-    expect(await modal.locator(".modal-content").evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
+    const frame = await box(modal.locator(".easy-mermaid-preview"))
+    console.log(`layout ${size.width}x${size.height}: frame ${frame.height}, fields ${fieldsHeight}, row ${rowHeight}`)
+    expect(frame.height, "the diagram frame stays tall enough to read with the code open").toBeGreaterThanOrEqual(120)
+    await expectNoModalScroll(modal)
   })
 }
 
