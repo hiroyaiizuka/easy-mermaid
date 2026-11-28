@@ -1,4 +1,4 @@
-import type { Diagram, DiagramLink, DiagramNode, LinkStyle, NodeShape } from './diagram';
+import { type Diagram, type DiagramLink, type DiagramNode, findById, type LinkStyle, type NodeShape } from './diagram';
 import { diagramDefinition } from './diagrams';
 
 const INDENT = '    ';
@@ -30,12 +30,10 @@ export function quoteLabel(label: string): string {
 
 export function generateMermaid(diagram: Diagram): string {
 	const definition = diagramDefinition(diagram.type);
-	const shapes = new Map(definition.shapes.map((s) => [s.id, s]));
-	const links = new Map(definition.links.map((l) => [l.id, l]));
 	return [
 		`${definition.keyword} ${diagram.direction}`,
-		...diagram.nodes.map((node) => INDENT + nodeLine(node, lookup(shapes, node.shape, 'node shape'))),
-		...diagram.links.map((link) => INDENT + linkLine(link, lookup(links, link.style, 'link style'))),
+		...diagram.nodes.map((node) => INDENT + nodeLine(node, findById(definition.shapes, node.shape, 'node shape'))),
+		...diagram.links.map((link) => INDENT + linkLine(link, findById(definition.links, link.style, 'link style'))),
 	].join('\n');
 }
 
@@ -51,10 +49,4 @@ function nodeLine(node: DiagramNode, shape: NodeShape): string {
 function linkLine(link: DiagramLink, style: LinkStyle): string {
 	const label = link.label.trim() ? `|${quoteLabel(link.label)}|` : '';
 	return `${link.from} ${style.arrow}${label} ${link.to}`;
-}
-
-function lookup<T>(table: Map<string, T>, id: string, what: string): T {
-	const found = table.get(id);
-	if (!found) throw new Error(`Unknown ${what}: ${id}`);
-	return found;
 }

@@ -15,6 +15,7 @@ export class MermaidPreview {
 
 	constructor(private readonly app: App, private readonly el: HTMLElement) {}
 
+	/** 描けなければ、その描画がまだ最新のときだけ知らせる。失敗を呼び手に投げない。 */
 	async render(source: string): Promise<void> {
 		this.pending?.unload();
 		const component = new Component();
@@ -22,7 +23,13 @@ export class MermaidPreview {
 		this.pending = component;
 		// 描いている間は前の図を見せ、新しい図は隠して重ねておく。Mermaid は DOM に付いた要素で大きさを測るので、外した要素には描かない。
 		const target = this.el.createDiv({ cls: PENDING });
-		await MarkdownRenderer.render(this.app, toCodeBlock(source), target, '', component);
+		try {
+			await MarkdownRenderer.render(this.app, toCodeBlock(source), target, '', component);
+		} catch {
+			target.remove();
+			if (this.pending === component) this.showMessage('Could not draw the preview.');
+			return;
+		}
 		if (this.pending !== component) {
 			target.remove();
 			return;

@@ -57,3 +57,10 @@ export function choiceOptions(choices: readonly Choice[]): Record<string, string
 export function pickDirection(definition: DiagramDefinition, preferred: string): string {
 	return definition.directions.some((d) => d.id === preferred) ? preferred : definition.directions[0].id;
 }
+
+/** id で引く。定義に無い id は GUI と定義の食い違いなので、黙らずに投げる。 */
+export function findById<T extends Choice>(items: readonly T[], id: string, what: string): T {
+	const found = items.find((item) => item.id === id);
+	if (!found) throw new Error(`Unknown ${what}: ${id}`);
+	return found;
+}

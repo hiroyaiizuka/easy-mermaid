@@ -17,8 +17,11 @@ export default class EasyMermaidPlugin extends Plugin {
 			name: 'Insert Mermaid diagram',
 			editorCallback: (editor: Editor) => {
 				this.openModal?.close();
-				this.openModal = new InsertDiagramModal(this.app, editor, this.settings.defaultDirection);
-				this.openModal.open();
+				const modal = new InsertDiagramModal(this.app, editor, this.settings.defaultDirection, () => {
+					if (this.openModal === modal) this.openModal = null;
+				});
+				this.openModal = modal;
+				modal.open();
 			},
 		});
 

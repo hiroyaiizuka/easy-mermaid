@@ -18,7 +18,12 @@ export class InsertDiagramModal extends Modal {
 	private directionDropdown!: DropdownComponent;
 	private readonly schedulePreview = debounce(() => this.renderPreview(), PREVIEW_DELAY_MS, true);
 
-	constructor(app: App, private readonly editor: Editor, private readonly defaultDirection: string) {
+	constructor(
+		app: App,
+		private readonly editor: Editor,
+		private readonly defaultDirection: string,
+		private readonly onClosed: () => void,
+	) {
 		super(app);
 		this.cursor = editor.getCursor();
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
@@ -79,6 +84,7 @@ export class InsertDiagramModal extends Modal {
 		this.schedulePreview.cancel();
 		this.preview.unload();
 		this.contentEl.empty();
+		this.onClosed();
 	}
 
 	private addNode(): void {
@@ -210,9 +216,7 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private renderPreview(): void {
-		this.preview.render(generateMermaid(this.diagram)).catch(() => {
-			this.preview.showMessage('Could not draw the preview.');
-		});
+		void this.preview.render(generateMermaid(this.diagram));
 	}
 
 	private insert(): void {
