@@ -1,16 +1,13 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type LineContainer, planInsertion, type Region } from '../src/core/insertion';
 import { type LineTokens, type ParseMarkdown, readStructure } from '../src/core/note-structure';
+import { RECORDING } from './obsidian-tokens';
 
 // 印は、Obsidian のエディタの構文木から記録した物（e2e/specs/markdown-tokens.spec.ts が今の版と同じかを見る）。
-const recording = JSON.parse(readFileSync(new URL('fixtures/obsidian-tokens.json', import.meta.url), 'utf8')) as {
-	snippets: { text: string; tokens: string[][] }[];
-};
 const TOKEN = /^(.*)@(\d+)-(\d+)$/;
 
 function tokensFor(text: string): LineTokens[] {
-	const snippet = recording.snippets.find((snippet) => snippet.text === text);
+	const snippet = RECORDING.snippets.find((snippet) => snippet.text === text);
 	if (!snippet) throw new Error(`not recorded: ${JSON.stringify(text)}`);
 	return snippet.tokens.map((line) => line.map((token) => {
 		const [, name = '', from = '', to = ''] = token.match(TOKEN) ?? [];

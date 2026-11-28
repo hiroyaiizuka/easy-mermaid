@@ -1,23 +1,15 @@
-import fs from "node:fs"
-import path from "node:path"
+import { RECORDING, type Recording } from "../../tests/obsidian-tokens"
 import { expect, test } from "../fixtures"
-import { OBSIDIAN_VERSION, REPO_ROOT } from "../obsidian/paths"
+import { OBSIDIAN_VERSION } from "../obsidian/paths"
 
 // The unit tests of src/core/note-structure.ts read structure out of tokens
 // recorded from Obsidian's Markdown parser. This checks the recording still
 // matches what the pinned Obsidian produces, so a parser change shows up here
 // instead of as a silently wrong insertion point. When it fails, the log has
-// the new recording to paste into the fixture after checking the unit tests.
-const FIXTURE = path.join(REPO_ROOT, "tests/fixtures/obsidian-tokens.json")
-
-interface Recording {
-  obsidian: string
-  snippets: { text: string; tokens: string[][] }[]
-}
+// the new recording to paste into tests/obsidian-tokens.ts after checking the unit tests.
 
 test("the Markdown parser still marks the recorded notes the same way", async ({ obsidian }) => {
-  const recording = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as Recording
-  const texts = recording.snippets.map((snippet) => snippet.text)
+  const texts = RECORDING.snippets.map((snippet) => snippet.text)
   const actual = await obsidian.page.evaluate(async (texts) => {
     const { app } = window
     await app.vault.create("Tokens.md", "")
@@ -51,8 +43,8 @@ test("the Markdown parser still marks the recorded notes the same way", async ({
     obsidian: OBSIDIAN_VERSION,
     snippets: texts.map((text, i) => ({ text, tokens: actual[i] ?? [] })),
   }
-  if (JSON.stringify(recorded) !== JSON.stringify(recording)) {
+  if (JSON.stringify(recorded) !== JSON.stringify(RECORDING)) {
     console.log(`=====RECORDING=====\n${JSON.stringify(recorded, null, "\t")}\n=====END=====`)
   }
-  expect(recorded).toEqual(recording)
+  expect(recorded).toEqual(RECORDING)
 })
