@@ -46,6 +46,8 @@ function parseGraph(definition: GraphDefinition, lines: readonly string[]): Part
 		}
 		const link = parseLink(definition, line);
 		if (!link) return null;
+		// ラベルの欄は 1 行なので、改行（`<br>`）のあるラベルは GUI が書かない。
+		if (link.label.includes('\n')) return null;
 		links.push(link);
 	}
 	if (!hasOwnIds(nodes)) return null;
@@ -94,9 +96,13 @@ function parseLink(definition: GraphDefinition, line: string): DiagramLink | nul
 	return null;
 }
 
-/** ノードが 1 つ以上あり、どれも自分の振り方の id で、重ならない（GUI はノードの無い図を入れない）。 */
+/**
+ * ノードが 1 つ以上あり、どれも自分の振り方の id で、重ならない（GUI はノードの無い図を入れない）。
+ * ラベルに改行（`<br>`）も無い。GUI のラベルの欄は 1 行なので改行を書かず、開くと改行が消えてしまう。
+ */
 function hasOwnIds(nodes: readonly DiagramNode[]): boolean {
 	return nodes.length > 0
+		&& nodes.every((node) => !node.label.includes('\n'))
 		&& nodes.every((node) => NODE_ID.test(node.id))
 		&& new Set(nodes.map((node) => node.id)).size === nodes.length;
 }

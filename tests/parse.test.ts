@@ -4,7 +4,7 @@ import { DIAGRAMS } from '../src/core/diagrams';
 import { generateMermaid } from '../src/core/generate';
 import { parseMermaid } from '../src/core/parse';
 
-const TRICKY_LABELS = ['say "hi"', 'a|b', 'R&D: #1; 100%', 'two\nlines', '[x] {y} (z) <w>', '`tick`', '  padded  ', 'café 🎉', '#quot;', '<br>'];
+const TRICKY_LABELS = ['say "hi"', 'a|b', 'R&D: #1; 100%', '[x] {y} (z) <w>', '`tick`', '  padded  ', 'café 🎉', '#quot;', '<br>'];
 
 const flowchart: Diagram = {
 	type: 'flowchart',
@@ -106,9 +106,9 @@ describe('parseMermaid round trip', () => {
 		expect(second).toBe(first);
 	});
 
-	it('restores newlines and escaped characters in a label', () => {
-		const parsed = parseMermaid('flowchart TB\n    n1["two<br>lines #quot;q#quot; #35;1#59;"]');
-		expect(parsed?.nodes).toEqual([{ id: 'n1', label: 'two\nlines "q" #1;', shape: 'rectangle' }]);
+	it('restores escaped characters in a label', () => {
+		const parsed = parseMermaid('flowchart TB\n    n1["#quot;q#quot; #35;1#59; #60;br#62;"]');
+		expect(parsed?.nodes).toEqual([{ id: 'n1', label: '"q" #1; <br>', shape: 'rectangle' }]);
 	});
 
 	it('restores the shape of each node and the style of each link', () => {
@@ -168,6 +168,9 @@ describe('parseMermaid refuses what the GUI did not write', () => {
 		['two mind map roots', 'mindmap\n    n1(-"A"-)\n    n2(-"B"-)'],
 		['a mind map that skips a level', 'mindmap\n    n1(-"A"-)\n        n2(-"B"-)'],
 		['an odd mind map indent', 'mindmap\n    n1(-"A"-)\n     n2(-"B"-)'],
+		['a line break in a node label, which the one-line label field cannot hold', 'flowchart TB\n    n1["two<br>lines"]'],
+		['a line break in a link label', 'flowchart TB\n    n1["A"]\n    n1 -->|"two<br>lines"| n1'],
+		['a line break in a participant name', 'sequenceDiagram\n    participant n1 as two<br>lines'],
 		['a mind map topic without an id', 'mindmap\n    n1(-"A"-)\n      Child'],
 	])('refuses %s', (_, source) => {
 		expect(parseMermaid(source)).toBeNull();

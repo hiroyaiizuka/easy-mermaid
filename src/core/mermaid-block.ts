@@ -92,10 +92,10 @@ export function embedReplacement(lines: readonly string[], block: MermaidBlock, 
  * ブロックの本文を `source` に置き換える範囲と文字列。フェンスの行（`~~~` や info 文字列も）と、前後の行には触らない。
  * 範囲はフェンスごとにし、本文が空のブロックでも同じ形で書けるようにする。
  */
-export function blockReplacement(lines: readonly string[], block: MermaidBlock, source: string): Replacement {
+export function blockReplacement(block: MermaidBlock, source: string): Replacement {
 	const open = block.lines[0] ?? '';
 	const close = block.lines[block.lines.length - 1] ?? '';
-	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: (lines[block.end] ?? '').length }, text: `${open}\n${source}\n${close}` };
+	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: close.length }, text: `${open}\n${source}\n${close}` };
 }
 
 /** カーソルの所にブロックが無いときに知らせる文。`action` は、ブロックにしようとしたこと（`extract`・`edit`）。 */

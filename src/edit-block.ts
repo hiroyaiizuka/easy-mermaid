@@ -34,6 +34,8 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 	const original = generateMermaid(diagram);
 	// 開いている間に、ブロックの上の行が増えたり減ったりしても追えるよう、開くフェンスの行末を写し続ける（行頭だと、直前に入った行の側に残る）。
 	const fence = trackPosition(cm, { line: block.start, ch: (block.lines[0] ?? '').length });
+	// 追跡を入れると state は替わるが、文書も設定も開いたときのまま。この state のままなら、構造も読み直さない（解析の時間切れで、変わっていないノートを断らない）。
+	const tracked = cm.state;
 	// 書き直す直前に、今のエディタのテキストと構文木で、同じブロックがまだあるかを同期で確かめ直す。
 	// 合わなければ書き直さず、モーダルは開いたままにする（組んだ図を失わない。Cancel で閉じる）。
 	const save = (source: string): boolean => {
@@ -43,8 +45,7 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 			new Notice('The note was switched while the diagram was open. Nothing was saved.');
 			return false;
 		}
-		// テキストが同じままなら、構造も開いたときと同じなので読み直さない（解析の時間切れで、変わっていないノートを断らない）。
-		const note = cm.state.doc === opened.state.doc ? opened : readNote(cm);
+		const note = cm.state === tracked ? opened : readNote(cm);
 		if (!note) {
 			new Notice('Easy Mermaid could not read the structure of this note, so nothing was saved. Try again.');
 			return false;
@@ -55,8 +56,12 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 			new Notice('The Mermaid block changed while it was open here, so it was left as it was. Nothing was saved.');
 			return false;
 		}
-		const { from, to, text } = blockReplacement(note.lines, now, source);
+		const { from, to, text } = blockReplacement(now, source);
+		// カーソルはブロックの中にあったので、書き直した後も同じ行（行が減っていれば閉じるフェンスの前）に戻す。
+		const cursor = editor.getCursor();
 		editor.replaceRange(text, from, to);
+		const last = from.line + text.split('\n').length - 2;
+		if (cursor.line >= from.line && cursor.line <= now.end) editor.setCursor({ line: Math.min(cursor.line, last), ch: cursor.ch });
 		return true;
 	};
 	openModal((onClosed) => new InsertDiagramModal(app, editor, defaultDirection, () => {

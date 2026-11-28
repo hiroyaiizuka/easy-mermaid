@@ -1,5 +1,5 @@
 import type { GraphDefinition } from '../diagram';
-import { BLANK, escapeText, quoteLabel, unescapeText } from '../label';
+import { BLANK, escapeText, quoteLabel, unescapeText, unescapeTrimmed } from '../label';
 import { DIRECTIONS } from './directions';
 import { END, matcher, NODE_ID, QUOTED } from './pattern';
 
@@ -44,7 +44,7 @@ export const STATE: GraphDefinition = {
 			line: (from, to, label) => `${from} --> ${to}${label.trim() ? ` : ${escapeText(label.trim())}` : ''}`,
 			parse: (line) => {
 				const [from, to, text] = readTransition(line) ?? [];
-				return from === undefined || to === undefined ? null : { from, to, label: unescapeText(text ?? '').trim() };
+				return from === undefined || to === undefined ? null : { from, to, label: unescapeTrimmed(text ?? '') };
 			},
 		},
 	],

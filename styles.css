@@ -58,6 +58,13 @@ body:not(.is-phone) .easy-mermaid-modal {
 	overflow: auto;
 }
 
+/* コードを下まで読んでも、畳むための見出しは見えている。 */
+.easy-mermaid-modal .easy-mermaid-code summary {
+	position: sticky;
+	top: 0;
+	background-color: var(--background-primary);
+}
+
 .easy-mermaid-modal .easy-mermaid-code pre {
 	margin: var(--size-4-1) 0 0;
 	user-select: text;

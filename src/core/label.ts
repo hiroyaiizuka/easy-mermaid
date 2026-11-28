@@ -49,3 +49,8 @@ export function unescapeText(text: string): string {
 		return isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : match;
 	});
 }
+
+/** escapeText(label.trim()) の逆。書くときに trim するので、戻した物も trim する（空白の文字参照だけなら空）。 */
+export function unescapeTrimmed(text: string): string {
+	return unescapeText(text).trim();
+}
