@@ -13,7 +13,7 @@ src/
    ├─ diagram.ts              定義の型（DiagramDefinition）と中間の形（Diagram）
    ├─ diagrams/               図の種類の定義（今は flowchart.ts だけ）と、その一覧
    ├─ generate.ts             中間の形 → Mermaid テキスト（生成はここだけ）
-   └─ insertion.ts            カーソル位置に入れる文字列（行の途中なら空行で挟む）
+   └─ insertion.ts            カーソル位置に入れる場所と文字列（行を分ける・コードブロックや frontmatter の外に出す・引用の中に残す）
 ```
 
 ## 設計判断の記録
