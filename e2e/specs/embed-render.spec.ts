@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures"
+import { drawnDiagramKinds } from "../obsidian/diagrams"
 
 // The premise of "extract a block to a part note and embed it elsewhere":
 // Obsidian draws the part note's ```mermaid block wherever the note is
@@ -83,18 +84,7 @@ async function openAndExpect(
     },
     { file, state },
   )
-  await expect
-    .poll(() =>
-      page.evaluate(
-        (scope) =>
-          Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(`${scope} svg[aria-roledescription]`) ?? [])
-            // Mermaid 11 calls a flowchart "flowchart-v2"; Pele calls it "flowchart".
-            .map((svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""))
-            .sort(),
-        scope,
-      ),
-    )
-    .toEqual(expected)
+  await expect.poll(() => drawnDiagramKinds(page, scope)).toEqual(expected)
 }
 
 for (const [name, host] of Object.entries(HOSTS)) {

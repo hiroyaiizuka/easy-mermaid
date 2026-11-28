@@ -9,7 +9,7 @@
 | 型 | `npm run typecheck` | CI | `src/` と `e2e/` |
 | 単体 | `npm test` | CI | vitest。`obsidian` は `tests/obsidian-stub.ts` に差し替え |
 | 審査の再現 | `npm run review:obsidian` | CI、リリース前 | Obsidian の自動審査（manifest・LICENSE・依存・CSS） |
-| 実機 E2E | `npm run test:e2e` | CI（e2e ジョブ）、クラウドのセッション | 本物の Obsidian 1.13.7 で起動・コマンド・設定と、埋め込み・Canvas の Mermaid の描画 |
+| 実機 E2E | `npm run test:e2e` | CI（e2e ジョブ）、クラウドのセッション | 本物の Obsidian 1.13.7 で起動・コマンド・設定、図の挿入と、埋め込み・Canvas の Mermaid の描画 |
 
 `npm run check` は上から「審査の再現」までを順に回す。
 
@@ -22,6 +22,7 @@
 | spec | 確かめること |
 | --- | --- |
 | `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く |
+| `insert-diagram.spec.ts` | `Insert Mermaid diagram` のモーダルでノード 2 つと矢印 1 つを作ると、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。ノードが 0 個なら挿入できない。キャンセル・Esc・× で閉じるとノートは変わらない。エディタが無いとコマンドは動かない |
 | `embed-render.spec.ts` | 部品ノートの埋め込み（`![[…]]` と `![](….md)`、読み取りビューと Live Preview）と Canvas の file / text ノードで、Obsidian が Mermaid を描く（切り出しと埋め込みの前提。プラグインは呼ばない）。描画の間に `http`・`https` のリクエストか `ws`・`wss` の WebSocket が 1 件でも出たら落ちる |
 
 固定している Obsidian 1.13.7 の描画は Mermaid 11.13.0 で、Vault ごとに描画の許可が要る。`e2e/obsidian/launch.ts` が起動時に許可（localStorage の `<vaultId>-mermaid-vault-trust`）を入れておく。1.15 以降の標準（Pele）とは違う（`docs/product-plan.md` の「Obsidian 側の事実」）。
