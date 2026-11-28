@@ -10,25 +10,34 @@ export interface Insertion {
 	text: string;
 }
 
-// 行頭の空白はいくつでも許す。リストの下に字下げしたフェンスも拾い、取りこぼすよりは外に出す側に倒す。
-const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
+interface Fence {
+	marker: string;
+	indent: number;
+	depth: number;
+	line: number;
+}
+
 const QUOTE_PREFIX = /^(?:[ \t]*>[ \t]?)+/;
+// 開くフェンスの字下げはいくつでも許す（リストの下に字下げしたフェンスも拾い、取りこぼすよりは外に出す側に倒す）。
+const OPENING_FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
+const CLOSING_FENCE = /^(\s*)(`{3,}|~{3,})\s*$/;
 const FRONTMATTER_END = /^(?:---|\.\.\.)\s*$/;
 
 /**
  * カーソル位置に ```mermaid ブロックを入れる場所と文字列を決める。
  * - 行の途中なら空行で挟み、ブロックを独立した段落にする。分けた所の空白は落とす。
- * - frontmatter や別のコードブロックの中なら、壊さないよう、その終わりの行の後ろに出す。
+ * - frontmatter や別のコードブロックの中なら、壊さないよう外に出す。
  * - 引用・コールアウトの中なら、各行に同じ `>` を付けて中に残す。
  * - 開いた後にノートが縮んでいても、届く所に寄せる。
  */
 export function planInsertion(lines: readonly string[], cursor: Position, block: string): Insertion {
-	const at = outsideFrontmatter(lines, outsideCodeBlock(lines, clamp(lines, cursor)));
+	const at = outsideCodeAndFrontmatter(lines, clamp(lines, cursor));
 	const line = lines[at.line] ?? '';
-	const prefix = line.match(QUOTE_PREFIX)?.[0] ?? '';
-	const ch = Math.max(at.ch, prefix.length);
-	const head = line.slice(prefix.length, ch).trimEnd();
-	const tail = line.slice(ch).trimStart();
+	const prefix = quotePrefix(line);
+	const head = line.slice(prefix.length, Math.max(at.ch, prefix.length)).trimEnd();
+	// 行頭（字下げの中）なら行をそのまま後ろに送り、字下げを残す。行を分けるときは、分けた所の空白を落とす。
+	const rest = head ? line.slice(Math.max(at.ch, prefix.length)).trimStart() : line.slice(prefix.length);
+	const tail = rest.trim() ? rest : '';
 	const text = `${head ? '\n\n' : ''}${block}${tail ? '\n\n' : ''}`.replace(/\n/g, `\n${prefix}`);
 	return {
 		from: { line: at.line, ch: prefix.length + head.length },
@@ -46,39 +55,52 @@ function endOf(lines: readonly string[], line: number): Position {
 	return { line, ch: (lines[line] ?? '').length };
 }
 
-function outsideFrontmatter(lines: readonly string[], cursor: Position): Position {
-	if (lines[0]?.trimEnd() !== '---') return cursor;
-	const end = lines.findIndex((line, i) => i > 0 && FRONTMATTER_END.test(line));
-	return end !== -1 && cursor.line <= end ? endOf(lines, end) : cursor;
+function quotePrefix(line: string): string {
+	return line.match(QUOTE_PREFIX)?.[0] ?? '';
 }
 
-/** カーソルがコードブロックの中（開くフェンスの行を含む）なら、閉じるフェンスの行末を返す。 */
-function outsideCodeBlock(lines: readonly string[], cursor: Position): Position {
-	let open: string | null = null;
-	for (let i = 0; i < lines.length; i++) {
-		const body = (lines[i] ?? '').replace(QUOTE_PREFIX, '');
+function outsideCodeAndFrontmatter(lines: readonly string[], cursor: Position): Position {
+	const frontmatterEnd = lines[0]?.trimEnd() === '---'
+		? lines.findIndex((line, i) => i > 0 && FRONTMATTER_END.test(line))
+		: -1;
+	if (frontmatterEnd !== -1 && cursor.line <= frontmatterEnd) return endOf(lines, frontmatterEnd);
+	return outsideCodeBlock(lines, cursor, frontmatterEnd + 1);
+}
+
+/**
+ * カーソルがコードブロックの中（開くフェンスの行を含む）なら、閉じるフェンスの行末を返す。
+ * 閉じないブロックはノートの終わりまで続く（CommonMark）ので、その前に出す。
+ */
+function outsideCodeBlock(lines: readonly string[], cursor: Position, start: number): Position {
+	let open: Fence | null = null;
+	for (let i = start; i < lines.length; i++) {
+		const line = lines[i] ?? '';
+		const prefix = quotePrefix(line);
+		const body = line.slice(prefix.length);
+		const depth = prefix.split('>').length - 1;
 		if (open === null) {
 			if (i > cursor.line) return cursor;
-			open = openingFence(body);
-		} else if (closes(body, open)) {
+			open = openingFence(body, depth, i);
+		} else if (closes(body, depth, open)) {
 			if (i >= cursor.line) return endOf(lines, i);
 			open = null;
 		}
 	}
-	return open === null ? cursor : endOf(lines, lines.length - 1);
+	return open === null ? cursor : { line: open.line, ch: 0 };
 }
 
-function openingFence(body: string): string | null {
-	const [, fence, info = ''] = body.match(FENCE) ?? [];
+function openingFence(body: string, depth: number, line: number): Fence | null {
+	const [, indent = '', marker, info = ''] = body.match(OPENING_FENCE) ?? [];
 	// バッククォートのフェンスの後ろにバッククォートがあれば、行頭のインラインコード（CommonMark）。
-	if (!fence || (fence.startsWith('`') && info.includes('`'))) return null;
-	return fence;
+	if (!marker || (marker.startsWith('`') && info.includes('`'))) return null;
+	return { marker, indent: indent.length, depth, line };
 }
 
-function closes(body: string, open: string): boolean {
-	const fence = body.match(FENCE)?.[1];
-	return fence !== undefined
-		&& fence[0] === open[0]
-		&& fence.length >= open.length
-		&& body.trim() === fence;
+function closes(body: string, depth: number, open: Fence): boolean {
+	const [, indent = '', marker] = body.match(CLOSING_FENCE) ?? [];
+	return marker !== undefined
+		&& depth === open.depth
+		&& indent.length <= open.indent + 3
+		&& marker[0] === open.marker[0]
+		&& marker.length >= open.marker.length;
 }

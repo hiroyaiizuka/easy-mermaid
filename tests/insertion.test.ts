@@ -28,6 +28,11 @@ describe('planInsertion', () => {
 		expect(plan('    ', 0, 4), 'an indented blank line').toEqual({ ...at(0, 0, 4), text: BLOCK });
 	});
 
+	it('keeps the indentation of the line when the cursor is in it', () => {
+		expect(plan('    - nested item', 0, 0)).toEqual({ ...at(0, 0), text: `${BLOCK}\n\n` });
+		expect(plan('    - nested item', 0, 2)).toEqual({ ...at(0, 0), text: `${BLOCK}\n\n` });
+	});
+
 	it('moves out of a fenced code block to after its closing fence', () => {
 		const note = 'Intro\n```js\nconst a = 1;\n```\nOutro';
 		expect(plan(note, 2, 5)).toEqual({ ...at(3, 3), text: `\n\n${BLOCK}` });
@@ -39,8 +44,18 @@ describe('planInsertion', () => {
 		expect(plan('~~~\n```\n~~~', 1, 0)).toEqual({ ...at(2, 3), text: `\n\n${BLOCK}` });
 	});
 
-	it('goes to the end of the note when the code block is never closed', () => {
-		expect(plan('```\ncode\nmore', 1, 2)).toEqual({ ...at(2, 4), text: `\n\n${BLOCK}` });
+	it('goes before a code block that is never closed, since it runs to the end of the note', () => {
+		expect(plan('Intro\n```\ncode\nmore', 2, 2)).toEqual({ ...at(1, 0), text: `${BLOCK}\n\n` });
+	});
+
+	it('closes a fence only at the same quote depth', () => {
+		const note = '```md\n> ```js\n> x\n> ```\n```\nText';
+		expect(plan(note, 5, 4), 'after the outer block').toEqual({ ...at(5, 4), text: `\n\n${BLOCK}` });
+		expect(plan(note, 3, 2), 'inside the outer block').toEqual({ ...at(4, 3), text: `\n\n${BLOCK}` });
+	});
+
+	it('does not close a fence with a line indented more than 3 spaces past it', () => {
+		expect(plan('```js\n    ```\n```\nafter', 1, 0)).toEqual({ ...at(2, 3), text: `\n\n${BLOCK}` });
 	});
 
 	it('leaves the cursor where it is after a closed code block', () => {
@@ -65,6 +80,10 @@ describe('planInsertion', () => {
 	it('moves out of the frontmatter', () => {
 		expect(plan('---\ntags: a\n---\nbody', 1, 7)).toEqual({ ...at(2, 3), text: `\n\n${BLOCK}` });
 		expect(plan('---\nnot frontmatter', 1, 15), 'no closing line').toEqual({ ...at(1, 15), text: `\n\n${BLOCK}` });
+		expect(plan('---\ndescription: |\n  ```js\n---\nbody\nmore', 4, 4), 'a fence inside the frontmatter').toEqual({
+			...at(4, 4),
+			text: `\n\n${BLOCK}`,
+		});
 	});
 
 	it('keeps the block inside a quote or callout', () => {
