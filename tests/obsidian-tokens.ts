@@ -678,5 +678,7 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
+		{ text: '- item\n  $$\n  x\n  $$\n  more', tokens: [] },
+		{ text: '- item\n  %%\n  c\n  %%\n  more', tokens: [] },
 	],
 };

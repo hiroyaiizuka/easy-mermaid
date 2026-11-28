@@ -55,16 +55,21 @@ export interface PositionTracker {
 	stop(): void;
 }
 
+// どのエディタにも同じ 1 つを使い、開くたびに設定を増やさない。
+const tracking = new Compartment();
+
 /** モーダルを開いている間のノートの編集を追い、開いたときのカーソルの位置を写し続ける。 */
 export function trackPosition(view: EditorView, { line, ch }: Position): PositionTracker {
 	let offset = view.state.doc.line(line + 1).from + ch;
 	let seen = view.state.doc;
-	const compartment = new Compartment();
+	const listener = EditorView.updateListener.of((update) => {
+		if (update.docChanged) offset = update.changes.mapPos(offset);
+		seen = update.state.doc;
+	});
 	view.dispatch({
-		effects: StateEffect.appendConfig.of(compartment.of(EditorView.updateListener.of((update) => {
-			if (update.docChanged) offset = update.changes.mapPos(offset);
-			seen = update.state.doc;
-		}))),
+		effects: tracking.get(view.state) === undefined
+			? StateEffect.appendConfig.of(tracking.of(listener))
+			: tracking.reconfigure(listener),
 	});
 	return {
 		position() {
@@ -74,7 +79,7 @@ export function trackPosition(view: EditorView, { line, ch }: Position): Positio
 			return { line: at.number - 1, ch: offset - at.from };
 		},
 		stop() {
-			view.dispatch({ effects: compartment.reconfigure([]) });
+			if (tracking.get(view.state) !== undefined) view.dispatch({ effects: tracking.reconfigure([]) });
 		},
 	};
 }

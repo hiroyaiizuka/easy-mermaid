@@ -38,7 +38,9 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 	const isQuote = (line: number) => lineHas(tokens[line], 'HyperMD-quote');
 	const plain = indexes(lines, (line) => !isQuote(line));
 	const regions = [...pairedRegions(lines, tokens, plain), ...lineRunRegions(lines, tokens, plain), ...frontmatter(lines, tokens)];
-	const containers = listContainers(lines, tokens, plain);
+	// 範囲の 2 行目から先にはリストの印が付かないことがある（数式・コメント）。リストの読み取りからは外す。
+	const insideRegion = (line: number) => regions.some(({ start, end }) => start.line < line && line <= end.line);
+	const containers = listContainers(lines, tokens, plain.filter((line) => !insideRegion(line)));
 	for (const [first, last] of runs(indexes(lines, isQuote))) {
 		readQuote(lines.slice(first, last + 1), tokens.slice(first, last + 1), parse, first, regions, containers);
 	}
@@ -111,12 +113,12 @@ function listContainers(lines: readonly string[], tokens: readonly LineTokens[],
 		} else if (level > 0) {
 			const indent = columnFor(level);
 			containers[line] = { quote: '', indent, contentStart: Math.min(indent, text.length - text.trimStart().length) };
-		} else if (text.trim() === '' && !lineHas(lineTokens, 'HyperMD-codeblock') && !lineHas(lineTokens, 'HyperMD-math')) {
+		} else if (text.trim() === '') {
 			const next = plain.slice(k + 1).find((i) => (lines[i] ?? '').trim() !== '');
 			const nextLevel = next === undefined ? 0 : listLevel(tokens[next]);
 			const indent = nextLevel > 0 ? columnFor(nextLevel) : 0;
 			if (indent > 0) containers[line] = { quote: '', indent, contentStart: 0 };
-		} else if (!lineHas(lineTokens, 'HyperMD-list-line')) {
+		} else {
 			contentColumns.length = 0;
 		}
 	}
