@@ -8,7 +8,7 @@ interface E2ECommand {
 
 interface E2ELeaf {
   /** `editor` is there when the leaf shows a Markdown view. */
-  view: { containerEl: HTMLElement; editor?: E2EEditor }
+  view: { containerEl: HTMLElement; editor?: E2EEditor; save?(): Promise<void> }
   setViewState(state: { type: string; state?: Record<string, unknown>; active?: boolean }): Promise<void>
 }
 

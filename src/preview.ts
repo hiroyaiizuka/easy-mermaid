@@ -8,19 +8,28 @@ const PENDING = 'easy-mermaid-preview-pending';
  * MVP は Obsidian 標準の描画（1.15 以降は Pele）に ```mermaid ブロックとして渡す。
  */
 export class MermaidPreview {
-	private current: Component | null = null;
+	/** 表示中の図。新しい図が描けて差し替えるまで、片付けない。 */
+	private shown: Component | null = null;
+	/** 描いている途中の図。次の描画が始まったら捨てる。 */
+	private pending: Component | null = null;
 
 	constructor(private readonly app: App, private readonly el: HTMLElement) {}
 
 	async render(source: string): Promise<void> {
-		const component = this.replaceCurrent();
+		this.pending?.unload();
+		const component = new Component();
+		component.load();
+		this.pending = component;
 		// 描いている間は前の図を見せ、新しい図は隠して重ねておく。Mermaid は DOM に付いた要素で大きさを測るので、外した要素には描かない。
 		const target = this.el.createDiv({ cls: PENDING });
 		await MarkdownRenderer.render(this.app, toCodeBlock(source), target, '', component);
-		if (this.current !== component) {
+		if (this.pending !== component) {
 			target.remove();
 			return;
 		}
+		this.pending = null;
+		this.shown?.unload();
+		this.shown = component;
 		target.removeClass(PENDING);
 		for (const child of Array.from(this.el.children)) {
 			if (child !== target) child.remove();
@@ -28,22 +37,15 @@ export class MermaidPreview {
 	}
 
 	showMessage(message: string): void {
-		this.replaceCurrent();
-		this.el.empty();
+		this.unload();
 		this.el.createDiv({ cls: 'easy-mermaid-preview-message', text: message });
 	}
 
 	unload(): void {
-		this.current?.unload();
-		this.current = null;
+		this.pending?.unload();
+		this.shown?.unload();
+		this.pending = null;
+		this.shown = null;
 		this.el.empty();
-	}
-
-	private replaceCurrent(): Component {
-		this.current?.unload();
-		const component = new Component();
-		component.load();
-		this.current = component;
-		return component;
 	}
 }

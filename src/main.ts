@@ -23,8 +23,4 @@ export default class EasyMermaidPlugin extends Plugin {
 	async loadSettings() {
 		this.settings = parseSettings(await this.loadData());
 	}
-
-	async saveSettings() {
-		await this.saveData(this.settings);
-	}
 }
