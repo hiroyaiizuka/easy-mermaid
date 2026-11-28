@@ -1,7 +1,7 @@
-import type { DiagramDefinition } from '../diagram';
+import type { DiagramDefinition, NonEmpty } from '../diagram';
 import { FLOWCHART } from './flowchart';
 
-export const DIAGRAMS: readonly DiagramDefinition[] = [FLOWCHART];
+export const DIAGRAMS: NonEmpty<DiagramDefinition> = [FLOWCHART];
 
 export function diagramDefinition(id: string): DiagramDefinition {
 	const definition = DIAGRAMS.find((d) => d.id === id);

@@ -15,14 +15,17 @@ export interface LinkStyle extends Choice {
 	readonly arrow: string;
 }
 
+/** 選択肢が 1 つも無い定義は作れない（モーダルが最初の選択肢を既定にするため）。 */
+export type NonEmpty<T> = readonly [T, ...T[]];
+
 export interface DiagramDefinition {
 	readonly id: string;
 	readonly name: string;
 	/** 1 行目に書く図の種類のキーワード（例 `flowchart`）。 */
 	readonly keyword: string;
-	readonly directions: readonly Choice[];
-	readonly shapes: readonly NodeShape[];
-	readonly links: readonly LinkStyle[];
+	readonly directions: NonEmpty<Choice>;
+	readonly shapes: NonEmpty<NodeShape>;
+	readonly links: NonEmpty<LinkStyle>;
 }
 
 export interface DiagramNode {
@@ -43,4 +46,14 @@ export interface Diagram {
 	direction: string;
 	nodes: DiagramNode[];
 	links: DiagramLink[];
+}
+
+/** ドロップダウンに渡す `{ id: 表示名 }`。 */
+export function choiceOptions(choices: readonly Choice[]): Record<string, string> {
+	return Object.fromEntries(choices.map((c) => [c.id, c.name]));
+}
+
+/** 設定の既定の向きが、その図の種類で選べるならそれを、選べなければ最初の向きを使う。 */
+export function pickDirection(definition: DiagramDefinition, preferred: string): string {
+	return definition.directions.some((d) => d.id === preferred) ? preferred : definition.directions[0].id;
 }

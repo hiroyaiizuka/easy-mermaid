@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "../fixtures"
+import { drawnDiagramKinds } from "../obsidian/diagrams"
 import { PLUGIN_ID } from "../obsidian/paths"
 
 const COMMAND = `${PLUGIN_ID}:insert-diagram`
@@ -15,7 +16,9 @@ async function openNote(page: Page, body: string, cursor: { line: number; ch: nu
       const leaf = app.workspace.getLeaf("tab")
       await leaf.setViewState({ type: "markdown", state: { file, mode: "source", source: true }, active: true })
       window.e2eLeaf = leaf
-      app.workspace.activeEditor?.editor?.setCursor(cursor)
+      const { editor } = leaf.view
+      if (!editor) throw new Error(`${file} did not open in an editor`)
+      editor.setCursor(cursor)
     },
     { file: NOTE, body, cursor },
   )
@@ -31,17 +34,10 @@ async function openModal(page: Page): Promise<Locator> {
 // Obsidian 1.13 puts a hidden copy of each dropdown next to it to measure its width.
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 
-const editorText = (page: Page) => page.evaluate(() => window.app.workspace.activeEditor?.editor?.getValue())
+// The preview keeps a render in progress hidden until it replaces the shown one.
+const PREVIEW_SVG = ".easy-mermaid-preview > :not(.easy-mermaid-preview-pending) svg[aria-roledescription]"
 
-/** Diagram kinds drawn under `scope` in the open leaf (Mermaid 11 says "flowchart-v2", Pele "flowchart"). */
-const drawnDiagrams = (page: Page, scope: string) =>
-  page.evaluate(
-    (scope) =>
-      Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(`${scope} svg[aria-roledescription]`) ?? []).map(
-        (svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""),
-      ),
-    scope,
-  )
+const editorText = (page: Page) => page.evaluate(() => window.e2eLeaf?.view.editor?.getValue())
 
 test("builds a flowchart in the modal and inserts it at the cursor", async ({ obsidian }) => {
   const { page } = obsidian
@@ -59,7 +55,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await modal.locator(`.easy-mermaid-link ${DROPDOWN}`).nth(1).selectOption("dotted")
   await modal.locator(".easy-mermaid-link input[type=text]").fill("go")
 
-  const preview = modal.locator(".easy-mermaid-preview svg[aria-roledescription]")
+  const preview = modal.locator(PREVIEW_SVG)
   await expect(preview).toHaveCount(1)
   await expect(preview).toContainText("Done")
   await expect(preview).toContainText("go")
@@ -85,7 +81,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await page.evaluate(async (file) => {
     await window.e2eLeaf?.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
   }, NOTE)
-  await expect.poll(() => drawnDiagrams(page, ".markdown-reading-view")).toEqual(["flowchart"])
+  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(["flowchart"])
 })
 
 const CLOSERS: Record<string, (page: Page, modal: Locator) => Promise<void>> = {
@@ -101,7 +97,7 @@ for (const [closer, close] of Object.entries(CLOSERS)) {
     await openNote(page, body, { line: 0, ch: 9 })
     const modal = await openModal(page)
     await modal.getByRole("button", { name: "Add node" }).click()
-    await expect(modal.locator(".easy-mermaid-preview svg[aria-roledescription]")).toHaveCount(1)
+    await expect(modal.locator(PREVIEW_SVG)).toHaveCount(1)
 
     await close(page, modal)
     await expect(modal).toHaveCount(0)

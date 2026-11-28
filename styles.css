@@ -12,6 +12,13 @@
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	overflow: auto;
+	position: relative;
+}
+
+.easy-mermaid-modal .easy-mermaid-preview-pending {
+	position: absolute;
+	inset: 0;
+	visibility: hidden;
 }
 
 .easy-mermaid-modal .easy-mermaid-preview-message {
