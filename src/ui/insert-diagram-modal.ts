@@ -1,14 +1,18 @@
+import type { EditorView } from '@codemirror/view';
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
 import { choiceOptions, type Diagram, type DiagramDefinition, pickDirection } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
+import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
 
 const PREVIEW_DELAY_MS = 300;
 
 export class InsertDiagramModal extends Modal {
 	private readonly cursor: EditorPosition;
+	private readonly view: EditorView | null;
+	private tracker: PositionTracker | null = null;
 	private diagram: Diagram;
 	private nextNodeNumber = 1;
 	private nodesEl!: HTMLElement;
@@ -27,6 +31,7 @@ export class InsertDiagramModal extends Modal {
 		super(app);
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
 		this.cursor = editor.getCursor('to');
+		this.view = editorView(editor);
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
 	}
 
@@ -38,8 +43,19 @@ export class InsertDiagramModal extends Modal {
 		return diagramDefinition(this.diagram.type);
 	}
 
+	open(): void {
+		if (this.view) {
+			super.open();
+			return;
+		}
+		// 構文木が読めないと、コードブロックや frontmatter の中に入れてしまうかもしれない。開かずに知らせる。
+		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a diagram can go.');
+		this.onClosed();
+	}
+
 	onOpen(): void {
 		const { contentEl } = this;
+		if (this.view) this.tracker = trackPosition(this.view, this.cursor);
 		this.modalEl.addClass('easy-mermaid-modal');
 		this.setTitle('Insert Mermaid diagram');
 
@@ -83,6 +99,7 @@ export class InsertDiagramModal extends Modal {
 
 	onClose(): void {
 		this.schedulePreview.cancel();
+		this.tracker?.stop();
 		this.preview.unload();
 		this.contentEl.empty();
 		this.onClosed();
@@ -221,8 +238,19 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private insert(): void {
-		const { editor } = this;
-		const { from, to, text } = planInsertion(editor.getValue().split('\n'), this.cursor, toCodeBlock(generateMermaid(this.diagram)));
+		const { editor, view } = this;
+		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
+		const cursor = this.tracker?.position();
+		if (!cursor) {
+			new Notice('The note was replaced while this was open, so the place to insert was lost. Nothing was inserted.');
+			return;
+		}
+		const note = view && readNote(view);
+		if (!note) {
+			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
+			return;
+		}
+		const { from, to, text } = planInsertion(note.lines, cursor, note.structure, toCodeBlock(generateMermaid(this.diagram)));
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();

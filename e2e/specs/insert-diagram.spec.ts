@@ -31,7 +31,7 @@ async function openModal(page: Page): Promise<Locator> {
   return modal
 }
 
-// Obsidian 1.13 puts a hidden copy of each dropdown next to it to measure its width.
+// Obsidian can put a hidden copy of a dropdown next to it to measure its width (seen on 1.13).
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 
 // The preview keeps a render in progress hidden until it replaces the shown one.
@@ -82,6 +82,132 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
     await window.e2eLeaf?.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
   }, NOTE)
   await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(["flowchart"])
+})
+
+const NODE_BLOCK = ["```mermaid", "flowchart TB", '    n1["Node 1"]', "```"]
+
+/** Inserts a diagram with one node at the cursor the note was opened with. */
+async function insertOneNode(page: Page, modal: Locator): Promise<void> {
+  await modal.getByRole("button", { name: "Add node" }).click()
+  await modal.getByRole("button", { name: "Insert", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+}
+
+async function showReadingView(page: Page): Promise<void> {
+  await page.evaluate(async (file) => {
+    await window.e2eLeaf?.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
+  }, NOTE)
+  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view")).toEqual(["flowchart"])
+}
+
+test("keeps the list going when inserted in a list item", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "- first\n- second\n- third\n", { line: 1, ch: 8 })
+  await insertOneNode(page, await openModal(page))
+  expect(await editorText(page)).toBe(
+    ["- first", "- second", "", ...NODE_BLOCK.map((line) => `  ${line}`), "- third", ""].join("\n"),
+  )
+
+  await showReadingView(page)
+  const reading = page.locator(".markdown-reading-view")
+  await expect(reading.locator("ul"), "one list, not two").toHaveCount(1)
+  await expect(reading.locator("ul > li")).toHaveText([/first/, /second/, /third/])
+  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view ul > li:nth-child(2)")).toEqual(["flowchart"])
+})
+
+const BLOCKS: { name: string; body: string[]; cursor: { line: number; ch: number }; check: (page: Page) => Promise<void> }[] = [
+  {
+    name: "a math block",
+    body: ["$$", "x^2", "$$"],
+    cursor: { line: 3, ch: 2 },
+    check: (page) => expect(page.locator(".markdown-reading-view .math-block")).toHaveCount(1),
+  },
+  {
+    name: "a comment",
+    body: ["%%", "secret", "%%"],
+    cursor: { line: 3, ch: 3 },
+    check: (page) => expect(page.locator(".markdown-reading-view")).not.toContainText("secret"),
+  },
+  {
+    name: "an HTML block",
+    body: ['<div class="box">', "inside", "</div>"],
+    cursor: { line: 3, ch: 3 },
+    check: async (page) => {
+      await expect(page.locator(".markdown-reading-view div.box")).toHaveText("inside")
+      await expect(page.locator(".markdown-reading-view div.box svg")).toHaveCount(0)
+    },
+  },
+  {
+    name: "indented code",
+    body: ["    code line", "    more code"],
+    cursor: { line: 2, ch: 6 },
+    check: (page) => expect(page.locator(".markdown-reading-view pre code")).toHaveText("code line\nmore code\n"),
+  },
+]
+
+for (const { name, body, cursor, check } of BLOCKS) {
+  test(`goes after ${name} when the cursor is inside it`, async ({ obsidian }) => {
+    const { page } = obsidian
+    await openNote(page, ["Before", "", ...body, "", "After", ""].join("\n"), cursor)
+    await insertOneNode(page, await openModal(page))
+    expect(await editorText(page)).toBe(["Before", "", ...body, "", ...NODE_BLOCK, "", "After", ""].join("\n"))
+
+    await showReadingView(page)
+    await check(page)
+  })
+}
+
+const QUOTED_BLOCKS = [
+  { name: "a math block", body: ["$$", "x^2", "$$"], check: ".callout .math-block" },
+  { name: "a comment", body: ["%%", "secret", "%%"], check: null },
+]
+
+for (const { name, body, check } of QUOTED_BLOCKS) {
+  test(`goes after ${name} inside a callout and stays in the callout`, async ({ obsidian }) => {
+    const { page } = obsidian
+    const quoted = ["> [!note] Title", ...body.map((line) => `> ${line}`)]
+    await openNote(page, [...quoted, "", "After", ""].join("\n"), { line: 2, ch: 3 })
+    await insertOneNode(page, await openModal(page))
+    expect(await editorText(page)).toBe([...quoted, "> ", ...NODE_BLOCK.map((line) => `> ${line}`), "", "After", ""].join("\n"))
+
+    await showReadingView(page)
+    await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view .callout")).toEqual(["flowchart"])
+    if (check) await expect(page.locator(`.markdown-reading-view ${check}`)).toHaveCount(1)
+    else await expect(page.locator(".markdown-reading-view")).not.toContainText("secret")
+  })
+}
+
+test("goes after a code block inside a callout and stays in the callout", async ({ obsidian }) => {
+  const { page } = obsidian
+  // The editor leaves the inside of a quote unparsed, so this runs the parser again on it.
+  await openNote(page, "> [!note] Title\n> ```js\n> code\n> ```\n\nAfter\n", { line: 2, ch: 4 })
+  await insertOneNode(page, await openModal(page))
+  expect(await editorText(page)).toBe(
+    ["> [!note] Title", "> ```js", "> code", "> ```", "> ", ...NODE_BLOCK.map((line) => `> ${line}`), "", "After", ""].join("\n"),
+  )
+
+  await showReadingView(page)
+  await expect(page.locator(".markdown-reading-view .callout pre code")).toHaveText("code\n")
+  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view .callout")).toEqual(["flowchart"])
+})
+
+test("inserts after the same paragraph when the note changes while the modal is open", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Intro\n\nTarget paragraph\n\nOutro\n", { line: 2, ch: 16 })
+  const modal = await openModal(page)
+  // Lines come and go ahead of the cursor, as a sync or another pane would do it. The old
+  // line 2 now falls inside the new code block.
+  await page.evaluate(() => {
+    const editor = window.e2eLeaf?.view.editor
+    editor?.replaceRange("```\nsome code\nmore code\n```\n\n", { line: 0, ch: 0 })
+    editor?.replaceRange("", { line: 5, ch: 0 }, { line: 7, ch: 0 })
+  })
+  expect(await editorText(page)).toBe("```\nsome code\nmore code\n```\n\nTarget paragraph\n\nOutro\n")
+
+  await insertOneNode(page, modal)
+  expect(await editorText(page)).toBe(
+    ["```", "some code", "more code", "```", "", "Target paragraph", "", ...NODE_BLOCK, "", "Outro", ""].join("\n"),
+  )
 })
 
 const CLOSERS: Record<string, (page: Page, modal: Locator) => Promise<void>> = {
