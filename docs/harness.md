@@ -62,7 +62,7 @@
 
 5. 新しいノートを作り、本文に 1 行だけ何か書いて、その次の行にカーソルを置く。
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
-   - 見える物：左に入力欄（Diagram type・Direction・Nodes・Links）、右に大きな空のプレビュー。ノードが無い間は「Insert」が押せない。
+   - 見える物：左に入力欄（Diagram type・Direction・Nodes・Links）、右に大きなプレビュー（ノードが無い間は「Add a node to see a preview.」の文だけ）。ノードが無い間は「Insert」が押せない。幅が狭いウィンドウでは、図は入力欄の上に出る。
 7. 「Add node」を 3 回。ラベルを Start／Decide?／Done、形を Rectangle／Diamond／Rounded に。
    - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない。
 8. 「Add link」を 2 回。Start→Decide?、Decide?→Done（ラベル yes）。Direction を Left to right に替える。
@@ -77,8 +77,9 @@
     2. 「Add topic」→ ラベル A（Plan の子になる）。
     3. Plan の行のラベル欄を 1 回クリックしてから「Add topic」→ ラベル B（Plan の子になる）。
     4. A の行のラベル欄をクリックしてから「Add topic」→ ラベル A-1（A の子になる）。
-    - 見える物：Links の欄が無い。行が深さぶん字下げされる。各行の「Parent」のドロップダウンで親を選び直せる（根は `(root)`）。Insert → 描かれる。
-    - ついでに：中身がある状態で Diagram type を替えようとすると、「Switch diagram type?」の確認（「Switching the diagram type clears the current diagram.」）が出る。「Keep editing」で種類も中身も残る。
+    - 見える物：Links の欄が無い。行が深さぶん字下げされる。各行の形の隣に、親を選ぶドロップダウン（画面に名前は出ない。根の行は `(root)` で選べない）があり、親を選び直せる。
+    - Insert の前に：中身がある今の状態で Diagram type を替えようとすると、「Switch diagram type?」の確認（「Switching the diagram type clears the current diagram.」）が出る。「Keep editing」を押すと種類も中身も残る。
+    - 「Insert」→ 閲覧モードで描かれる。
 
 #### 開き直して直す（1 分）
 
@@ -94,7 +95,7 @@
 15. 手順 13 のブロックの中にカーソル → **Extract Mermaid block to note**。名前の欄（既定は最初のノードのラベル Start）に `Flow` と入れて「Extract」。
     - 見える物：「Saved the block as Mermaid/Flow.md.」の通知。`Mermaid/Flow.md` ができる（中身は ```mermaid ブロックだけ）。元の場所は `![[Flow]]` に置き換わり（リンクの形は Obsidian の「ファイルとリンク」の設定に従う）、閲覧モードで同じ図が描かれる。
 16. 手順 10 のシーケンス図のブロックで、同じ名前 `Flow` で切り出そうとする。
-    - 見える物：上書きされず、名前の欄の下に「Mermaid/Flow already exists. Choose another name.」と出て聞き直される。確かめたら「Cancel」で閉じる（シーケンス図のブロックはそのまま残る）。
+    - 見える物：上書きされず、名前の欄の下に「Mermaid/Flow.md already exists. Choose another name.」と出て聞き直される。確かめたら「Cancel」で閉じる（シーケンス図のブロックはそのまま残る）。
 17. 別のノートを開き、空行で **Insert Mermaid block from library** → 一覧に Flow が出る → 選ぶ。
     - 見える物：`![[Flow]]` が入り、閲覧モードで図が描かれる。
 18. `Mermaid/Flow.md` を開いてラベルを 1 つ変える。
@@ -113,16 +114,17 @@
 
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
-- タグにするコミット（origin/main の先頭）で、CI の `check` と `e2e` が緑。
-- オーナーが上の「0.1.0 の確認（10 分）」を通した（0.1.0 のとき）。
+- タグにするコミットを 1 つ決め、SHA を控える（`git fetch origin && git rev-parse origin/main`）。
+- そのコミットで、CI の `check` と `e2e` が緑（`gh run list --commit <SHA>`）。
+- オーナーが上の「0.1.0 の確認（10 分）」を、そのコミットのビルドで通した（0.1.0 のとき。`git rev-parse HEAD` が同じ SHA の作業コピーでビルドしたか）。
+- 確かめている間に main が進んだら、新しい先頭で確かめ直すか、控えた SHA のまま打つ。
 
 最初のリリース（0.1.0）だけ：
 
 1. `npm version` は打たない。`manifest.json`（version `0.1.0`・minAppVersion `1.15.0`）・`package.json`（version `0.1.0`）・`versions.json`（`{"0.1.0": "1.15.0"}`）がすでにそろっている。`npm version patch` を打つと、未リリースの 0.1.0 が 0.1.1 になる。
-2. origin/main の先頭にタグ `0.1.0` を付けて push する。手元で何を開いているかに左右されないよう、origin/main を名指しする。
+2. 控えた SHA にタグ `0.1.0` を付けて push する。手元で何を開いているかに左右されないよう、SHA を名指しする。
    ```sh
-   git fetch origin
-   git tag 0.1.0 origin/main
+   git tag 0.1.0 <SHA>
    git push origin 0.1.0
    ```
 3. Release ができたら、コミュニティプラグインへの提出は本人が行う。
@@ -130,6 +132,6 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 2 回目から：
 
 1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げてステージする。コミットして PR にし、main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
-2. main に入ったら、上の 0.1.0 の 2 と同じく `git fetch origin` → `git tag <version> origin/main` → `git push origin <version>`。
+2. main に入ったら、上の確かめ方で SHA を決め、`git tag <version> <SHA>` → `git push origin <version>`。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。
