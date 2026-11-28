@@ -2228,5 +2228,79 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
+		{
+			text: '- > a\n  > b\n\n  ```mermaid\n  A\n  ```',
+			tokens: [
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-5',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-5',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet_HyperMD-quote_HyperMD-quote-1@0-5',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'list-1_quote_quote-1@4-5',
+				],
+				[],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg_HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-12',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-code-block_hmd-codeblock_list-1@2-12',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-list-line_HyperMD-list-line-nobullet@0-3',
+					'hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg_HyperMD-list-line_HyperMD-list-line-nobullet@0-5',
+					'formatting_formatting-code-block_hmd-codeblock_list-1@0-5',
+				],
+			],
+		},
+		{
+			text: '\na\nb',
+			tokens: [
+				[],
+				[],
+				[],
+			],
+		},
+		{
+			text: '> callout text\n- > ```mermaid\n  > A\n  > ```',
+			tokens: [
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-14',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'quote_quote-1@2-14',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-14',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-4',
+					'formatting_formatting-code_inline-code_list-1@4-7',
+					'inline-code_list-1@7-14',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet_HyperMD-quote_HyperMD-quote-1@0-5',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'inline-code_list-1_quote_quote-1@4-5',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-7',
+					'hmd-indent-in-quote@0-2',
+					'formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'inline-code_list-1_quote_quote-1@4-7',
+				],
+			],
+		},
+		{
+			text: '\ncallout text',
+			tokens: [
+				[],
+				[],
+			],
+		},
 	],
 };

@@ -1,8 +1,9 @@
+import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
 import { movedAwayMessage } from './core/insertion-notice';
-import { editorView, readNote, trackPosition } from './editor-structure';
+import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
@@ -20,8 +21,17 @@ const MISSING_MESSAGES: Record<MissingReason, string> = {
 	'container': 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
 	'unclosed': 'This ```mermaid block has no closing fence. Close it, then extract it.',
 	'comment': 'This ```mermaid block is inside a %% comment, so it isn\'t drawn. Nothing was changed.',
-	'math-or-html': 'The editor reads this part of the note as a math block or an unclosed HTML element, not as a ```mermaid block. Nothing was changed.',
+	'math-or-html': 'The cursor is in a math block or an HTML element, where the editor doesn\'t read a ```mermaid block. Nothing was changed.',
 };
+
+/** 切り出すと決めたブロックと、そのとき読んだノート。置き換える直前の確かめ直しに使う。 */
+interface Picked {
+	cm: EditorView;
+	/** 読んだときのエディタの文書。同じ物のままなら、構造も読み直さずに使える。 */
+	doc: Text;
+	note: NoteSnapshot;
+	block: MermaidBlock;
+}
 
 /** カーソルのある ```mermaid ブロックを、名前を聞いて部品ノートに切り出し、元の場所を埋め込みに置き換える。 */
 export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
@@ -53,30 +63,27 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, s
 		// 入力された名前が使われていたら、上書きせずに聞き直す。
 		const taken = typed === null ? null : findTakenName(typed, existing);
 		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
-		extract(app, editor, cm, view, source, block, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
+		const picked = { cm, doc: cm.state.doc, note, block };
+		extract(app, editor, view, source, picked, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
 			new Notice(`Could not extract the block: ${error instanceof Error ? error.message : String(error)}`);
 		});
 		return null;
 	}, onClosed));
 }
 
-async function extract(
-	app: App,
-	editor: Editor,
-	cm: EditorView,
-	view: NoteView,
-	source: TFile,
-	block: MermaidBlock,
-	folder: string,
-	name: string,
-): Promise<void> {
+async function extract(app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, name: string): Promise<void> {
+	const { cm, block } = picked;
 	await ensureFolder(app, folder);
 	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
 	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストと構文木で同期で確かめ直す。
-	const note = readNote(cm);
-	if (view.file !== source || !note || !isSameBlock(note.lines, note.structure, block)) {
+	// 文書が同じ物のままなら、構造も同じなので読み直さない（解析の時間切れで、変わっていないノートを断らない）。
+	const note = view.file === source ? (cm.state.doc === picked.doc ? picked.note : readNote(cm)) : null;
+	if (!note || !isSameBlock(note.lines, note.structure, block)) {
 		await app.fileManager.trashFile(part);
-		new Notice('The note changed while the part was being saved. The block was left as it was, and the part note was removed.');
+		const why = view.file === source && !note
+			? 'Easy Mermaid could not read the structure of the note again after saving the part.'
+			: 'The note changed while the part was being saved.';
+		new Notice(`${why} The block was left as it was, and the part note was removed.`);
 		return;
 	}
 	const { from, to, text } = embedReplacement(note.lines, block, `!${app.fileManager.generateMarkdownLink(part, source.path)}`);
@@ -116,7 +123,9 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 		const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
-		const moved = movedAwayMessage(note.structure, cursor, from, 'embed');
+		// 空行で挟むときは、埋め込みは置き換える所の次の行から始まる。
+		const landed = { line: from.line + Math.max(0, text.split('\n').findIndex((line) => line.includes(embed))), ch: 0 };
+		const moved = movedAwayMessage(note.structure, cursor, landed, 'embed');
 		if (moved) new Notice(moved);
 	}, () => {
 		tracker.stop();

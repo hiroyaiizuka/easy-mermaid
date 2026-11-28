@@ -93,6 +93,8 @@ describe('findMermaidBlock', () => {
 		// PR #6 の走査は、1 行目では引用と読まずに `outside` と出していた。
 		const note = '- > ```mermaid\n  > A\n  > ```';
 		for (const line of [0, 1, 2]) expect(find(note, line)).toEqual(missing('container'));
+		expect(find('- > a\n  > b\n\n  ```mermaid\n  A\n  ```', 4), 'a block later in the same item').toEqual(missing('container'));
+		expect(find('> callout text\n- > ```mermaid\n  > A\n  > ```', 2), 'right after another quote').toEqual(missing('container'));
 	});
 
 	it('follows the editor where a list item\'s code block runs on past its item', () => {

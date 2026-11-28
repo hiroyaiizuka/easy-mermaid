@@ -62,8 +62,15 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 	// 範囲の 2 行目から先にはリストの印が付かないことがある（数式・コメント）。リストの読み取りからは外す。
 	const covered = lines.map(() => false);
 	for (const { start, end } of regions) covered.fill(true, start.line + 1, end.line + 1);
-	const containers = listContainers(lines, tokens, plain.filter((line) => !covered[line]));
-	for (const [first, last] of runs(indexes(lines, isQuote))) {
+	// 項目の 1 行目から始まる引用の行も、項目の中身の桁を決めるので、リストの読み取りには入れる（入れ物は下の引用で上書きする）。
+	const listLines = indexes(lines, (line) => !isMarkedQuote(line) && !covered[line]);
+	const containers = listContainers(lines, tokens, listLines);
+	// 項目の 1 行目から始まる引用は、すぐ上の別の引用とはつなげない（リスト項目が上の引用を閉じる）。
+	const quoteRuns = runs(indexes(lines, isQuote)).flatMap(([first, last]) => {
+		const heads = [first, ...indexes(lines, (line) => line > first && line <= last && opensQuoteInItem(line))];
+		return heads.map((head, i): [number, number] => [head, (heads[i + 1] ?? last + 1) - 1]);
+	});
+	for (const [first, last] of quoteRuns) {
 		readQuote(lines.slice(first, last + 1), tokens.slice(first, last + 1), parse, first, regions, containers);
 	}
 	return { regions, containers };

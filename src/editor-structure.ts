@@ -1,5 +1,5 @@
 import { ensureSyntaxTree, indentUnit, language, type syntaxTree } from '@codemirror/language';
-import { Compartment, EditorState, type Extension, type Text } from '@codemirror/state';
+import { Compartment, EditorState, type Extension, StateEffect, type Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { Editor } from 'obsidian';
 import type { NoteStructure, Position } from './core/insertion';
@@ -76,16 +76,20 @@ const tracking = new Compartment();
 /** 位置の追跡を入れる空の枠。main.ts が `registerEditorExtension` で全部のエディタに入れ、プラグインを止めると Obsidian が外す。 */
 export const positionTracking: Extension = tracking.of([]);
 
-/** モーダルを開いている間のノートの編集を追い、開いたときのカーソルの位置を写し続ける。枠（`positionTracking`）の無いエディタでは写せない。 */
+/** モーダルを開いている間のノートの編集を追い、開いたときのカーソルの位置を写し続ける。 */
 export function trackPosition(view: EditorView, { line, ch }: Position): PositionTracker {
-	if (tracking.get(view.state) === undefined) return { position: () => null, stop: () => undefined };
 	let offset = view.state.doc.line(line + 1).from + ch;
 	let seen = view.state.doc;
 	const listener = EditorView.updateListener.of((update) => {
 		if (update.docChanged) offset = update.changes.mapPos(offset);
 		seen = update.state.doc;
 	});
-	view.dispatch({ effects: tracking.reconfigure(listener) });
+	// 枠が届いていないエディタ（ほかのプラグインが作るエディタなど）には、その場で足す。そこでだけ、空の枠が残る。
+	view.dispatch({
+		effects: tracking.get(view.state) === undefined
+			? StateEffect.appendConfig.of(tracking.of(listener))
+			: tracking.reconfigure(listener),
+	});
 	return {
 		position() {
 			// エディタの state ごと差し替えられると、変更が届かない。そのときは写せないと返す。
