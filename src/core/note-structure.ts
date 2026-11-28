@@ -48,7 +48,7 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 	// エディタは、リスト項目の 1 行目から始まる引用に印を付けない（2 行目からは付ける）。
 	// 次の行の引用の印が、この項目の中身の桁から始まっていれば、この行も同じ引用の頭として読む（コメントの中の項目は除く）。
 	const quoteHeads = lines.map((text, line) => {
-		const item = tokens[line]?.find((token) => has(token, 'formatting-list') && !has(token, 'comment'));
+		const item = itemMarker(tokens[line]);
 		const next = tokens[line + 1]?.find((token) => has(token, 'formatting-quote'));
 		return item !== undefined && next?.from === item.to && isMarkedQuote(line + 1) && text[item.to] === '>';
 	});
@@ -73,7 +73,7 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 		return heads.map((head, i): [number, number] => [head, (heads[i + 1] ?? last + 1) - 1]);
 	});
 	for (const [first, last] of quoteRuns) {
-		readQuote(lines.slice(first, last + 1), tokens.slice(first, last + 1), parse, first, regions, containers);
+		readQuote(lines.slice(first, last + 1), tokens.slice(first, last + 1), quoteHeads.slice(first, last + 1), parse, first, regions, containers);
 	}
 	return { regions, containers };
 }
@@ -129,6 +129,11 @@ function frontmatter(lines: readonly string[], tokens: readonly LineTokens[]): R
 	return [{ kind: 'frontmatter', start: { line: 0, ch: 0 }, end: endOf(lines, last), closed }];
 }
 
+/** リスト項目の記号（`- ` や `1. `）の印。コメントの中の項目は除く。 */
+function itemMarker(tokens: LineTokens | undefined): Token | undefined {
+	return tokens?.find((token) => has(token, 'formatting-list') && !has(token, 'comment'));
+}
+
 function listLevel(tokens: LineTokens | undefined): number {
 	for (const name of tokens?.flatMap((token) => token.classes) ?? []) {
 		const level = name.match(LIST_LEVEL)?.[1];
@@ -178,6 +183,8 @@ function listContainers(lines: readonly string[], tokens: readonly LineTokens[],
 function readQuote(
 	lines: readonly string[],
 	tokens: readonly LineTokens[],
+	/** 項目の 1 行目から始まる引用の行（readStructure の quoteHeads）。入れ物は、エディタの読み方どおりリスト項目のままにする。 */
+	heads: readonly boolean[],
 	parse: ParseMarkdown,
 	first: number,
 	regions: Region[],
@@ -185,18 +192,15 @@ function readQuote(
 ): void {
 	const strips: number[] = [];
 	const quotes: string[] = [];
-	// 項目の 1 行目から始まる引用の行。入れ物は、エディタの読み方どおりリスト項目のままにする。
-	const heads: boolean[] = [];
 	for (const [k, text] of lines.entries()) {
 		const marker = tokens[k]?.find((token) => has(token, 'formatting-quote'));
 		// 印の無い `>` が項目の記号の後ろにあれば、項目の 1 行目から始まる引用（readStructure の opensQuoteInItem）。
-		const item = marker ? undefined : tokens[k]?.find((token) => has(token, 'formatting-list') && text[token.to] === '>');
+		const item = heads[k] ? itemMarker(tokens[k]) : undefined;
 		// 引用の中で数式が始まると、エディタは続く行の `>` まで数式として読み、印を付けない。引用の行の頭の `>` は印として外す。
 		const at = marker ? text.indexOf('>', marker.from) : item ? item.to : (text.match(/^ {0,3}>/)?.[0].length ?? 0) - 1;
 		// 印の無い行（引用の続きとして読まれる怠惰な行）は外す物が無い。新しい行には、前の行と同じ印を付ける。
 		const strip = at === -1 ? 0 : at + 1 + (/[ \t]/.test(text[at + 1] ?? '') ? 1 : 0);
 		strips.push(strip);
-		heads.push(item !== undefined);
 		// 新しい行に項目の記号は付けず、その桁を空白にして項目の中に残す（2 行目からの印と同じ形）。
 		const head = item ? ' '.repeat(item.to) + text.slice(item.to, strip) : text.slice(0, strip);
 		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : head);

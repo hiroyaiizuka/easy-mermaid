@@ -76,8 +76,10 @@ const NAMED_NODES: readonly { header: RegExp; node: RegExp }[] = [
 ];
 // 生成した図は、記法を壊す文字を Mermaid の文字参照（`#58;`・`#quot;`）にし、改行を `<br>` にしている（`label.ts`）。名前では元の文字に戻す。
 const ENTITY = /#(?:quot|(\d{1,7}));/g;
+// ファイル名に書ける文字だけ（サロゲートの半分は書けない）。
+const isScalar = (code: number) => code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
 const decodeLabel = (label: string) => label
-	.replace(ENTITY, (entity, code?: string) => (code === undefined ? '"' : Number(code) <= 0x10ffff ? String.fromCodePoint(Number(code)) : entity))
+	.replace(ENTITY, (entity, code?: string) => (code === undefined ? '"' : isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : entity))
 	.replace(/<br\s*\/?>/gi, ' ');
 
 /** 最初のノードのラベルから作った既定の名前（フローチャート・シーケンス図・状態遷移図）。ラベルが無いか、読めない図なら null。 */

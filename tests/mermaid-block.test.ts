@@ -114,6 +114,7 @@ describe('findMermaidBlock', () => {
 	it('takes a top-level block after a list ends', () => {
 		const note = '- item\n\n```mermaid\nA\n```';
 		expect(find(note, 3)).toMatchObject(found(2, 4, 'A'));
+		expect(find('- item\n```mermaid\nA\n```', 2), 'right under the item').toMatchObject(found(1, 3, 'A'));
 	});
 
 	it('does not let a list item hide a top-level fence that starts at column 0 inside its code', () => {
