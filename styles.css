@@ -134,12 +134,12 @@ body:not(.is-phone) .easy-mermaid-modal {
 }
 
 /* マインドマップの話題の行は、親子の深さぶん字下げして木に見せる（深くても欄が潰れないよう、列の半分まで）。 */
-.easy-mermaid-modal .easy-mermaid-node {
+.easy-mermaid-modal .easy-mermaid-nodes > .setting-item.easy-mermaid-node {
 	padding-inline-start: min(calc(var(--easy-mermaid-depth, 0) * 1.5em), 50%);
 }
 
 /* 最後に触った行。「Add topic」はこの行の子を足す。 */
-.easy-mermaid-modal .easy-mermaid-node.is-selected {
+.easy-mermaid-modal .easy-mermaid-nodes > .setting-item.easy-mermaid-node.is-selected {
 	background-color: var(--background-modifier-hover);
 	border-radius: var(--radius-s);
 }
