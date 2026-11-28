@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPartName, findTakenName, MAX_PART_NAME_BYTES, numberedPartName, toPartName } from '../src/core/part-name';
+import { defaultPartName, findTakenName, freePartName, MAX_PART_NAME_BYTES, numberedPartName, toPartName } from '../src/core/part-name';
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
@@ -31,6 +31,10 @@ describe('toPartName', () => {
 		expect(toPartName('com1')).toBe('com1_');
 		expect(toPartName('LPT9.txt')).toBe('LPT9_.txt');
 		expect(toPartName('CONSOLE')).toBe('CONSOLE');
+		expect(toPartName('CON  .'), 'trailing dots and spaces are dropped first').toBe('CON_');
+		const long = toPartName(`con.${'a'.repeat(300)}`) ?? '';
+		expect(long.startsWith('con_.')).toBe(true);
+		expect(bytes(long), 'the rewrite stays within the limit').toBeLessThanOrEqual(MAX_PART_NAME_BYTES);
 	});
 
 	it('normalizes to NFC', () => {
@@ -59,6 +63,13 @@ describe('numberedPartName', () => {
 	});
 });
 
+describe('freePartName', () => {
+	it('keeps a free name and numbers a taken one', () => {
+		expect(freePartName('Start', ['Other.md'])).toBe('Start');
+		expect(freePartName('Start', ['start.md', 'Start 2.md'])).toBe('Start 3');
+	});
+});
+
 describe('findTakenName', () => {
 	it('finds an existing note with the same name, ignoring case', () => {
 		expect(findTakenName('flow', ['Other.md', 'FLOW.md'])).toBe('FLOW.md');
@@ -78,6 +89,12 @@ describe('defaultPartName', () => {
 		expect(defaultPartName('flowchart LR\n  A{Choose?}')).toBe('Choose-');
 		expect(defaultPartName('flowchart LR\n  A-->B[Label]')).toBe('Label');
 		expect(defaultPartName('flowchart LR\n  A --> B[Label]')).toBe('Label');
+	});
+
+	it('looks past Mermaid frontmatter, directives, and comments', () => {
+		expect(defaultPartName('---\ntitle: x\n---\nflowchart TD\n  A[Start]')).toBe('Start');
+		expect(defaultPartName('%%{init: {"theme": "dark"}}%%\nflowchart TD\n  A[Start]')).toBe('Start');
+		expect(defaultPartName('flowchart TD\n  %% A[Old]\n  B[New]')).toBe('New');
 	});
 
 	it('has no name when no node has a label, or the diagram is not a flowchart', () => {

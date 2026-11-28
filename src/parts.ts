@@ -1,7 +1,7 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planInsertion } from './core/insertion';
 import { findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
-import { defaultPartName, findTakenName, numberedPartName, toPartName } from './core/part-name';
+import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
 import { PartNameModal } from './ui/part-name-modal';
 
@@ -16,10 +16,12 @@ const MISSING_MESSAGES: Record<MissingReason, string> = {
 	code: 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
 	container: 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
 	unclosed: 'This ```mermaid block has no closing fence. Close it, then extract it.',
+	comment: 'This ```mermaid block is inside a %% comment, so it isn\'t drawn. Nothing was changed.',
 };
 
 /** カーソルのある ```mermaid ブロックを、名前を聞いて部品ノートに切り出し、元の場所を埋め込みに置き換える。 */
-export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, folder: string, openModal: OpenModal): void {
+export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
+	const folder = resolveFolder(app, setting);
 	const source = view.file;
 	if (!source) {
 		new Notice('Save the note before extracting a block from it.');
@@ -31,30 +33,26 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, f
 		return;
 	}
 	const { block } = lookup;
-	const suggested = defaultPartName(block.source) ?? numberedPartName(namesIn(app, folder));
+	// 自動で付けた名前（ラベルか `Mermaid part N`）は、使われていれば番号を足して出す。
+	const label = defaultPartName(block.source);
+	const existingAtOpen = namesIn(app, folder);
+	const suggested = label === null ? numberedPartName(existingAtOpen) : freePartName(label, existingAtOpen);
 	openModal((onClosed) => new PartNameModal(app, suggested, (input) => {
 		const existing = namesIn(app, folder);
-		const name = toPartName(input);
-		if (name === null) {
-			void extract(app, editor, view, source, block, folder, numberedPartName(existing));
-			return null;
-		}
-		const taken = findTakenName(name, existing);
+		const typed = toPartName(input);
+		// 入力された名前が使われていたら、上書きせずに聞き直す。
+		const taken = typed === null ? null : findTakenName(typed, existing);
 		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
-		void extract(app, editor, view, source, block, folder, name);
+		extract(app, editor, view, source, block, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
+			new Notice(`Could not extract the block: ${error instanceof Error ? error.message : String(error)}`);
+		});
 		return null;
 	}, onClosed));
 }
 
 async function extract(app: App, editor: Editor, view: NoteView, source: TFile, block: MermaidBlock, folder: string, name: string): Promise<void> {
-	let part: TFile;
-	try {
-		await ensureFolder(app, folder);
-		part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
-	} catch (error) {
-		new Notice(`Could not save the part note: ${error instanceof Error ? error.message : String(error)}`);
-		return;
-	}
+	await ensureFolder(app, folder);
+	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
 	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストで同期で確かめ直す。
 	const lines = editor.getValue().split('\n');
 	if (view.file !== source || !isSameBlock(lines, block)) {
@@ -69,7 +67,8 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 }
 
 /** 部品ノートの一覧を出し、選んだ物の埋め込みをカーソル位置に独立した段落として入れる。 */
-export function insertFromLibrary(app: App, editor: Editor, view: NoteView, folder: string, openModal: OpenModal): void {
+export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
+	const folder = resolveFolder(app, setting);
 	const source = view.file;
 	const cursor = editor.getCursor('to');
 	const sourcePath = source?.path ?? '';
@@ -103,6 +102,22 @@ function partsIn(app: App, folder: string): TFile[] {
 function namesIn(app: App, folder: string): string[] {
 	const found = app.vault.getAbstractFileByPath(folder);
 	return found instanceof TFolder ? found.children.map((child) => child.name) : [];
+}
+
+/**
+ * 設定のフォルダを、Vault にあるフォルダの綴りに合わせる（大文字と小文字を区別せずに探す）。
+ * macOS や Windows では `mermaid` と `Mermaid` は同じフォルダなので、綴りが違っても同じ物を指す。
+ */
+function resolveFolder(app: App, folder: string): string {
+	let current: TFolder = app.vault.getRoot();
+	const segments = folder.split('/');
+	for (const [i, segment] of segments.entries()) {
+		const wanted = segment.toLowerCase();
+		const next = current.children.find((child): child is TFolder => child instanceof TFolder && child.name.toLowerCase() === wanted);
+		if (!next) return [current.path, ...segments.slice(i)].filter((part) => part && part !== '/').join('/');
+		current = next;
+	}
+	return current.path;
 }
 
 async function ensureFolder(app: App, folder: string): Promise<void> {

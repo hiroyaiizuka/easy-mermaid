@@ -88,6 +88,14 @@ describe('findMermaidBlock', () => {
 		expect(find(note, 6)).toMatchObject(found(5, 7, 'B'));
 	});
 
+	it('refuses blocks inside an Obsidian comment, which are not drawn', () => {
+		expect(find('%%\n```mermaid\nA\n```\n%%', 2)).toEqual(missing('comment'));
+		expect(find('Text %% start\n```mermaid\nA\n```\nend %%\n\n```mermaid\nB\n```', 2)).toEqual(missing('comment'));
+		expect(find('Text %% start\n```mermaid\nA\n```\nend %%\n\n```mermaid\nB\n```', 7)).toMatchObject(found(6, 8, 'B'));
+		expect(find('Inline %%note%% here\n```mermaid\nA\n```', 2)).toMatchObject(found(1, 3, 'A'));
+		expect(find('```mermaid\nA %% not a comment\n```\n```mermaid\nB\n```', 4)).toMatchObject(found(3, 5, 'B'));
+	});
+
 	it('skips frontmatter', () => {
 		const note = '---\ntitle: x\n---\n```mermaid\nA\n```';
 		expect(find(note, 1)).toEqual(missing('outside'));

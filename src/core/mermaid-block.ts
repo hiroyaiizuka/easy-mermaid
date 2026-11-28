@@ -16,18 +16,22 @@ export interface MermaidBlock {
  * - `code`：Mermaid でないコードブロックの中（別の言語や、その中に書かれた ```mermaid の例）。
  * - `container`：引用・コールアウト・リスト項目の中のブロック。
  * - `unclosed`：閉じるフェンスの無い ```mermaid ブロック。
+ * - `comment`：Obsidian のコメント（`%%`〜`%%`）の中。描かれないので切り出さない。
  */
-export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed';
+export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed' | 'comment';
 
 export type BlockLookup = { found: true; block: MermaidBlock } | { found: false; reason: MissingReason };
 
-interface Region {
-	start: number;
-	/** 閉じないフェンスなら null。 */
-	end: number | null;
-	mermaid: boolean;
-	inContainer: boolean;
-}
+type Region
+	= | {
+		kind: 'code';
+		start: number;
+		/** 閉じないフェンスなら null。 */
+		end: number | null;
+		mermaid: boolean;
+		inContainer: boolean;
+	}
+	| { kind: 'comment'; start: number; end: number };
 
 interface OpenFence {
 	marker: string;
@@ -52,6 +56,7 @@ export function findMermaidBlock(lines: readonly string[], cursorLine: number): 
 function lookUp(lines: readonly string[], cursorLine: number, from: number): BlockLookup {
 	const region = scanRegions(lines, from).find((r) => r.start <= cursorLine && cursorLine <= (r.end ?? lines.length - 1));
 	if (!region) return QUOTE.test(lines[cursorLine] ?? '') ? lookInQuote(lines, cursorLine) : missing('outside');
+	if (region.kind === 'comment') return missing('comment');
 	if (region.inContainer) return missing('container');
 	if (!region.mermaid) return missing('code');
 	if (region.end === null) return missing('unclosed');
@@ -99,6 +104,7 @@ function scanRegions(lines: readonly string[], from: number): Region[] {
 	// 今いるリスト項目の中身の桁。内側の項目ほど後ろ。
 	const lists: number[] = [];
 	let open: OpenFence | null = null;
+	let commentStart: number | null = null;
 	for (let i = from; i < lines.length; i++) {
 		const line = lines[i] ?? '';
 		const indent = indentOf(line);
@@ -115,6 +121,19 @@ function scanRegions(lines: readonly string[], from: number): Region[] {
 				}
 				continue;
 			}
+		}
+		// `%%` が奇数個ある行で、コメントが開くか閉じる（コードブロックの中の `%%` は数えない）。
+		const togglesComment = (line.match(/%%/g)?.length ?? 0) % 2 === 1;
+		if (commentStart !== null) {
+			if (togglesComment) {
+				regions.push({ kind: 'comment', start: commentStart, end: i });
+				commentStart = null;
+			}
+			continue;
+		}
+		if (togglesComment) {
+			commentStart = i;
+			continue;
 		}
 		if (blank || QUOTE.test(line)) {
 			if (!blank) lists.length = 0;
@@ -133,6 +152,7 @@ function scanRegions(lines: readonly string[], from: number): Region[] {
 		}
 	}
 	if (open !== null) regions.push(regionOf(open, null));
+	if (commentStart !== null) regions.push({ kind: 'comment', start: commentStart, end: lines.length - 1 });
 	return regions;
 }
 
@@ -152,7 +172,7 @@ function closes(line: string, indent: number, open: OpenFence): boolean {
 }
 
 function regionOf(open: OpenFence, end: number | null): Region {
-	return { start: open.start, end, mermaid: open.mermaid, inContainer: open.listContent !== null };
+	return { kind: 'code', start: open.start, end, mermaid: open.mermaid, inContainer: open.listContent !== null };
 }
 
 function indentOf(line: string): number {
