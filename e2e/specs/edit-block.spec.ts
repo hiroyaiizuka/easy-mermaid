@@ -164,7 +164,7 @@ for (const [closer, close] of Object.entries(CLOSERS)) {
 
 for (const { name, body, cursor, notice } of [
   { name: "a hand-written block", body: noteWith(["graph TD; A-->B"]), cursor: { line: 3, ch: 2 }, notice: NOT_MADE_BY_GUI },
-  { name: "a GUI block with a line added by hand", body: noteWith([...BLOCKS.flowchart, "    n2 --> n1"]), cursor: { line: 3, ch: 2 }, notice: NOT_MADE_BY_GUI },
+  { name: "a GUI block with a line added by hand", body: noteWith([...BLOCKS.flowchart, "    style n1 fill:#f9f"]), cursor: { line: 3, ch: 2 }, notice: NOT_MADE_BY_GUI },
   { name: "the cursor outside a block", body: noteWith(BLOCKS.flowchart), cursor: { line: 0, ch: 2 }, notice: "Put the cursor inside a ```mermaid block to edit it." },
   {
     name: "a block inside a quote",
