@@ -1,5 +1,5 @@
 import type { NodeShape } from '../diagram';
-import { quoteLabel, unquoteLabel } from '../label';
+import { quoteLabel, unescapeText } from '../label';
 
 // 定義の読み取り（NodeShape.parse・LinkStyle.parse）が組む正規表現の部品。
 // id の形が自分の振り方（`n1`・`[*]`）かと、生成し直して同じ行になるかは、読み取り（parse.ts）が確かめる。
@@ -15,8 +15,8 @@ export const NODE_ID = '(\\w+)';
 /** 辺の端（ノードの id か `[*]`）。辺の行は端を空白で区切って書く。 */
 export const END = '(\\S+)';
 
-/** quoteLabel が書いた `"…"`（中に `"` は来ない）。 */
-export const QUOTED = '("[^"]*")';
+/** quoteLabel が書いた `"…"`（中に `"` は来ない）。捕まえるのは引用符の中。 */
+export const QUOTED = '"([^"]*)"';
 
 /** `^…$` で囲んだ正規表現を作り、合えば捕まえた物を返す。 */
 export function matcher(pattern: string): (line: string) => (string | undefined)[] | null {
@@ -39,8 +39,9 @@ export function quotedShape(id: string, name: string, open: string, close: strin
 		line: (node, label) => `${node}${open}${quoteLabel(label || ' ')}${close}`,
 		parse: (line) => {
 			const [node, quoted] = read(line) ?? [];
-			const label = quoted === undefined ? null : unquoteLabel(quoted);
-			return node === undefined || label === null ? null : { id: node, label: label === ' ' ? '' : label };
+			if (node === undefined || quoted === undefined) return null;
+			const label = unescapeText(quoted);
+			return { id: node, label: label === ' ' ? '' : label };
 		},
 	};
 }

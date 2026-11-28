@@ -46,9 +46,3 @@ export function unescapeText(text: string): string {
 		return isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : match;
 	});
 }
-
-/** quoteLabel が書いた `"…"` の中身を戻す。引用符で囲まれていなければ null。 */
-export function unquoteLabel(quoted: string): string | null {
-	const inner = quoted.match(/^"([^"]*)"$/)?.[1];
-	return inner === undefined ? null : unescapeText(inner);
-}

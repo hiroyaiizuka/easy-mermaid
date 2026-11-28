@@ -39,6 +39,8 @@ export class InsertDiagramModal extends Modal {
 	private preview!: MermaidPreview;
 	private insertButton!: ButtonComponent;
 	private codeEl!: HTMLElement;
+	/** 今の図の Mermaid テキスト。ノードが無ければ空。 */
+	private source = '';
 	private directionSetting!: Setting;
 	private directionDropdown!: DropdownComponent;
 	private nodesHeading!: Setting;
@@ -59,7 +61,7 @@ export class InsertDiagramModal extends Modal {
 		this.cursor = editor.getCursor('to');
 		this.view = editorView(editor);
 		this.preferredDirection = edit?.diagram.direction || defaultDirection;
-		this.diagram = edit ? structuredClone(edit.diagram) : this.emptyDiagram(DIAGRAMS[0]);
+		this.diagram = edit?.diagram ?? this.emptyDiagram(DIAGRAMS[0]);
 		// 開き直した図の id（`n1`…）は保ち、足すノードはその続きの番号にする。
 		const numbers = this.diagram.nodes.map((node) => Number(node.id.match(NODE_NUMBER)?.[1] ?? 0));
 		this.nextNodeNumber = Math.max(0, ...numbers) + 1;
@@ -218,7 +220,8 @@ export class InsertDiagramModal extends Modal {
 
 	private changed(): void {
 		this.insertButton.setDisabled(this.diagram.nodes.length === 0);
-		this.codeEl.setText(this.diagram.nodes.length === 0 ? '' : generateMermaid(this.diagram));
+		this.source = this.diagram.nodes.length === 0 ? '' : generateMermaid(this.diagram);
+		this.codeEl.setText(this.source);
 		if (this.diagram.nodes.length === 0) {
 			this.schedulePreview.cancel();
 			this.preview.showMessage(`Add a ${this.definition.terms.node} to see a preview.`);
@@ -375,7 +378,7 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private renderPreview(): void {
-		void this.preview.render(generateMermaid(this.diagram));
+		void this.preview.render(this.source);
 	}
 
 	private submit(): void {
@@ -383,7 +386,7 @@ export class InsertDiagramModal extends Modal {
 			this.insert();
 			return;
 		}
-		if (this.edit.save(generateMermaid(this.diagram))) this.close();
+		if (this.edit.save(this.source)) this.close();
 	}
 
 	private insert(): void {
@@ -399,7 +402,7 @@ export class InsertDiagramModal extends Modal {
 			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
 			return;
 		}
-		const block = toCodeBlock(generateMermaid(this.diagram));
+		const block = toCodeBlock(this.source);
 		const insertion = planInsertion(note.lines, cursor, note.structure, block);
 		const { from, to, text } = insertion;
 		editor.replaceRange(text, from, to);

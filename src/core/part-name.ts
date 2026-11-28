@@ -1,3 +1,4 @@
+import { unescapeText } from './label';
 import { parseMermaid } from './parse';
 
 /** 名前が空のときの名前。後ろに番号を付けて使う。 */
@@ -76,13 +77,8 @@ const NAMED_NODES: readonly { header: RegExp; node: RegExp }[] = [
 	{ header: /^\s*sequenceDiagram\b/, node: /^\s*(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+?))?\s*$/ },
 	{ header: /^\s*stateDiagram(?:-v2)?\b/, node: /^\s*state\s+"([^"]+)"\s+as\s+\S+/ },
 ];
-// 生成した図は、記法を壊す文字を Mermaid の文字参照（`#58;`・`#quot;`）にし、改行を `<br>` にしている（`label.ts`）。名前では元の文字に戻す。
-const ENTITY = /#(?:quot|(\d{1,7}));/g;
-// ファイル名に書ける文字だけ（サロゲートの半分は書けない）。
-const isScalar = (code: number) => code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
-const decodeLabel = (label: string) => label
-	.replace(ENTITY, (entity, code?: string) => (code === undefined ? '"' : isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : entity))
-	.replace(/<br\s*\/?>/gi, ' ');
+// 記法を壊す文字の文字参照（`#58;`・`#quot;`）を元の文字に戻し、手書きの `<br/>` なども改行と同じに空白にする。
+const decodeLabel = (label: string) => unescapeText(label).replace(/<br\s*\/?>/gi, ' ');
 
 /**
  * 最初のノード（マインドマップでは根）のラベルから作った既定の名前。ラベルが空ならその次のノード。

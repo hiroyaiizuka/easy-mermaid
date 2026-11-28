@@ -1,5 +1,5 @@
 import type { GraphDefinition, LinkStyle } from '../diagram';
-import { quoteLabel, unquoteLabel } from '../label';
+import { quoteLabel, unescapeText } from '../label';
 import { DIRECTIONS } from './directions';
 import { END, literal, matcher, QUOTED, quotedShape } from './pattern';
 
@@ -11,8 +11,7 @@ function link(id: string, name: string, arrow: string): LinkStyle {
 		line: (from, to, label) => `${from} ${arrow}${label.trim() ? `|${quoteLabel(label)}|` : ''} ${to}`,
 		parse: (line) => {
 			const [from, quoted, to] = read(line) ?? [];
-			const label = quoted === undefined ? '' : unquoteLabel(quoted);
-			return from === undefined || to === undefined || label === null ? null : { from, to, label };
+			return from === undefined || to === undefined ? null : { from, to, label: unescapeText(quoted ?? '') };
 		},
 	};
 }

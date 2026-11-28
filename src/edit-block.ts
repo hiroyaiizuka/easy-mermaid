@@ -1,8 +1,8 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Notice } from 'obsidian';
-import { toCodeBlock } from './core/generate';
+import { generateMermaid, toCodeBlock } from './core/generate';
 import { blockReplacement, findMermaidBlock, isSameBlock, missingBlockMessage } from './core/mermaid-block';
 import { parseMermaid } from './core/parse';
-import { editorView, readNote } from './editor-structure';
+import { editorView, readNote, trackPosition } from './editor-structure';
 import type { OpenModal } from './parts';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
@@ -31,18 +31,35 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 		new Notice(NOT_MADE_BY_GUI);
 		return;
 	}
-	// 開いている間にノートが変わったかもしれない。書き直す直前に、今のエディタのテキストと構文木で同期で確かめ直す。
+	const original = generateMermaid(diagram);
+	// 開いている間に、ブロックの上の行が増えたり減ったりしても追えるよう、開くフェンスの行末を写し続ける（行頭だと、直前に入った行の側に残る）。
+	const fence = trackPosition(cm, { line: block.start, ch: (block.lines[0] ?? '').length });
+	// 書き直す直前に、今のエディタのテキストと構文木で、同じブロックがまだあるかを同期で確かめ直す。
 	// 合わなければ書き直さず、モーダルは開いたままにする（組んだ図を失わない。Cancel で閉じる）。
 	const save = (source: string): boolean => {
+		// 何も変えずに保存したら、ノートに触らない（`~~~` のフェンスや空行も、取り消しの履歴もそのまま）。
+		if (source === original) return true;
+		if (view.file !== file) {
+			new Notice('The note was switched while the diagram was open. Nothing was saved.');
+			return false;
+		}
 		const note = cm.state === opened.state ? opened : readNote(cm);
-		if (view.file !== file || !note || !isSameBlock(note.lines, note.structure, block)) {
+		if (!note) {
+			new Notice('Easy Mermaid could not read the structure of this note, so nothing was saved. Try again.');
+			return false;
+		}
+		const start = fence.position()?.line;
+		const now = start === undefined ? null : { ...block, start, end: start + block.end - block.start };
+		if (!now || !isSameBlock(note.lines, note.structure, now)) {
 			new Notice('The Mermaid block changed while it was open here, so it was left as it was. Nothing was saved.');
 			return false;
 		}
-		const { from, to, text } = blockReplacement(note.lines, block, toCodeBlock(source));
-		// 何も変えずに保存したら、ノートに触らない（取り消しの履歴にも残さない）。
-		if (text !== block.lines.join('\n')) editor.replaceRange(text, from, to);
+		const { from, to, text } = blockReplacement(note.lines, now, toCodeBlock(source));
+		editor.replaceRange(text, from, to);
 		return true;
 	};
-	openModal((onClosed) => new InsertDiagramModal(app, editor, defaultDirection, onClosed, { diagram, save }));
+	openModal((onClosed) => new InsertDiagramModal(app, editor, defaultDirection, () => {
+		fence.stop();
+		onClosed();
+	}, { diagram, save }));
 }

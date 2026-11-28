@@ -207,3 +207,25 @@ test("does not save over a block that changed while it was open", async ({ obsid
   await modal.getByRole("button", { name: "Cancel" }).click()
   expect(await savedText(page, vaultDir)).toBe(changed)
 })
+
+test("saves into the block after lines above it were added while it was open", async ({ obsidian }) => {
+  const { page, vaultDir } = obsidian
+  await openNote(page, noteWith(BLOCKS.flowchart), { line: 3, ch: 1 })
+  const modal = await openEditor(page)
+  await labels(modal).first().fill("Begin")
+  await page.evaluate(() => window.e2eLeaf?.view.editor?.replaceRange("New line\n", { line: 0, ch: 0 }))
+
+  await modal.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(await savedText(page, vaultDir)).toBe(`New line\n${noteWith(BLOCKS.flowchart.map((line) => line.replace('"Start"', '"Begin"')))}`)
+})
+
+test("leaves a ~~~ fence and blank lines alone when saved without a change", async ({ obsidian }) => {
+  const { page, vaultDir } = obsidian
+  const body = ["Before", "", "~~~mermaid", BLOCKS.flowchart[0], "", ...BLOCKS.flowchart.slice(1), "~~~", "", "After", ""].join("\n")
+  await openNote(page, body, { line: 3, ch: 1 })
+  const modal = await openEditor(page)
+  await modal.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(modal).toHaveCount(0)
+  expect(await savedText(page, vaultDir)).toBe(body)
+})
