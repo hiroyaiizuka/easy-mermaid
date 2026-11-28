@@ -48,7 +48,7 @@
    git rev-parse HEAD   # この SHA を控える。リリースでタグを付けるのはこのコミット
    npm ci && npm run build
    ```
-2. `test-vault/` を作り、プラグインを置く。
+2. 空の `test-vault/` を作り、プラグインを置く。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
    ```sh
    mkdir -p test-vault/.obsidian/plugins/easy-mermaid
    cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/
@@ -116,10 +116,9 @@
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
 - 最初に `git fetch origin` で origin/main を最新にする。
-- タグにするコミットを 1 つ決め、SHA を控える。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA（その SHA のビルドで確認を通した物）。2 回目からは `git rev-parse origin/main`。
-- その SHA が origin/main に入っている（`git merge-base --is-ancestor <SHA> origin/main` が成功する）。
-- main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success で、その中の `check` と `e2e` の両方のジョブが緑。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、cancelled なら `gh run rerun <run-id>` で回し直し、緑になってから打つ。
-- コマンド ID を本人が確かめた（0.1.0 のとき。`docs/product-plan.md` の「受入条件（0.1.0）」の頭）。
+- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭で確認をやり直すか、本人が進んだ分を見てそのまま出すと決める。
+- その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、先頭の SHA の実行が cancelled になることはふつう無い。cancelled なら `gh run rerun <run-id>` で回し直す。
+- 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）と、部品ノートの保存形式（同じ文書の「オーナーに聞きたいこと」）。
 
 最初のリリース（0.1.0）だけ：
 
