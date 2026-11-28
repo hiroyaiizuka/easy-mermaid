@@ -37,6 +37,11 @@ describe('planEmbedInsertion', () => {
 		expect(insert('> Intro\n> \n> Outro', 1, 2, structure)).toBe('> Intro\n> \n> ![[X]]\n> \n> Outro');
 	});
 
+	it('takes an empty list item above as no text', () => {
+		const structure = { regions: [], containers: [{ quote: '', indent: 2, contentStart: 2 }] };
+		expect(insert('- \nHello', 1, 0, structure)).toBe('- \n![[X]]\n\nHello');
+	});
+
 	it('adds no list marker to the blank lines it adds in a list item', () => {
 		const item = { quote: '', indent: 2, contentStart: 2 };
 		const structure = { regions: [], containers: [item, item] };

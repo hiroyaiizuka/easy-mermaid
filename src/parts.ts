@@ -1,6 +1,6 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
-import { editorView, readNote } from './editor-structure';
+import { editorView, readNote, trackPosition } from './editor-structure';
 import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
@@ -71,8 +71,14 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
 	const folder = resolveFolder(app, setting);
 	const source = view.file;
-	const cursor = editor.getCursor('to');
 	const sourcePath = source?.path ?? '';
+	const cm = editorView(editor);
+	if (!cm) {
+		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a part can go.');
+		return;
+	}
+	// 一覧を開いている間にノートが変わっても、開いたときのカーソルの位置を写し続ける。
+	const tracker = trackPosition(cm, editor.getCursor('to'));
 	openModal((onClosed) => new PartLibraryModal(app, partsIn(app, folder), folder, (part) => {
 		if (view.file !== source) {
 			new Notice('The note was switched while the list was open. Nothing was inserted.');
@@ -82,17 +88,20 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 			new Notice('A part can\'t be embedded in itself.');
 			return;
 		}
-		const cm = editorView(editor);
-		const note = cm && readNote(cm);
-		if (!note) {
-			new Notice('Easy Mermaid could not read this note in time, so nothing was inserted.');
+		const cursor = tracker.position();
+		const note = readNote(cm);
+		if (!cursor || !note) {
+			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
 			return;
 		}
 		const embed = `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`;
 		const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
-	}, onClosed));
+	}, () => {
+		tracker.stop();
+		onClosed();
+	}));
 }
 
 /** 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。 */

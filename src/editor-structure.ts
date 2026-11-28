@@ -5,8 +5,8 @@ import type { Editor } from 'obsidian';
 import type { NoteStructure, Position } from './core/insertion';
 import { type LineTokens, type ParseMarkdown, readStructure, type Token } from './core/note-structure';
 
-// 挿入の 1 回だけ待つ。届かなければ、入れる場所を決めない。
-const PARSE_TIMEOUT_MS = 1000;
+// 1 回の挿入で解析を待つ合計の時間。届かなければ、入れる場所を決めない。
+const PARSE_BUDGET_MS = 1000;
 
 /** Obsidian の `Editor` の下にある CodeMirror 6 の `EditorView`。型には無いが、1.0 以降のエディタは `cm` に持つ。 */
 export function editorView(editor: Editor): EditorView | null {
@@ -26,13 +26,14 @@ export interface NoteSnapshot {
  */
 export function readNote(view: EditorView): NoteSnapshot | null {
 	const { state } = view;
-	const tokens = tokensOf(state);
-	if (!tokens) return null;
+	const deadline = Date.now() + PARSE_BUDGET_MS;
+	const markdown = state.facet(language);
+	const tokens = markdown && tokensOf(state, deadline);
+	if (!markdown || !tokens) return null;
 	const lines = state.doc.toJSON();
 	let complete = true;
-	const markdown = state.facet(language);
 	const reparse: ParseMarkdown = (inner) => {
-		const innerTokens = markdown ? tokensOf(EditorState.create({ doc: inner.join('\n'), extensions: markdown.extension })) : null;
+		const innerTokens = tokensOf(EditorState.create({ doc: inner.join('\n'), extensions: markdown.extension }), deadline);
 		if (!innerTokens) complete = false;
 		return innerTokens ?? [];
 	};
@@ -40,8 +41,8 @@ export function readNote(view: EditorView): NoteSnapshot | null {
 	return complete ? { lines, structure } : null;
 }
 
-function tokensOf(state: EditorState): LineTokens[] | null {
-	const tree = ensureSyntaxTree(state, state.doc.length, PARSE_TIMEOUT_MS);
+function tokensOf(state: EditorState, deadline: number): LineTokens[] | null {
+	const tree = ensureSyntaxTree(state, state.doc.length, Math.max(0, deadline - Date.now()));
 	return tree && lineTokens(tree, state.doc);
 }
 

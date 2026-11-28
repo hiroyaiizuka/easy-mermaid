@@ -12,12 +12,16 @@ export type LineTokens = readonly Token[];
 /** 引用の中身を、同じパーサーにかけ直す。Obsidian のエディタは引用の中を解析しないため。 */
 export type ParseMarkdown = (lines: readonly string[]) => LineTokens[];
 
-/** 開きと閉じの印で囲まれる範囲。閉じの印が来なければ、ノートの終わりまで続く（エディタもそう描く）。 */
+/**
+ * 開きと閉じの印で囲まれる範囲。閉じの印が来なければ、ノートの終わりまで続く（エディタもそう描く）。
+ * HTML の要素だけは、閉じていなければ範囲にしない。閲覧モードでは空行で HTML が終わり、段落の中の閉じない
+ * `<div>` のせいで、その後ろの挿入が全部その前に戻ってしまうため。
+ */
 const PAIRS = [
-	{ begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end' },
-	{ begin: 'formatting-math-begin', end: 'formatting-math-end' },
-	{ begin: 'comment-start', end: 'comment-end' },
-	{ begin: 'hmd-html-begin', end: 'hmd-html-end' },
+	{ begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end', openToEnd: true },
+	{ begin: 'formatting-math-begin', end: 'formatting-math-end', openToEnd: true },
+	{ begin: 'comment-start', end: 'comment-end', openToEnd: true },
+	{ begin: 'hmd-html-begin', end: 'hmd-html-end', openToEnd: false },
 ] as const;
 
 /** 印の付いた行が続く間が 1 つの範囲になるもの。字下げのコードは、間の空行もコードの中。 */
@@ -39,17 +43,12 @@ const isBlank = (text: string | undefined) => (text ?? '').trim() === '';
  * 行の文字から Markdown の構造は推さない。文字を見るのは、印の中の `>` の位置と、行頭の空白の幅だけ。
  */
 export function readStructure(lines: readonly string[], tokens: readonly LineTokens[], parse: ParseMarkdown): NoteStructure {
-	return read(lines, tokens, parse, false);
-}
-
-/** 引用の中身は、ノートの頭ではないので frontmatter を読まない（`> ---` は横線）。 */
-function read(lines: readonly string[], tokens: readonly LineTokens[], parse: ParseMarkdown, inQuote: boolean): NoteStructure {
 	const isQuote = (line: number) => lineHas(tokens[line], 'HyperMD-quote');
 	const plain = indexes(lines, (line) => !isQuote(line));
 	const regions = [
 		...pairedRegions(lines, tokens, plain),
 		...lineRunRegions(lines, tokens, plain),
-		...(inQuote ? [] : frontmatter(lines, tokens)),
+		...frontmatter(lines, tokens),
 	];
 	// 範囲の 2 行目から先にはリストの印が付かないことがある（数式・コメント）。リストの読み取りからは外す。
 	const covered = lines.map(() => false);
@@ -63,7 +62,7 @@ function read(lines: readonly string[], tokens: readonly LineTokens[], parse: Pa
 
 function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
 	const regions: Region[] = [];
-	let open: { end: string; start: Position } | null = null;
+	let open: { end: string; openToEnd: boolean; start: Position } | null = null;
 	for (const line of plain) {
 		for (const token of tokens[line] ?? []) {
 			if (open) {
@@ -74,10 +73,10 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 				continue;
 			}
 			const pair = PAIRS.find(({ begin }) => has(token, begin));
-			if (pair) open = { end: pair.end, start: { line, ch: token.from } };
+			if (pair) open = { end: pair.end, openToEnd: pair.openToEnd, start: { line, ch: token.from } };
 		}
 	}
-	if (open) regions.push({ start: open.start, end: endOf(lines, lines.length - 1), closed: false });
+	if (open?.openToEnd) regions.push({ start: open.start, end: endOf(lines, lines.length - 1), closed: false });
 	return regions;
 }
 
@@ -170,7 +169,8 @@ function readQuote(
 		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : text.slice(0, strip));
 	}
 	const inner = lines.map((text, k) => text.slice(strips[k]));
-	const structure = read(inner, parse(inner), parse, true);
+	// 中身の頭は、ノートの頭ではない。空行を 1 つ前に置いて解析し、`---` を frontmatter と読ませない。
+	const structure = readStructure(inner, parse(['', ...inner]).slice(1), parse);
 	const shift = ({ line, ch }: Position): Position => ({ line: first + line, ch: ch + (strips[line] ?? 0) });
 	for (const region of structure.regions) {
 		regions.push({ start: shift(region.start), end: shift(region.end), closed: region.closed });

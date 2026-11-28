@@ -46,10 +46,10 @@ describe('readStructure', () => {
 		expect(read('%%\nunclosed comment\n\nmore').regions).toEqual([region([0, 0], [3, 4], false)]);
 	});
 
-	it('reads HTML blocks and comments, and an element that never closes runs to the end', () => {
+	it('reads HTML blocks and comments, but not an element that never closes', () => {
 		expect(read('<div>\nhtml\n</div>\n\nafter').regions).toEqual([region([0, 0], [2, 6])]);
 		expect(read('<!-- html comment\n\nmore -->\n\nafter').regions).toEqual([region([0, 0], [2, 8])]);
-		expect(read('text <div>open\n\nmore').regions).toEqual([region([0, 5], [2, 4], false)]);
+		expect(read('text <div>open\n\nmore').regions).toEqual([]);
 	});
 
 	it('reads math, a comment and HTML in the middle of a line, but not inline code or links', () => {
@@ -180,6 +180,7 @@ describe('readStructure', () => {
 
 	it('reads no frontmatter at the top of a quote', () => {
 		expect(read('> ---\n> text')).toEqual({ regions: [], containers: [c('> ', 0, 2), c('> ', 0, 2)] });
+		expect(read('> ---\n> ```js\n> code\n> ```').regions, 'a code block after it').toEqual([region([1, 2], [3, 5])]);
 	});
 
 	it('takes a quote marker after a list marker as text, as the editor does', () => {

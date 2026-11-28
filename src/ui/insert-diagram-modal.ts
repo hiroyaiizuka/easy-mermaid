@@ -239,13 +239,17 @@ export class InsertDiagramModal extends Modal {
 
 	private insert(): void {
 		const { editor, view } = this;
-		const note = view && readNote(view);
-		if (!note) {
-			new Notice('The note is too long to read in time, so the diagram was not inserted. Try again.');
+		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
+		const cursor = this.tracker?.position();
+		if (!cursor) {
+			new Notice('The note was replaced while this was open, so the place to insert was lost. Nothing was inserted.');
 			return;
 		}
-		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
-		const cursor = this.tracker?.position() ?? this.cursor;
+		const note = view && readNote(view);
+		if (!note) {
+			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
+			return;
+		}
 		const { from, to, text } = planInsertion(note.lines, cursor, note.structure, toCodeBlock(generateMermaid(this.diagram)));
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
