@@ -6,13 +6,23 @@ interface E2ECommand {
   name: string
 }
 
+interface E2ELeaf {
+  view: { containerEl: HTMLElement }
+  setViewState(state: { type: string; state?: Record<string, unknown>; active?: boolean }): Promise<void>
+}
+
 interface E2EObsidianApp {
   vault: {
     adapter: { basePath: string }
     getName(): string
+    create(path: string, data: string): Promise<unknown>
+    createFolder(path: string): Promise<unknown>
   }
+  /** Per-vault localStorage (the key is prefixed with the app ID). */
+  saveLocalStorage(key: string, value: unknown): void
   workspace: {
     layoutReady: boolean
+    getLeaf(newLeaf?: boolean | "tab"): E2ELeaf
     getLeavesOfType(type: string): unknown[]
     detachLeavesOfType(type: string): void
   }
@@ -35,4 +45,6 @@ interface E2EObsidianApp {
 
 interface Window {
   app: E2EObsidianApp
+  /** The leaf a spec opened last, kept between page.evaluate() calls. */
+  e2eLeaf?: E2ELeaf
 }

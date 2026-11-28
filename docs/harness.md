@@ -22,6 +22,9 @@
 | spec | 確かめること |
 | --- | --- |
 | `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く |
+| `embed-render.spec.ts` | 部品ノートの埋め込み（`![[…]]` と `![](….md)`、読み取りビューと Live Preview）と Canvas の file / text ノードで、Obsidian が Mermaid を描く（切り出しと埋め込みの前提。プラグインは呼ばない） |
+
+固定している Obsidian 1.13.7 の描画は Mermaid 11.13.0。1.15 以降の標準（Pele）とは違う（`docs/product-plan.md` の「Obsidian 側の事実」）。
 
 ## 手で試すとき
 

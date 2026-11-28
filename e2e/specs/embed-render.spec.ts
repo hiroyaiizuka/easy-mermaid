@@ -1,0 +1,107 @@
+import type { Page } from "@playwright/test"
+import { expect, test } from "../fixtures"
+
+// The premise of "extract a block to a part note and embed it elsewhere":
+// Obsidian draws the part note's ```mermaid block wherever the note is
+// embedded, and in Canvas. Nothing here calls the plugin; it pins down how
+// Obsidian itself behaves, so an Obsidian update that breaks it shows up here.
+
+const PART = "Parts/Part.md"
+const DIAGRAM = "```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```\n"
+const HOSTS = {
+  wikilink: { path: "Host wikilink.md", body: "![[Part]]\n" },
+  "markdown link": { path: "Host markdown link.md", body: "![](Parts/Part.md)\n" },
+}
+const CANVAS = {
+  path: "Board.canvas",
+  body: JSON.stringify({
+    nodes: [
+      { id: "file", type: "file", file: PART, x: 0, y: 0, width: 500, height: 300 },
+      { id: "text", type: "text", text: DIAGRAM, x: 600, y: 0, width: 400, height: 300 },
+    ],
+    edges: [],
+  }),
+}
+
+async function seedVault(page: Page): Promise<void> {
+  await page.evaluate(
+    async ({ part, diagram, files }) => {
+      const { app } = window
+      // Obsidian 1.13 and 1.14 keep every Mermaid block behind a per-vault
+      // "Display Mermaid diagrams in this vault?" prompt until it is allowed.
+      // 1.15 and later draw with Pele and never ask, so the key goes unused there.
+      app.saveLocalStorage("mermaid-vault-trust", true)
+      await app.vault.createFolder("Parts")
+      await app.vault.create(part, diagram)
+      for (const { path, body } of files) await app.vault.create(path, body)
+    },
+    { part: PART, diagram: DIAGRAM, files: [...Object.values(HOSTS), CANVAS] },
+  )
+}
+
+/** Opens `file` in a new tab and waits until a diagram is drawn under `scope`. */
+async function openAndReadDiagrams(
+  page: Page,
+  file: string,
+  state: Record<string, unknown>,
+  scope: string,
+): Promise<string[]> {
+  await page.evaluate(
+    async ({ file, state }) => {
+      const leaf = window.app.workspace.getLeaf("tab")
+      const type = file.endsWith(".canvas") ? "canvas" : "markdown"
+      await leaf.setViewState({ type, state: { file, ...state }, active: true })
+      window.e2eLeaf = leaf
+    },
+    { file, state },
+  )
+  const read = () =>
+    page.evaluate(
+      (scope) =>
+        Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(`${scope} svg[aria-roledescription]`) ?? [])
+          // Mermaid 11 calls a flowchart "flowchart-v2"; Pele calls it "flowchart".
+          .map((svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""))
+          .sort(),
+      scope,
+    )
+  await expect.poll(async () => (await read()).length).toBeGreaterThan(0)
+  return read()
+}
+
+for (const [name, host] of Object.entries(HOSTS)) {
+  test(`draws an embedded part note's diagram (${name}, reading view)`, async ({ obsidian }) => {
+    await seedVault(obsidian.page)
+    const shown = await openAndReadDiagrams(
+      obsidian.page,
+      host.path,
+      { mode: "preview" },
+      ".markdown-reading-view .internal-embed",
+    )
+    expect(shown).toEqual(["flowchart"])
+  })
+
+  test(`draws an embedded part note's diagram (${name}, Live Preview)`, async ({ obsidian }) => {
+    await seedVault(obsidian.page)
+    const shown = await openAndReadDiagrams(
+      obsidian.page,
+      host.path,
+      { mode: "source", source: false },
+      ".markdown-source-view .internal-embed",
+    )
+    expect(shown).toEqual(["flowchart"])
+  })
+}
+
+test("draws Mermaid in a Canvas file node and a text node", async ({ obsidian }) => {
+  await seedVault(obsidian.page)
+  await openAndReadDiagrams(obsidian.page, CANVAS.path, {}, ".canvas-node")
+  await expect
+    .poll(() =>
+      obsidian.page.evaluate(() =>
+        Array.from(window.e2eLeaf?.view.containerEl.querySelectorAll(".canvas-node svg[aria-roledescription]") ?? [])
+          .map((svg) => (svg.getAttribute("aria-roledescription") ?? "").replace(/-v2$/, ""))
+          .sort(),
+      ),
+    )
+    .toEqual(["flowchart", "flowchart"])
+})
