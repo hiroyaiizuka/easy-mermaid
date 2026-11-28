@@ -1,4 +1,5 @@
 import { Editor, MarkdownFileInfo, MarkdownView, Modal, Plugin } from 'obsidian';
+import { positionTracking } from './editor-structure';
 import { extractBlockAtCursor, insertFromLibrary } from './parts';
 import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, partsFolderOf } from './settings';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
@@ -12,6 +13,7 @@ export default class EasyMermaidPlugin extends Plugin {
 		await this.loadSettings();
 		// プラグインを止めたら、開いているモーダルも閉じてタイマーと描画を片付ける。
 		this.register(() => this.openModal?.close());
+		this.registerEditorExtension(positionTracking);
 
 		this.addCommand({
 			id: 'insert-diagram',
