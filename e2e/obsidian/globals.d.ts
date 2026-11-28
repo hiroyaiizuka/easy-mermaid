@@ -15,6 +15,7 @@ interface E2ELeaf {
 interface E2EEditor {
   getValue(): string
   setCursor(pos: { line: number; ch: number }): void
+  replaceRange(text: string, from: { line: number; ch: number }, to?: { line: number; ch: number }): void
 }
 
 interface E2EObsidianApp {
