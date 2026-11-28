@@ -1,38 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import type { NoteStructure, Region, RegionKind } from '../src/core/insertion';
+import { planInsertion } from '../src/core/insertion';
 import { movedAwayMessage } from '../src/core/insertion-notice';
+import { planEmbedInsertion } from '../src/core/embed';
+import { recordedStructure } from './recorded-structure';
 
-const region = (kind: RegionKind, start: number, end: number, closed: boolean): Region => ({
-	kind,
-	start: { line: start, ch: 0 },
-	end: { line: end, ch: 0 },
-	closed,
-});
-const structure = (...regions: Region[]): NoteStructure => ({ regions, containers: [] });
-const message = (note: NoteStructure, cursorLine: number, insertedLine: number) =>
-	movedAwayMessage(note, { line: cursorLine, ch: 0 }, { line: insertedLine, ch: 0 }, 'diagram');
+const BLOCK = '```mermaid\nflowchart TB\n```';
+
+const message = (note: string, line: number) => {
+	const lines = note.split('\n');
+	const structure = recordedStructure(note);
+	const cursor = { line, ch: (lines[line] ?? '').length };
+	return movedAwayMessage(lines, cursor, structure, planInsertion(lines, cursor, structure, BLOCK), BLOCK, 'diagram');
+};
 
 describe('movedAwayMessage', () => {
-	it('says nothing when the insertion stays within two lines of the cursor', () => {
-		expect(message(structure(), 5, 5)).toBeNull();
-		expect(message(structure(region('code', 3, 6, true)), 5, 7)).toBeNull();
-		expect(message(structure(region('html', 3, 9, false)), 5, 3)).toBeNull();
+	it('says nothing when the block lands within two lines of the cursor', () => {
+		expect(message('Text\nmore', 0)).toBeNull();
+		expect(message('```js\ncode\n```\nafter', 2)).toBeNull();
 	});
 
 	it('names the unclosed region it went above', () => {
-		expect(message(structure(region('frontmatter', 0, 20, false)), 12, 0)).toBe(
+		expect(message('---\nnot frontmatter\nmore', 2), 'two lines away').toBeNull();
+		expect(message('---\nnot frontmatter\n\na\n\nb', 5)).toBe(
 			'Inserted the diagram above the unclosed frontmatter, because the editor reads the rest of the note as part of it.',
 		);
-		expect(message(structure(region('html', 2, 20, false), region('code', 4, 8, true)), 6, 2), 'the outer one').toBe(
+		expect(message('text <div>open\n\na\n\nb\n\nc', 6)).toBe(
 			'Inserted the diagram above the unclosed HTML element, because the editor reads the rest of the note as part of it.',
 		);
 	});
 
-	it('names the closed region it went below', () => {
-		expect(message(structure(region('code', 2, 30, true)), 3, 30)).toBe('Inserted the diagram below the code block the cursor was in.');
+	it('counts the blank lines put in before the block', () => {
+		// 閉じの `$$` の後ろで行を分けて空行を 2 つ足すので、図はカーソルの 4 行下に入る（置き換える所は 2 行下）。
+		expect(message('$$\nx\n\ny\n$$\n\n%%\nc\n\nd\n%%\nafter', 2)).toBe('Inserted the diagram below the math block the cursor was in.');
 	});
 
-	it('says nothing when the cursor was in no region', () => {
-		expect(message(structure(region('code', 0, 2, true)), 10, 20)).toBeNull();
+	it('finds an embed that planEmbedInsertion separated from the paragraphs around it', () => {
+		const note = 'text <div>open\n\na\n\nb\n\nc';
+		const lines = note.split('\n');
+		const structure = recordedStructure(note);
+		const cursor = { line: 6, ch: 0 };
+		const insertion = planEmbedInsertion(lines, cursor, structure, '![[X]]');
+		expect(movedAwayMessage(lines, cursor, structure, insertion, '![[X]]', 'embed')).toBe(
+			'Inserted the embed above the unclosed HTML element, because the editor reads the rest of the note as part of it.',
+		);
 	});
 });

@@ -2302,5 +2302,112 @@ export const RECORDING: Recording = {
 				[],
 			],
 		},
+		{
+			text: '<details>\n\n```mermaid\nA\n```\n\n</details>',
+			tokens: [
+				[
+					'bracket_hmd-html-begin_tag@0-1',
+					'tag@1-8',
+					'bracket_tag@8-9',
+				],
+				[],
+				[],
+				[],
+				[],
+				[],
+				[
+					'bracket_tag@0-2',
+					'tag@2-9',
+					'bracket_hmd-html-end_tag@9-10',
+				],
+			],
+		},
+		{
+			text: '    %% x\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```',
+			tokens: [
+				[
+					'comment_comment-start_formatting_hmd-indented-code_inline-code@4-6',
+					'hmd-indented-code_inline-code@6-8',
+				],
+				[],
+				[
+					'comment_comment-end_formatting@0-2',
+				],
+				[],
+				[
+					'comment_comment-start_formatting@0-2',
+				],
+				[],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-10',
+					'comment_formatting_formatting-code-block_hmd-codeblock@0-10',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-1',
+					'hmd-codeblock@0-1',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+			],
+		},
+		{
+			text: 'Some <b>bold\ntext</b> here',
+			tokens: [
+				[
+					'bracket_hmd-html-begin_tag@5-6',
+					'tag@6-7',
+					'bracket_tag@7-8',
+				],
+				[
+					'bracket_tag@4-6',
+					'tag@6-7',
+					'bracket_hmd-html-end_tag@7-8',
+				],
+			],
+		},
+		{
+			text: 'Text\nmore',
+			tokens: [
+				[],
+				[],
+			],
+		},
+		{
+			text: '---\nnot frontmatter\n\na\n\nb',
+			tokens: [
+				[
+					'def_hmd-frontmatter@0-3',
+				],
+				[
+					'hmd-frontmatter@0-15',
+				],
+				[],
+				[
+					'hmd-frontmatter@0-1',
+				],
+				[],
+				[
+					'hmd-frontmatter@0-1',
+				],
+			],
+		},
+		{
+			text: 'text <div>open\n\na\n\nb\n\nc',
+			tokens: [
+				[
+					'bracket_hmd-html-begin_tag@5-6',
+					'tag@6-9',
+					'bracket_tag@9-10',
+				],
+				[],
+				[],
+				[],
+				[],
+				[],
+				[],
+			],
+		},
 	],
 };

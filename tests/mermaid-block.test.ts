@@ -124,9 +124,19 @@ describe('findMermaidBlock', () => {
 		expect(find('    %% indented code\n\n```mermaid\nB\n```', 3), '%% in indented code').toMatchObject(found(2, 4, 'B'));
 	});
 
-	it('refuses a block the editor reads as math or as an unclosed HTML element', () => {
+	it('refuses a block the editor reads as part of a math or HTML block', () => {
 		expect(find('$$\n```mermaid\nA\n```\n$$', 2)).toEqual(missing('math-or-html'));
-		expect(find('text <div>open\n\n```mermaid\nA\n```', 3)).toEqual(missing('math-or-html'));
+		// 閲覧モードは描くが、Live Preview は HTML として読み、描かない。
+		expect(find('<details>\n\n```mermaid\nA\n```\n\n</details>', 3)).toEqual(missing('math-or-html'));
+		// 段落の中で閉じない要素の後ろも、エディタは HTML として読む。ブロックではないので、外と知らせる。
+		expect(find('text <div>open\n\n```mermaid\nA\n```', 3)).toEqual(missing('outside'));
+		expect(find('Some <b>bold\ntext</b> here', 1), 'an element wrapped across a paragraph').toEqual(missing('outside'));
+	});
+
+	it('pairs %% the way the views draw it after a %% inside indented code', () => {
+		const note = '    %% x\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
+		expect(find(note, 7)).toMatchObject(found(6, 8, 'B'));
+		expect(find(note, 3)).toEqual(missing('comment'));
 	});
 
 	it('skips frontmatter', () => {

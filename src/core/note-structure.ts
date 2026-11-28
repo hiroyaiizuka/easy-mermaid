@@ -67,7 +67,8 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 	const containers = listContainers(lines, tokens, listLines);
 	// 項目の 1 行目から始まる引用は、すぐ上の別の引用とはつなげない（リスト項目が上の引用を閉じる）。
 	const quoteRuns = runs(indexes(lines, isQuote)).flatMap(([first, last]) => {
-		const heads = [first, ...indexes(lines, (line) => line > first && line <= last && opensQuoteInItem(line))];
+		const heads = [first];
+		for (let line = first + 1; line <= last; line++) if (opensQuoteInItem(line)) heads.push(line);
 		return heads.map((head, i): [number, number] => [head, (heads[i + 1] ?? last + 1) - 1]);
 	});
 	for (const [first, last] of quoteRuns) {
@@ -84,11 +85,14 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 		for (const line of plain) {
 			for (const token of tokens[line] ?? []) {
 				// 字下げのコードやインラインコードの中の `%%` にも、エディタはコメントの開きの印を付ける。描かれ方はコードなので、開きと読まない。
-				if (!start && has(token, 'inline-code')) continue;
-				if (start && has(token, end)) {
+				if (has(token, 'inline-code')) continue;
+				// そのせいでエディタの開きと閉じの印は 1 つずれる。コメントは、コードの外の `%%` の印を順に開き・閉じとして読む。
+				const closes = kind === 'comment' ? has(token, begin) || has(token, end) : has(token, end);
+				const opens = kind === 'comment' ? closes : has(token, begin);
+				if (start && closes) {
 					regions.push({ kind, start, end: { line, ch: token.to }, closed: true });
 					start = null;
-				} else if (!start && has(token, begin)) {
+				} else if (!start && opens) {
 					const marker = startAt === null ? token : tokens[line]?.find((other) => has(other, startAt)) ?? token;
 					start = { line, ch: marker.from };
 				}
