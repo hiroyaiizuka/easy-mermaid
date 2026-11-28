@@ -52,7 +52,7 @@ Mermaid 記法を書かずに GUI で図を作れて、作った図をレゴブ�
 Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で確認。詳しくは下の「Obsidian 側の事実」）：
 
 - **Obsidian 1.15.0 から、標準の ```mermaid の描画は Pele。** 本体に `lib/pele.min.js` が入り、上流の Mermaid は入っていない。1.15.1 に入っているのは Pele 1.13.0（npm の最新と同じ版）。
-- デスクトップ版として公開された 1.13.4〜1.14.5 は、上流の Mermaid 11.13.0。1.14.5 には Pele 1.8.0 のファイルも入っているが、本体のコードからは読まれていない。
+- デスクトップ版として公開された 1.13.4〜1.14.5 は、上流の Mermaid 11.13.0。[obsidian-releases](https://github.com/obsidianmd/obsidian-releases/releases) にある 1.13〜1.14 のデスクトップ版は 1.13.4・1.13.6・1.13.7・1.14.4・1.14.5 の 5 つで、全部を確かめた（1.13.8 は Android だけ）。この文書で「1.13〜1.14」と書くのは、この 5 つのこと。1.14.5 には Pele 1.8.0 のファイルも入っているが、本体のコードからは読まれていない。
 - 実機の 1.15.1 では、Mermaid 11.13.0 では描けない種類（ワードリーマップ・ユースケース・レールロード）も、ノートの中に描けた（下の「Pele に広げる余地を残す設計」）。
 
 ### 似たプラグイン obsidian-mermaid-gui との違い
@@ -98,7 +98,7 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
   - **Mermaid の変換には、補助プラグイン「Excalidraw Extras」（plugin ID `excalidraw-extras`、[zsviczian/obsidian-excalidraw-extras](https://github.com/zsviczian/obsidian-excalidraw-extras)）が要る。** 本体 2.29.4 の `addMermaid` は Extras の Mermaid 部品（版 3.6.0 ちょうど）を使い、Extras が無いと「Mermaid to Excalidraw requires the Excalidraw Extras companion plugin.」で失敗する。出典：本体の `src/shared/ExcalidrawAutomate.ts` の `addMermaid`、`src/core/main.ts` の `getMermaid`、`src/utils/ExcalidrawExtrasGateway.ts`。Extras の README に「The local Pele-based converter」とある。
   - 変換は [`@excalidraw/mermaid-to-excalidraw`](https://www.npmjs.com/package/@excalidraw/mermaid-to-excalidraw) 3.6.0（依存は `pele` 1.13.0）。その README の対応表：「フローチャート（`swimlane-beta` を含む）、シーケンス図、クラス図、ER 図、状態遷移図、ガント、象限チャート、タイムラインは Excalidraw の図形に変える。Pele が描けるほかの種類は画像として入れる」。`dist/pele/parsePele.js` の `switch` も同じ 8 種類（`flowchart`・`sequence`・`class`・`er`・`state`・`gantt`・`quadrantChart`・`timeline`）。
   - 実機（Obsidian 1.15.1、Excalidraw 2.29.4、Extras 0.2.1、外への通信を止めた状態）で `ExcalidrawAutomate.addMermaid` を呼んだ結果：フローチャートは矩形 2・菱形 1・矢印 2・文字 4、シーケンス図は矩形 4・線 2・矢印 1・文字 5 の図形になった。円グラフとマインドマップは、それぞれ `image/svg+xml` の画像 1 枚になった。
-- 確かめた手段（2026-11-28）：Mac の Obsidian 1.15.1（`/Applications/Obsidian.app`）と、読み取り専用でマウントした 1.13.7 の dmg を、`--user-data-dir` と HOME を作業用の場所に分けた別のプロセスとして起動し、git 管理外の使い捨ての Vault だけを開いた。`e2e/obsidian/launch.ts` と同じく CDP で接続し、DOM の SVG（`aria-roledescription`、`class`）を読んだ。外への通信は Playwright の `route` で止めた。埋め込みと Canvas は `e2e/specs/embed-render.spec.ts` に残した。手元で 1.15.1 と 1.13.7 の両方で通し、CI の実機 E2E（1.13.7 に固定）でも回る。
+- 確かめた手段（2026-11-28）：Mac の Obsidian 1.15.1（`/Applications/Obsidian.app`）と、読み取り専用でマウントした 1.13.7 の dmg を、`--user-data-dir` と HOME を作業用の場所に分けた別のプロセスとして起動し、git 管理外の使い捨ての Vault だけを開いた。`e2e/obsidian/launch.ts` と同じく CDP で接続し、DOM の SVG（`aria-roledescription`、`class`）を読んだ。通信なしの確認では、外への通信を Playwright の `route` で止めた（この調査の使い捨てのスクリプト。`e2e/` には残していない）。埋め込みと Canvas は `e2e/specs/embed-render.spec.ts` に残した。手元で 1.15.1 と 1.13.7 の両方で通し、CI の実機 E2E（1.13.7 に固定）でも回る。この spec は通信を止めずに、描画の間に外へのリクエストが出ないことだけを見る。
 
 ## 柱
 
@@ -139,8 +139,8 @@ Obsidian 1.15 から標準の描画が Pele になった（「Obsidian 側の事
 将来の定義として足す候補：Pele の examples にある図の種類は、どれも上流の Mermaid の diagrams フォルダに同じ名前がある（[mermaid-js/mermaid](https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/src/diagrams)、最新は 12.x。確かめたのは種類の名前で、記法の細部は未確認）。Obsidian の版によって、描ける種類が違う。
 
 - 1.15 以降（Pele）：レーダー（`radar-beta`）・ベン図（`venn-beta`）・ワードリーマップ（`wardley-beta`）・ユースケース（`usecase-beta`）・レールロード（`railroad-ebnf-beta`）・ツリーマップ（`treemap-beta`）・石川（`ishikawa-beta`）が、ノートの中で Pele の SVG（`class="pele pele-<種類>"`）として描けることを 1.15.1 の実機で確かめた。例の記法は Pele のテスト（[`tests/corpus/<種類>-docs.json`](https://github.com/obsidianmd/pele/tree/main/tests/corpus) の先頭）から取った。ほかの種類は、Pele の対応表（[compatibility](https://pele.run/compatibility)）のとおりと見込むが、実機では未確認。
-- 1.13〜1.14（Mermaid 11.13.0）：レーダーとベン図は、Vault の描画を許可したあとに描けた（1.13.7 の実機）。前の版のこの文書は、[obsidian-mermaid-gui の README](https://github.com/noriyuki-lim/obsidian-mermaid-gui) を出典に「同梱の Mermaid ではレーダー・ツリーマップ・ベン図が描けない」と書いていたが、1.13.7 ではレーダーとベン図について当てはまらなかった（README が古い Obsidian を前提にしていたと見られる）。ツリーマップは試していない。
-- 1.13〜1.14 で描けない物：ワードリーマップ・ユースケース・レールロードは、同じ記法を 1.13.7 の実機で描くと、図の代わりに `UnknownDiagramError: No diagram type detected` になった。ツリーマップと石川は描けた。
+- 1.13〜1.14（Mermaid 11.13.0）：レーダーとベン図は、Vault の描画を許可したあとに描けた（1.13.7 の実機）。前の版のこの文書は、[obsidian-mermaid-gui の README](https://github.com/noriyuki-lim/obsidian-mermaid-gui) を出典に「同梱の Mermaid ではレーダー・ツリーマップ・ベン図が描けない」と書いていたが、1.13.7 ではレーダーとベン図について当てはまらなかった（README が古い Obsidian を前提にしていたと見られる）。ツリーマップと石川も、1.13.7 で描けた。
+- 1.13〜1.14 で描けない物：ワードリーマップ・ユースケース・レールロード。1.15.1 で描けた同じ記法を 1.13.7 の実機で描くと、図の代わりに `UnknownDiagramError: No diagram type detected` になった。
 - 1.13〜1.14 で描けないと見込まれる物（実機では未確認）：Cynefin、Agentflow、イベントモデリング、スイムレーン、ツリー表示。Obsidian 1.13.7 の `lib/mermaid.min.js` に、これらの名前（大文字と小文字を区別せずに `cynefin`・`agentflow`・`eventmodel`・`swimlane`・`treeview`）が 1 つも無い。1.15.1 の `lib/pele.min.js` にはどれもある。
 
 これらは 2 種類目以降の定義の候補にする。`minAppVersion` を `1.15.0` に上げれば、1.13〜1.14 で描けるかは気にしなくてよくなる。

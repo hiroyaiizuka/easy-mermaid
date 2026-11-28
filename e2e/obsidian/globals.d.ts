@@ -18,8 +18,6 @@ interface E2EObsidianApp {
     create(path: string, data: string): Promise<unknown>
     createFolder(path: string): Promise<unknown>
   }
-  /** localStorage scoped to this vault: the key is prefixed with the vault's appId. */
-  saveLocalStorage(key: string, value: unknown): void
   workspace: {
     layoutReady: boolean
     getLeaf(newLeaf?: boolean | "tab"): E2ELeaf

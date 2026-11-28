@@ -205,6 +205,9 @@ export async function launchObsidian(options: LaunchOptions): Promise<ObsidianSe
       ([vaultId, language]) => {
         localStorage.setItem(`enable-plugin-${vaultId}`, "true")
         localStorage.setItem("language", language)
+        // Obsidian 1.13–1.14 hide every Mermaid block behind a per-vault
+        // "Display Mermaid diagrams in this vault?" prompt; 1.15+ never ask.
+        localStorage.setItem(`${vaultId}-mermaid-vault-trust`, "true")
       },
       [VAULT_ID, options.language] as const,
     )

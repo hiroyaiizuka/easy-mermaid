@@ -30,11 +30,8 @@ const CANVAS = {
 async function seedVault(page: Page): Promise<void> {
   await page.evaluate(
     async ({ part, diagram, files }) => {
+      // launchObsidian has already allowed Mermaid in this vault (1.13–1.14 ask).
       const { app } = window
-      // Obsidian 1.13 and 1.14 keep every Mermaid block behind a per-vault
-      // "Display Mermaid diagrams in this vault?" prompt until it is allowed.
-      // 1.15 and later draw with Pele and never ask, so the key goes unused there.
-      app.saveLocalStorage("mermaid-vault-trust", true)
       await app.vault.createFolder("Parts")
       await app.vault.create(part, diagram)
       for (const { path, body } of files) await app.vault.create(path, body)
@@ -57,6 +54,23 @@ async function expectDiagrams(
     if (/^(https?|wss?):/.test(request.url())) outbound.push(request.url())
   }
   page.on("request", onRequest)
+  try {
+    await openAndExpect(page, file, state, scope, expected)
+    // Give late fetches (fonts, icons) a moment to show up before judging.
+    await page.waitForTimeout(1_000)
+  } finally {
+    page.off("request", onRequest)
+  }
+  expect(outbound, "requests that left the machine while drawing").toEqual([])
+}
+
+async function openAndExpect(
+  page: Page,
+  file: string,
+  state: Record<string, unknown>,
+  scope: string,
+  expected: string[],
+): Promise<void> {
   await page.evaluate(
     async ({ file, state }) => {
       const leaf = window.app.workspace.getLeaf("tab")
@@ -78,8 +92,6 @@ async function expectDiagrams(
       ),
     )
     .toEqual(expected)
-  page.off("request", onRequest)
-  expect(outbound, "requests that left the machine while drawing").toEqual([])
 }
 
 for (const [name, host] of Object.entries(HOSTS)) {
