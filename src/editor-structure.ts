@@ -16,8 +16,8 @@ export function editorView(editor: Editor): EditorView | null {
 
 /** ある時点のノートの行と、その行に対する構造の事実。 */
 export interface NoteSnapshot {
-	/** 読んだときのエディタの文書。エディタの文書が同じ物のままなら、行も構造も変わっていない。 */
-	doc: Text;
+	/** 読んだときのエディタの state。同じ物のままなら、文書も設定（字下げの幅など）も変わっておらず、行も構造も同じ。 */
+	state: EditorState;
 	lines: string[];
 	structure: NoteStructure;
 }
@@ -42,7 +42,7 @@ export function readNote(view: EditorView): NoteSnapshot | null {
 		return innerTokens ?? [];
 	};
 	const structure = readStructure(lines, tokens, reparse);
-	return complete ? { doc: state.doc, lines, structure } : null;
+	return complete ? { state, lines, structure } : null;
 }
 
 function tokensOf(state: EditorState, deadline: number): LineTokens[] | null {

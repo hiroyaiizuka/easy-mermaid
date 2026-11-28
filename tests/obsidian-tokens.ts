@@ -2751,5 +2751,24 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
+		{
+			text: '- item\n  ```js\n  x',
+			tokens: [
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-6',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-6',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg_HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-7',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-code-block_hmd-codeblock_list-1@2-7',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-list-line_HyperMD-list-line-nobullet@0-3',
+					'hmd-codeblock@0-3',
+				],
+			],
+		},
 	],
 };

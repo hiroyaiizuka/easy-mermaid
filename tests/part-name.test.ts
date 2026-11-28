@@ -116,6 +116,7 @@ describe('defaultPartName', () => {
 		expect(defaultPartName('sequenceDiagram\n    participant n1 as Browser\n    actor n2 as User\n    n1 ->> n2: Hi')).toBe('Browser');
 		expect(defaultPartName('sequenceDiagram\n  actor Alice\n  participant Bob')).toBe('Alice');
 		expect(defaultPartName('sequenceDiagram\n    participant n1 as #32;\n    participant n2 as Server'), 'a blank name').toBe('Server');
+		expect(defaultPartName('sequenceDiagram\n    participant n1 as R#38;D#58; web<br>team'), 'escaped characters').toBe('R&D- web team');
 	});
 
 	it('uses the label of the first named state of a state diagram', () => {

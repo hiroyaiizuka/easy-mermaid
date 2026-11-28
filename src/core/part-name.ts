@@ -74,8 +74,11 @@ const NAMED_NODES: readonly { header: RegExp; node: RegExp }[] = [
 	{ header: /^\s*sequenceDiagram\b/, node: /^\s*(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+?))?\s*$/ },
 	{ header: /^\s*stateDiagram(?:-v2)?\b/, node: /^\s*state\s+"([^"]+)"\s+as\s+\S+/ },
 ];
-// 空のラベルは、生成した図では空白の文字参照になっている。
-const BLANK_LABEL = /^(?:#32;|\s)*$/;
+// 生成した図は、記法を壊す文字を Mermaid の文字参照（`#58;`・`#quot;`）にし、改行を `<br>` にしている（`label.ts`）。名前では元の文字に戻す。
+const ENTITY = /#(?:quot|(\d{1,7}));/g;
+const decodeLabel = (label: string) => label
+	.replace(ENTITY, (entity, code?: string) => (code === undefined ? '"' : Number(code) <= 0x10ffff ? String.fromCodePoint(Number(code)) : entity))
+	.replace(/<br\s*\/?>/gi, ' ');
 
 /** 最初のノードのラベルから作った既定の名前（フローチャート・シーケンス図・状態遷移図）。ラベルが無いか、読めない図なら null。 */
 export function defaultPartName(source: string): string | null {
@@ -90,8 +93,7 @@ export function defaultPartName(source: string): string | null {
 		if (!named && SUBGRAPH.test(line)) continue;
 		const match = line.match(named?.node ?? NODE_WITH_LABEL);
 		const label = named ? (match?.[2] ?? match?.[1]) : (match?.[1] ?? match?.[2]);
-		if (label !== undefined && BLANK_LABEL.test(label)) continue;
-		const name = label === undefined ? null : toPartName(label);
+		const name = label === undefined ? null : toPartName(decodeLabel(label));
 		if (name) return name;
 	}
 	return null;

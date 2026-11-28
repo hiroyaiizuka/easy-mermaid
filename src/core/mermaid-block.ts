@@ -19,7 +19,7 @@ export interface MermaidBlock {
  * - `container`：引用・コールアウト・リスト項目の中のブロック。
  * - `unclosed`：閉じるフェンスの無い ```mermaid ブロック。
  * - `comment`：Obsidian のコメント（`%%`〜`%%`）の中。閲覧モードでは描かれないので切り出さない（Live Preview は描く）。
- * - `other-block`：frontmatter・数式のブロック・HTML のブロックか、閉じていない数式・HTML の要素の後ろ。エディタはその中をコードブロックと読まない。
+ * - `other-block`：frontmatter・数式のブロック・HTML のブロックの中か、閉じていない数式・HTML の要素の後ろ。エディタはその中をコードブロックと読まない。
  */
 export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed' | 'comment' | 'other-block';
 
@@ -51,10 +51,8 @@ export function findMermaidBlock(lines: readonly string[], structure: NoteStruct
 			|| ((region.kind === 'math' || region.kind === 'html') && spansLines(region) && (startsBlock(region) || !region.closed)));
 		return missing(inOther ? 'other-block' : 'outside');
 	}
-	const mermaid = code.kind === 'code' && isMermaidFence((lines[code.start.line] ?? '').slice(code.start.ch));
-	// 入れ物の中では、閉じていないフェンスの info 文字列は当てにならない（引用の中の解析し直しで、別の行がフェンスに見えることがある）。
-	if (!isTopLevel(structure, code.start.line) && (mermaid || !code.closed)) return missing('container');
-	if (!mermaid) return missing('code');
+	if (code.kind !== 'code' || !isMermaidFence((lines[code.start.line] ?? '').slice(code.start.ch))) return missing('code');
+	if (!isTopLevel(structure, code.start.line)) return missing('container');
 	if (!code.closed) return missing('unclosed');
 	const blockLines = lines.slice(code.start.line, code.end.line + 1);
 	return {

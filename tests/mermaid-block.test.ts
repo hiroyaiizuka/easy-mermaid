@@ -83,6 +83,10 @@ describe('findMermaidBlock', () => {
 		expect(find('> [!note]\n> ```mermaid\n> A\n> ```\n\n```mermaid\nB\n```', 6)).toMatchObject(found(5, 7, 'B'));
 	});
 
+	it('says a block in a list item is not Mermaid when it is another language, even unclosed', () => {
+		expect(find('- item\n  ```js\n  x', 2)).toEqual(missing('code'));
+	});
+
 	it('refuses blocks inside list items', () => {
 		expect(find('- item\n  ```mermaid\n  A\n  ```', 2)).toEqual(missing('container'));
 		expect(find('- ```mermaid\n  A\n  ```', 1)).toEqual(missing('container'));
@@ -97,8 +101,8 @@ describe('findMermaidBlock', () => {
 		expect(find('- > a\n  > b\n\n  ```mermaid\n  A\n  ```', 4), 'a block later in the same item').toEqual(missing('container'));
 		expect(find('> callout text\n- > ```mermaid\n  > A\n  > ```', 2), 'right after another quote').toEqual(missing('container'));
 		expect(find('%%\n- > ```mermaid\n  > A\n  > ```\n%%', 2), 'inside a comment').toEqual(missing('comment'));
-		// 入れ子のリストの記号にも、エディタは印を付けない。1 行目は文字のまま（中のブロックは閉じていない引用の中）。
-		expect(find('- - > ```mermaid\n    > A\n    > ```', 2), 'in a nested list item').toEqual(missing('container'));
+		// 入れ子のリストの記号にも、エディタは印を付けない。1 行目は文字のままで、引用の中は 2 行目の ``` から始まるコードと読む。
+		expect(find('- - > ```mermaid\n    > A\n    > ```', 2), 'in a nested list item').toEqual(missing('code'));
 		expect(find('- - > ```mermaid\n    > A\n    > ```', 0), 'in a nested list item').toEqual(missing('outside'));
 	});
 
