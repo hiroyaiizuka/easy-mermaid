@@ -50,18 +50,22 @@ export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView |
 			new Notice('Easy Mermaid could not read the structure of this note, so nothing was saved. Try again.');
 			return false;
 		}
-		const start = fence.position()?.line;
-		const now = start === undefined ? null : { ...block, start, end: start + block.end - block.start };
+		// 開くフェンスの行末に居続けていなければ、フェンスの行ごと消された（写した位置は消された所の頭に寄り、隣の同じ形のブロックを指しうる）。
+		const at = fence.position();
+		const kept = at !== null && at.ch === (block.lines[0] ?? '').length;
+		const now = kept ? { ...block, start: at.line, end: at.line + block.end - block.start } : null;
 		if (!now || !isSameBlock(note.lines, note.structure, now)) {
 			new Notice('The Mermaid block changed while it was open here, so it was left as it was. Nothing was saved.');
 			return false;
 		}
 		const { from, to, text } = blockReplacement(now, source);
-		// カーソルはブロックの中にあったので、書き直した後も同じ行（行が減っていれば閉じるフェンスの前）に戻す。
+		// カーソルがブロックの中にあれば、書き直した後も同じ行に戻す。閉じるフェンスにあれば新しい閉じるフェンスに、行が減って本文からはみ出せば本文の最後の行にする。
 		const cursor = editor.getCursor();
 		editor.replaceRange(text, from, to);
-		const last = from.line + text.split('\n').length - 2;
-		if (cursor.line >= from.line && cursor.line <= now.end) editor.setCursor({ line: Math.min(cursor.line, last), ch: cursor.ch });
+		const close = from.line + text.split('\n').length - 1;
+		if (cursor.line >= from.line && cursor.line <= now.end) {
+			editor.setCursor({ line: cursor.line === now.end ? close : Math.min(cursor.line, close - 1), ch: cursor.ch });
+		}
 		return true;
 	};
 	openModal((onClosed) => new InsertDiagramModal(app, editor, defaultDirection, () => {

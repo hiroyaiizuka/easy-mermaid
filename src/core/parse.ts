@@ -107,10 +107,7 @@ function hasOwnIds(nodes: readonly DiagramNode[]): boolean {
 		&& new Set(nodes.map((node) => node.id)).size === nodes.length;
 }
 
+/** 読めた形は定義の id だけを使い、木は根 1 つなので、生成が投げるのは定義か生成の誤り。黙らせない。 */
 function regenerates(diagram: Diagram, lines: readonly string[]): boolean {
-	try {
-		return generateMermaid(diagram) === lines.join('\n');
-	} catch {
-		return false;
-	}
+	return generateMermaid(diagram) === lines.join('\n');
 }

@@ -1,10 +1,10 @@
 import type { GraphDefinition } from '../diagram';
 import { BLANK, escapeText, quoteLabel, unescapeText, unescapeTrimmed } from '../label';
 import { DIRECTIONS } from './directions';
-import { END, matcher, NODE_ID, QUOTED } from './pattern';
+import { END, matcher, NODE_TOKEN, QUOTED } from './pattern';
 
-const readState = matcher(`state ${QUOTED} as ${NODE_ID}`);
-const readChoice = matcher(`state ${NODE_ID} <<choice>>`);
+const readState = matcher(`state ${QUOTED} as ${NODE_TOKEN}`);
+const readChoice = matcher(`state ${NODE_TOKEN} <<choice>>`);
 const readTransition = matcher(`${END} --> ${END}(?: : (.+))?`);
 
 export const STATE: GraphDefinition = {

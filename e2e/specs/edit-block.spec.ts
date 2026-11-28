@@ -240,3 +240,18 @@ test("keeps the fence lines of the block when it saves an edit", async ({ obsidi
   await expect(modal).toHaveCount(0)
   expect(await savedText(page, vaultDir)).toBe(body.replace('"Start"', '"Begin"'))
 })
+
+test("does not save into a twin block when the opened block was deleted", async ({ obsidian }) => {
+  const { page, vaultDir } = obsidian
+  const block = fenced(BLOCKS.flowchart)
+  await openNote(page, ["Before", ...block, ...block, "After", ""].join("\n"), { line: 2, ch: 1 })
+  const modal = await openEditor(page)
+  await labels(modal).first().fill("Begin")
+  await page.evaluate((lines) => window.e2eLeaf?.view.editor?.replaceRange("", { line: 1, ch: 0 }, { line: 1 + lines, ch: 0 }), block.length)
+  const left = ["Before", ...block, "After", ""].join("\n")
+  expect(await editorText(page)).toBe(left)
+
+  await modal.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.locator(".notice", { hasText: "The Mermaid block changed while it was open here" })).toBeVisible()
+  expect(await savedText(page, vaultDir)).toBe(left)
+})

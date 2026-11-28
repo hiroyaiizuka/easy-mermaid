@@ -1,11 +1,11 @@
 import type { GraphDefinition, LinkStyle, NodeShape } from '../diagram';
 import { BLANK, escapeText, unescapeTrimmed } from '../label';
-import { END, literal, matcher, NODE_ID } from './pattern';
+import { END, literal, matcher, NODE_TOKEN } from './pattern';
 
 // Pele は `as` の後の引用符を文字のまま描くので、参加者名も引用符で囲まずに逃がす。
 // 空の名前は空白の文字参照にして、id が名前として出ないようにする。
 function participant(id: string, name: string, keyword: string): NodeShape {
-	const read = matcher(`${literal(keyword)} ${NODE_ID} as (.+)`);
+	const read = matcher(`${literal(keyword)} ${NODE_TOKEN} as (.+)`);
 	return {
 		id,
 		name,

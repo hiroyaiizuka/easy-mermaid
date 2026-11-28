@@ -10,7 +10,7 @@ export function literal(text: string): string {
 }
 
 /** ノードの行の id。形の記号を取り込まないよう、英数字だけ。 */
-export const NODE_ID = '(\\w+)';
+export const NODE_TOKEN = '(\\w+)';
 
 /** 辺の端（ノードの id か `[*]`）。辺の行は端を空白で区切って書く。 */
 export const END = '(\\S+)';
@@ -32,7 +32,7 @@ export function matcher(pattern: string): (line: string) => (string | undefined)
  * 引用符で囲めば、ラベルの括弧が形の記法と食い違わない。空のラベルは空白 1 つにして、形だけの箱を残す。
  */
 export function quotedShape(id: string, name: string, open: string, close: string): NodeShape {
-	const read = matcher(`${NODE_ID}${literal(open)}${QUOTED}${literal(close)}`);
+	const read = matcher(`${NODE_TOKEN}${literal(open)}${QUOTED}${literal(close)}`);
 	return {
 		id,
 		name,

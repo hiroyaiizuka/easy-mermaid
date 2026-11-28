@@ -89,8 +89,7 @@ export function embedReplacement(lines: readonly string[], block: MermaidBlock, 
 }
 
 /**
- * ブロックの本文を `source` に置き換える範囲と文字列。フェンスの行（`~~~` や info 文字列も）と、前後の行には触らない。
- * 範囲はフェンスごとにし、本文が空のブロックでも同じ形で書けるようにする。
+ * ブロックの本文を `source` に置き換える範囲と文字列。フェンスの行（`~~~` や info 文字列も）は同じ文字のまま書き戻し、前後の行には触らない。
  */
 export function blockReplacement(block: MermaidBlock, source: string): Replacement {
 	const open = block.lines[0] ?? '';
