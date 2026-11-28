@@ -78,7 +78,7 @@ Mermaid 記法を書かずに GUI で図を作れて、作った図をレゴブ�
 
 - ```mermaid のコードブロックは標準で図になる。出典：[Advanced formatting syntax](https://obsidian.md/help/Editing+and+formatting/Advanced+formatting+syntax)
 - API に `loadMermaid(): Promise<any>` がある（Mermaid の global を返す）。読み込み元（同梱かネットワークか）は書かれていない。出典：[loadMermaid](https://docs.obsidian.md/Reference/TypeScript+API/loadMermaid)
-- Canvas の `.canvas` は [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/)。ノードは `id`・`type`・`x`・`y`・`width`・`height` が必須で、`type` は `text`（`text` に Markdown）・`file`（`file` に Vault の中のパス、任意で `subpath`）・`link`・`group`。Mermaid は text ノードに ```mermaid を入れるか、部品ノートを file ノードで置く形が取れる。file ノードに `.md` を置けることは仕様に明記がないので、実機で確かめる。
+- Canvas の `.canvas` は [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/)。ノードは `id`・`type`・`x`・`y`・`width`・`height` が必須で、`type` は `text`（`text` に Markdown）・`file`（`file` に Vault の中のパス、任意で `subpath`）・`link`・`group`。Mermaid は text ノードに ```mermaid を入れるか、部品ノートを file ノードで置く形が取れる。使い回しの柱に合うのは file ノード（部品ノートを直すと Canvas の図も変わる）。text ノードはコピーなので、元と離れていく。file ノードに `.md` を置けることは仕様に明記がないので、実機で確かめる。
 - Excalidraw プラグイン（[zsviczian/obsidian-excalidraw-plugin](https://github.com/zsviczian/obsidian-excalidraw-plugin)、MIT）の ExcalidrawAutomate に `addMermaid(diagram: string, groupElements?: boolean): Promise<string[] | string>` がある（[ExcalidrawAutomate.d.ts](https://github.com/zsviczian/obsidian-excalidraw-plugin/blob/master/docs/API/ExcalidrawAutomate.d.ts)）。README には「100% ローカルで、通信なしで動く」とある。どの図の種類が線と図形に変わり、どれが画像になるかは未確認。
 
 ## 柱
@@ -91,7 +91,7 @@ Mermaid 記法を書かずに GUI で図を作れて、作った図をレゴブ�
 
 - **MVP（0.1.0）**
   - 書く：GUI（モーダル）で図の種類と部品を選ぶと、カーソル位置に ```mermaid ブロックを挿入する。図の種類は最初はフローチャート 1 種類に絞る。描画は Obsidian 標準の Mermaid に任せる（Pele は使わない）。
-  - 貯めて使い回す：ノートの中の ```mermaid ブロックを、別ノート（部品ノート）に切り出し、元の場所は埋め込み（`![[部品ノート]]` の形）に置き換える。部品ノートの一覧から、カーソル位置に埋め込みを挿入できる。
+  - 貯めて使い回す：ノートの中の ```mermaid ブロックを、別ノート（部品ノート）に切り出し、元の場所は部品ノートへの埋め込みに置き換える。部品ノートの一覧から、カーソル位置に埋め込みを挿入できる。
 - **0.2.0（次）**：Canvas への移植（`.canvas` にノードとして置く）、既存ブロックの GUI 編集、図の種類を増やす（シーケンス図など）。
 - **後回し（時期未定）**：Excalidraw への移植、図の一部の切り取り、Pele との連携、AI ファースト（会話で作る）。
 
@@ -111,10 +111,10 @@ MVP に「書く」と「貯めて使い回す」の両方を入れるのは、�
 
 - **図の種類・部品・記法は定義データとして持つ。** 図の種類ごとに「選べる部品（ノードの形、矢印の種類、向きなど）」と「その部品が Mermaid でどう書かれるか」を定義にまとめ、GUI のコードに記法の文字列を埋め込まない。図の種類を足すのは、定義を 1 つ足すことにする。
 - **GUI → Mermaid テキストの生成は 1 か所に寄せる。** GUI は定義に沿った中間の形（図の種類と部品の並び）を作り、Mermaid テキストに直すのは `src/core/` の生成関数 1 つだけ。単体テストはここに集める。
-- **描画エンジンは差し替えられる境界の向こうに置く。** プレビューで図を描く所は「Mermaid テキストを受けて SVG か要素を返す」1 つの口にし、MVP は Obsidian 標準（`MarkdownRenderer` か `loadMermaid`）をつなぐ。Pele は同じ口に後からつなぐ。
+- **描画エンジンは差し替えられる境界の向こうに置く。** プレビューで図を描く所は「Mermaid テキストを受けて SVG か要素を返す」1 つの口にする。口は非同期（Obsidian 標準の描画が非同期のため。同期の Pele もそのまま包める）にし、新しい描画が始まったら古い結果は捨てる。MVP は Obsidian 標準（`MarkdownRenderer` か `loadMermaid`）をつなぐ。Pele は同じ口に後からつなぐ。
 - **保存するのは Mermaid テキストだけ。** どのエンジンで描いても、ノートに残るのは普通の ```mermaid ブロック。
 
-将来の定義として足す候補：Pele の examples にある図の種類は、どれも上流の Mermaid の diagrams フォルダに同じ名前がある（[mermaid-js/mermaid](https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/src/diagrams)、最新は 12.x）にある。ただし Obsidian に同梱の Mermaid は古く、描けない種類がある。
+将来の定義として足す候補：Pele の examples にある図の種類は、どれも上流の Mermaid の diagrams フォルダに同じ名前がある（[mermaid-js/mermaid](https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/src/diagrams)、最新は 12.x。確かめたのは種類の名前で、記法の細部は未確認）。ただし Obsidian に同梱の Mermaid は古く、描けない種類がある。
 
 - 同梱の Mermaid では描けないと分かっている物：レーダー（`radar-beta`）、ツリーマップ（`treemap-beta`）、ベン図（`venn-beta`）。出典：[obsidian-mermaid-gui の README](https://github.com/noriyuki-lim/obsidian-mermaid-gui)
 - 同梱の Mermaid にあるか未確認（上流で新しく入った物）：Agentflow、Cynefin、イベントモデリング、石川（特性要因図）、レールロード、スイムレーン、ツリー表示、ユースケース、ワードリーマップ。
@@ -133,8 +133,8 @@ MVP に「書く」と「貯めて使い回す」の両方を入れるのは、�
 - **Extract Mermaid block to note**
   - カーソルを ```mermaid ブロックの中に置いて実行すると、そのブロックだけが入った部品ノートができる。
   - 元の場所は部品ノートへの埋め込み（頭に `!` が付いたリンク）に置き換わり、読み取りビューと Live Preview で、埋め込みの中に同じ図が描かれる。リンクは Obsidian のリンクの設定に従って作り（`fileManager.generateMarkdownLink` の結果の頭に `!`）、同じ名前のノートが別のフォルダにあっても取り違えない。
-  - 同じ名前の部品ノートがすでにあるときは上書きせず、別の名前で作る。どの OS でもファイル名に使えない文字（`\ / : * ? " < > |`）とリンクを壊す文字（`# ^ [ ]`）は置き換え、名前が空になるときは `Mermaid part` に番号を付ける。
-  - 扱うのは行頭の ```mermaid フェンスだけ。コールアウト・引用・リストの中のブロックや `~~~` のフェンスでは、何も変えずに理由を知らせる。
+  - 同じ名前の部品ノートがすでにあるときは上書きせず、別の名前で作る。どの OS でもファイル名に使えない文字（`\ / : * ? " < > |`）とリンクを壊す文字（`# ^ [ ]`）は置き換え、Windows の予約名（`CON` など）、先頭の `.`、末尾の `.` と空白も避ける。名前が空になるときは `Mermaid part` に番号を付ける。同じ名前かどうかは大文字と小文字を区別せずに見る。
+  - 扱うのは、Obsidian がノートの最上位の Mermaid の図として描いているブロック（`metadataCache` の sections でコードブロックとして取れる物）だけ。コールアウト・引用・リストの中のブロック、別のコードブロックの中に書かれた ```mermaid の例では、何も変えずに理由を知らせる。
   - ブロックの外で実行すると、何も変えずに理由を知らせる。
 - **Insert Mermaid block from library**
   - 実行すると部品ノートの一覧が出て、選ぶとカーソル位置に埋め込みリンクが入る。一覧に出るのは部品ノートだけ（何を部品ノートとみなすかは、置き場の規則と一緒にオーナーが決める。決まったらここに書く）。
@@ -148,11 +148,9 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は今はサンプルの `
 
 | 版 | 中身 | 出す前の条件 |
 | --- | --- | --- |
-| 0.1.0 | GUI でフローチャートを挿入、ブロックを部品ノートに切り出す、部品ノートを埋め込む | オーナーが部品ノートの保存形式を決めている（切り出しと埋め込みの前提）。`npm run check` と実機 E2E が PASS |
+| 0.1.0 | GUI でフローチャートを挿入、ブロックを部品ノートに切り出す、部品ノートを埋め込む | オーナーが部品ノートの保存形式を決めている。部品ノートの埋め込みで Mermaid が描かれることを、実装の前に実機で確かめてある（切り出しと埋め込みの前提）。`npm run check` と実機 E2E が PASS |
 | 0.2.0 | Canvas への移植、既存ブロックの GUI 編集、図の種類を増やす | `npm run check` と実機 E2E が PASS |
 | 後回し | Excalidraw への移植、図の一部の切り取り、Pele との連携、AI ファースト | 着手する前に範囲を決め直す |
-
-`manifest.json` の版はまだ一度もリリースしていない 0.1.0。0.1.0 は版を上げずにタグを打ち、0.2.0 へは `npm version minor` で上げる（`docs/harness.md` のリリース手順は patch の例）。
 
 ## やらないこと
 
@@ -172,6 +170,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は今はサンプルの `
 - 部品ノートの埋め込み（`![[…]]` と、Markdown リンクの設定のときの `![](….md)` の両方）で、Mermaid がノートの中と同じように描かれるか（実機で確かめる）。
 - Canvas の file ノードに `.md` の部品ノートを置いたとき、Mermaid が描かれるか（実機で確かめる）。
 - Excalidraw の `addMermaid` で、どの図の種類が編集できる図形になり、どれが画像になるか。
+- 版の上げ方：`manifest.json` はまだ一度もリリースしていない 0.1.0。`docs/harness.md` のリリース手順（`npm version patch`）のままだと最初のリリースが 0.1.1 になる。最初のリリースの PR で、harness.md と合わせて決める。
 
 オーナーに聞きたいこと（⭐ は推奨の強さ）：
 
