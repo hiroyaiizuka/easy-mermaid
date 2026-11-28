@@ -1,21 +1,21 @@
-/** A ```mermaid block at the top level of a note, as Obsidian draws it. */
+/** ノートの最上位にある ```mermaid ブロック（Obsidian が図として描く物）。 */
 export interface MermaidBlock {
-	/** Line of the opening fence. */
+	/** 開くフェンスの行。 */
 	start: number;
-	/** Line of the closing fence. */
+	/** 閉じるフェンスの行。 */
 	end: number;
-	/** The Mermaid text between the fences. */
+	/** フェンスの間の Mermaid テキスト。 */
 	source: string;
-	/** The note's lines from `start` to `end`, fences included, to check the block again before changing it. */
+	/** `start`〜`end` の行（フェンスを含む）。書き換える前に確かめ直すために持つ。 */
 	lines: string[];
 }
 
 /**
- * Why there is no block to take at the cursor:
- * - `outside`: the cursor is not in a code block.
- * - `code`: the cursor is in a code block that is not a top-level Mermaid block (another language, or an example inside one).
- * - `container`: the block sits in a quote, callout, or list item.
- * - `unclosed`: the Mermaid block has no closing fence.
+ * カーソルの所に切り出せるブロックが無い理由。
+ * - `outside`：コードブロックの外。
+ * - `code`：Mermaid でないコードブロックの中（別の言語や、その中に書かれた ```mermaid の例）。
+ * - `container`：引用・コールアウト・リスト項目の中のブロック。
+ * - `unclosed`：閉じるフェンスの無い ```mermaid ブロック。
  */
 export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed';
 
@@ -23,7 +23,7 @@ export type BlockLookup = { found: true; block: MermaidBlock } | { found: false;
 
 interface Region {
 	start: number;
-	/** null when the fence never closes. */
+	/** 閉じないフェンスなら null。 */
 	end: number | null;
 	mermaid: boolean;
 	inContainer: boolean;
@@ -34,7 +34,7 @@ interface OpenFence {
 	indent: number;
 	start: number;
 	mermaid: boolean;
-	/** Content column of the list item the fence is in, or null at the top level. */
+	/** フェンスがあるリスト項目の中身の桁。最上位なら null。 */
 	listContent: number | null;
 }
 
@@ -44,7 +44,7 @@ const LIST_MARKER = /^(\s*)(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/;
 const QUOTE = /^ {0,3}>/;
 const QUOTE_LEVEL = /^ {0,3}> ?/;
 
-/** The top-level ```mermaid block around `cursorLine`, or why there is none. */
+/** `cursorLine` を含む最上位の ```mermaid ブロックか、無い理由。 */
 export function findMermaidBlock(lines: readonly string[], cursorLine: number): BlockLookup {
 	const region = scanRegions(lines).find((r) => r.start <= cursorLine && cursorLine <= (r.end ?? lines.length - 1));
 	if (!region) return QUOTE.test(lines[cursorLine] ?? '') ? lookInQuote(lines, cursorLine) : missing('outside');
@@ -58,7 +58,7 @@ export function findMermaidBlock(lines: readonly string[], cursorLine: number): 
 	};
 }
 
-/** Whether `block` is still in `lines`, on the same lines, with the same text, and still a top-level Mermaid block. */
+/** `block` が `lines` の同じ行に同じ本文のまま、最上位の Mermaid ブロックとして残っているか。 */
 export function isSameBlock(lines: readonly string[], block: MermaidBlock): boolean {
 	const again = findMermaidBlock(lines, block.start);
 	return again.found
@@ -67,7 +67,7 @@ export function isSameBlock(lines: readonly string[], block: MermaidBlock): bool
 		&& again.block.lines.every((line, i) => line === block.lines[i]);
 }
 
-/** The body of a part note: just the block, with a backtick fence longer than any the source starts a line with. */
+/** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
 export function toPartNoteBody(source: string): string {
 	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
 	const fence = '`'.repeat(Math.max(3, longest + 1));
@@ -78,7 +78,7 @@ function missing(reason: MissingReason): BlockLookup {
 	return { found: false, reason };
 }
 
-/** A block in a quote or callout is never taken; tell `container` apart from plain quoted text. */
+/** 引用・コールアウトの中は切り出さない。中にブロックがあれば `container`、ただの引用文なら `outside`。 */
 function lookInQuote(lines: readonly string[], cursorLine: number): BlockLookup {
 	let first = cursorLine;
 	while (first > 0 && QUOTE.test(lines[first - 1] ?? '')) first--;
@@ -92,7 +92,7 @@ function lookInQuote(lines: readonly string[], cursorLine: number): BlockLookup 
 
 function scanRegions(lines: readonly string[]): Region[] {
 	const regions: Region[] = [];
-	// Content columns of the list items the scan is in, innermost last.
+	// 今いるリスト項目の中身の桁。内側の項目ほど後ろ。
 	const lists: number[] = [];
 	let open: OpenFence | null = null;
 	for (let i = frontmatterEnd(lines) + 1; i < lines.length; i++) {
@@ -101,7 +101,7 @@ function scanRegions(lines: readonly string[]): Region[] {
 		const blank = !line.trim();
 		if (open !== null) {
 			if (open.listContent !== null && !blank && indent < open.listContent) {
-				// The list item ends, and the fence with it.
+				// リスト項目が終わり、その中のフェンスも一緒に終わる。
 				regions.push(regionOf(open, i - 1));
 				open = null;
 			} else {
@@ -124,7 +124,7 @@ function scanRegions(lines: readonly string[]): Region[] {
 			open = openFence(line.slice(content), content, i, content);
 		} else {
 			const listContent = lists.length > 0 ? (lists[lists.length - 1] ?? null) : null;
-			// Four spaces at the top level make an indented code block, not a fence.
+			// 最上位で 4 つ以上の字下げは、フェンスでなく字下げのコードブロック。
 			if (listContent !== null || indent <= 3) open = openFence(line.trimStart(), indent, i, listContent);
 		}
 	}
@@ -134,7 +134,7 @@ function scanRegions(lines: readonly string[]): Region[] {
 
 function openFence(rest: string, indent: number, start: number, listContent: number | null): OpenFence | null {
 	const [, spaces = '', marker, info = ''] = rest.match(FENCE) ?? [];
-	// A backtick after a backtick fence makes an inline code span (CommonMark).
+	// バッククォートのフェンスの後ろにバッククォートがあれば、行頭のインラインコード（CommonMark）。
 	if (!marker || spaces || (marker.startsWith('`') && info.includes('`'))) return null;
 	return { marker, indent, start, mermaid: info.trim().split(/\s+/)[0] === 'mermaid', listContent };
 }
