@@ -170,9 +170,15 @@ export async function launchObsidian(options: LaunchOptions): Promise<ObsidianSe
   if (options.home) linkUserFonts(options.home)
   const port = await freePort()
 
+  const args = ["--no-sandbox", `--user-data-dir=${configDir}`, `--remote-debugging-port=${port}`]
+  // On macOS, a home of Obsidian's own has no login keychain, so Chromium asks
+  // for one through a system dialog and Obsidian stops starting until someone
+  // answers it. A mock keychain keeps the run unattended and off the owner's screen.
+  if (process.platform === "darwin" && options.home) args.push("--use-mock-keychain")
+
   const child = spawn(
     options.obsidianExecutable,
-    ["--no-sandbox", `--user-data-dir=${configDir}`, `--remote-debugging-port=${port}`],
+    args,
     {
       detached: true,
       stdio: "ignore",

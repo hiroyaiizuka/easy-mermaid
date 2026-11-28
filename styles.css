@@ -1,18 +1,97 @@
 /* プラグインの CSS。セレクタはプラグイン固有のクラスで包む（Obsidian 本体のクラスを上書きしない）。 */
 
-.easy-mermaid-modal .easy-mermaid-node .setting-item-info,
-.easy-mermaid-modal .easy-mermaid-link .setting-item-info {
-	display: none;
+/* モーダルの大きさは Obsidian の .modal が読む変数を、このモーダルの中でだけ変える。スマートフォンは Obsidian の全画面のまま。 */
+body:not(.is-phone) .easy-mermaid-modal {
+	--dialog-width: min(90vw, 1200px);
+	--dialog-max-width: 90vw;
+	--dialog-max-height: 90vh;
+	height: min(90vh, 900px);
+}
+
+.easy-mermaid-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
+}
+
+/* 図を見ながら組めるように、図とボタンは動かさず、入力欄だけをスクロールさせる。 */
+.easy-mermaid-modal .easy-mermaid-layout {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(380px, 2fr) 3fr;
+	grid-template-rows: minmax(0, 1fr) auto;
+	grid-template-areas:
+		"form preview"
+		"actions preview";
+	column-gap: var(--size-4-4);
+}
+
+.easy-mermaid-modal .easy-mermaid-form {
+	grid-area: form;
+	min-height: 0;
+	overflow-y: auto;
+	padding-inline-end: var(--size-4-2);
+}
+
+.easy-mermaid-modal .easy-mermaid-actions {
+	grid-area: actions;
+	border-top: 1px solid var(--background-modifier-border);
 }
 
 .easy-mermaid-modal .easy-mermaid-preview {
-	min-height: 120px;
-	margin-block: var(--size-4-3);
-	padding: var(--size-4-2);
+	grid-area: preview;
+	min-height: 0;
+	padding: var(--size-4-3);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	overflow: auto;
 	position: relative;
+	container-type: size;
+	display: flex;
+	flex-direction: column;
+	justify-content: safe center;
+}
+
+/* 狭い画面では 1 列にし、図をタイトルの直下に置く。 */
+@media (width < 900px) {
+	.easy-mermaid-modal .easy-mermaid-layout {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(160px, 2fr) minmax(0, 3fr) auto;
+		grid-template-areas:
+			"preview"
+			"form"
+			"actions";
+		row-gap: var(--size-4-3);
+	}
+}
+
+/* 低い画面では図とボタンを固定しきれないので、モーダルの中身ごとスクロールさせる。 */
+@media (height < 560px) {
+	.easy-mermaid-modal .modal-content {
+		overflow-y: auto;
+	}
+
+	.easy-mermaid-modal .easy-mermaid-layout {
+		flex: none;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 240px auto auto;
+		grid-template-areas:
+			"preview"
+			"form"
+			"actions";
+		row-gap: var(--size-4-3);
+	}
+}
+
+/* 図は枠に収める。Pele の SVG は幅を枠に合わせて縮めるが、高さには上限が無い。 */
+.easy-mermaid-modal .easy-mermaid-preview .mermaid > svg {
+	display: block;
+	margin-inline: auto;
+	max-width: 100%;
+	max-height: 100cqh;
 }
 
 .easy-mermaid-modal .easy-mermaid-preview-pending {
@@ -23,4 +102,33 @@
 
 .easy-mermaid-modal .easy-mermaid-preview-message {
 	color: var(--text-muted);
+	text-align: center;
+}
+
+.easy-mermaid-modal .easy-mermaid-node .setting-item-info,
+.easy-mermaid-modal .easy-mermaid-link .setting-item-info {
+	display: none;
+}
+
+/* 見出しが前のノードの行に食い込まないよう、上を空ける。 */
+.easy-mermaid-modal .easy-mermaid-form .setting-item-heading {
+	margin-top: var(--size-4-4);
+}
+
+/* 行の欄は列の幅いっぱいに広げ、長いラベルは省略記号で切る。 */
+.easy-mermaid-modal .easy-mermaid-node .setting-item-control,
+.easy-mermaid-modal .easy-mermaid-link .setting-item-control {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.easy-mermaid-modal .easy-mermaid-node input[type="text"],
+.easy-mermaid-modal .easy-mermaid-link input[type="text"],
+.easy-mermaid-modal .easy-mermaid-link select.dropdown {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.easy-mermaid-modal .easy-mermaid-link select.dropdown {
+	text-overflow: ellipsis;
 }

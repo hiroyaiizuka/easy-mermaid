@@ -59,7 +59,12 @@ export class InsertDiagramModal extends Modal {
 		this.modalEl.addClass('easy-mermaid-modal');
 		this.setTitle('Insert Mermaid diagram');
 
-		new Setting(contentEl).setName('Diagram type').addDropdown((dropdown) => dropdown
+		// 左に入力、右に図。左だけがスクロールし、図とボタンはいつも見えている。
+		const layout = contentEl.createDiv({ cls: 'easy-mermaid-layout' });
+		this.preview = new MermaidPreview(this.app, layout.createDiv({ cls: 'easy-mermaid-preview' }));
+		const form = layout.createDiv({ cls: 'easy-mermaid-form' });
+
+		new Setting(form).setName('Diagram type').addDropdown((dropdown) => dropdown
 			.addOptions(choiceOptions(DIAGRAMS))
 			.setValue(this.diagram.type)
 			.setDisabled(DIAGRAMS.length < 2)
@@ -68,7 +73,7 @@ export class InsertDiagramModal extends Modal {
 				this.renderDirections();
 				this.refresh();
 			}));
-		new Setting(contentEl).setName('Direction').addDropdown((dropdown) => {
+		new Setting(form).setName('Direction').addDropdown((dropdown) => {
 			this.directionDropdown = dropdown.onChange((direction) => {
 				this.diagram.direction = direction;
 				this.changed();
@@ -76,19 +81,17 @@ export class InsertDiagramModal extends Modal {
 		});
 		this.renderDirections();
 
-		new Setting(contentEl).setName('Nodes').setHeading().addButton((button) => button
+		new Setting(form).setName('Nodes').setHeading().addButton((button) => button
 			.setButtonText('Add node')
 			.onClick(() => this.addNode()));
-		this.nodesEl = contentEl.createDiv({ cls: 'easy-mermaid-nodes' });
+		this.nodesEl = form.createDiv({ cls: 'easy-mermaid-nodes' });
 
-		new Setting(contentEl).setName('Links').setHeading().addButton((button) => button
+		new Setting(form).setName('Links').setHeading().addButton((button) => button
 			.setButtonText('Add link')
 			.onClick(() => this.addLink()));
-		this.linksEl = contentEl.createDiv({ cls: 'easy-mermaid-links' });
+		this.linksEl = form.createDiv({ cls: 'easy-mermaid-links' });
 
-		this.preview = new MermaidPreview(this.app, contentEl.createDiv({ cls: 'easy-mermaid-preview' }));
-
-		new Setting(contentEl)
+		new Setting(layout.createDiv({ cls: 'easy-mermaid-actions' }))
 			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
 			.addButton((button) => {
 				this.insertButton = button.setButtonText('Insert').setCta().onClick(() => this.insert());
