@@ -50,6 +50,7 @@
    ```
 2. 空の `test-vault/` を作り、プラグインを置く。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
    ```sh
+   rm -rf test-vault   # 前の test-vault を消す（残したい物は先に移しておく）
    mkdir -p test-vault/.obsidian/plugins/easy-mermaid
    cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/
    ```
@@ -73,6 +74,7 @@
 10. もう一度 Insert Mermaid diagram →「Diagram type」を **Sequence diagram** に。
     - 見える物：Direction の行が無くなり、欄の名前が Participants／Messages になる。
     - 参加者 2 つ（形 Box と Stick figure）、メッセージ 1 つ（ラベル hello）→ Insert → 描かれる。
+    - 続けてもう一度 Insert Mermaid diagram →「Diagram type」を **State diagram** に。欄の名前が States／Transitions になる。状態 2 つ（Idle・Busy。形 State）、遷移 3 つ（Start [*]→Idle、Idle→Busy（ラベル go）、Busy→End [*]）→ Insert → 始点と終点の印つきで描かれる。
 11. もう一度 → **Mind map**。「Add topic」は、最後に触った行の子を足す（無ければ根の子）。次の順で木を作る。
     1. 「Add topic」→ ラベル Plan（これが根）。
     2. 「Add topic」→ ラベル A（Plan の子になる）。
