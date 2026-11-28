@@ -84,8 +84,8 @@ body:not(.is-phone) .easy-mermaid-modal {
 	justify-content: safe center;
 }
 
-/* 狭い画面では 1 列にし、図をタイトルの直下に置く。 */
-@media (width < 900px) {
+/* 狭い画面と低い画面では 1 列にし、図をタイトルの直下に置く。 */
+@media (width < 900px), (height < 560px) {
 	.easy-mermaid-modal .easy-mermaid-layout {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(160px, 2fr) minmax(0, 3fr) auto;
@@ -97,16 +97,16 @@ body:not(.is-phone) .easy-mermaid-modal {
 	}
 }
 
-/* 低い画面でも図とボタンは動かさない。1 列にして図の高さを抑え、入力欄だけをスクロールさせる。 */
+/* 低い画面でも図とボタンは動かさず、入力欄だけをスクロールさせる。図と入力欄で残りの高さを半分ずつ分ける。 */
 @media (height < 560px) {
 	.easy-mermaid-modal .easy-mermaid-layout {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: 40vh minmax(0, 1fr) auto;
-		grid-template-areas:
-			"preview"
-			"form"
-			"actions";
+		grid-template-rows: minmax(120px, 1fr) minmax(0, 1fr) auto;
 		row-gap: var(--size-4-2);
+	}
+
+	/* 図の最低の高さとボタンも入らないほど低いときだけ、中身ごとスクロールしてボタンに届くようにする。 */
+	.easy-mermaid-modal .modal-content {
+		overflow-y: auto;
 	}
 }
 

@@ -369,6 +369,7 @@ test("redraws the preview when a label changes", async ({ obsidian }) => {
 /** Fails unless the element lies inside the window and nothing covers or clips its middle. */
 async function expectInView(name: string, locator: Locator, viewport: Size): Promise<void> {
   const rect = await box(locator)
+  expect(rect.x, `${name} left`).toBeGreaterThanOrEqual(0)
   expect(rect.y, `${name} top`).toBeGreaterThanOrEqual(0)
   expect(rect.y + rect.height, `${name} bottom`).toBeLessThanOrEqual(viewport.height)
   expect(rect.x + rect.width, `${name} right`).toBeLessThanOrEqual(viewport.width)
@@ -391,7 +392,7 @@ test("keeps the preview and the Insert button in view without scrolling", async 
   await expectInView("preview", modal.locator(".easy-mermaid-preview"), OBSERVED_SIZE)
   await expectInView("diagram", modal.locator(PREVIEW_SVG), OBSERVED_SIZE)
   await expectInView("Insert button", modal.getByRole("button", { name: "Insert", exact: true }), OBSERVED_SIZE)
-  expect(await modal.evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
+  expect(await modal.locator(".modal-content").evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
 })
 
 // Short windows: a small laptop, the size from the two-column modal's observation, and a narrow split screen.
@@ -416,6 +417,14 @@ for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, 
       await expectInView(`diagram with the fields at the ${end}`, diagram, size)
       await expectInView(`Insert button with the fields at the ${end}`, insert, size)
     }
+    const fieldsHeight = await form.evaluate((el) => el.clientHeight)
+    const rowHeight = (await box(modal.locator(".easy-mermaid-node").first())).height
+    expect(fieldsHeight, "the fields show at least one whole row").toBeGreaterThanOrEqual(rowHeight)
+
+    await modal.locator(".easy-mermaid-code summary").click()
+    await expect(modal.locator(".easy-mermaid-code")).toHaveAttribute("open", "")
+    await expectInView("diagram with the code open", diagram, size)
+    await expectInView("Insert button with the code open", insert, size)
     expect(await modal.locator(".modal-content").evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
   })
 }
