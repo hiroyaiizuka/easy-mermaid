@@ -1,8 +1,9 @@
-import type { DiagramDefinition } from '../diagram';
+import type { GraphDefinition } from '../diagram';
 import { escapeText, quoteLabel } from '../label';
 import { DIRECTIONS } from './directions';
 
-export const STATE: DiagramDefinition = {
+export const STATE: GraphDefinition = {
+	structure: 'graph',
 	id: 'state',
 	name: 'State diagram',
 	terms: { node: 'state', nodes: 'States', link: 'transition', links: 'Transitions' },
