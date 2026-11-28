@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type LineContainer, planInsertion, type Region } from '../src/core/insertion';
+import { type LineContainer, planInsertion, type Region, type RegionKind } from '../src/core/insertion';
 import { type LineTokens, type ParseMarkdown, readStructure } from '../src/core/note-structure';
 import { RECORDING } from './obsidian-tokens';
 
@@ -18,7 +18,8 @@ function tokensFor(text: string): LineTokens[] {
 const parse: ParseMarkdown = (lines) => tokensFor(lines.join('\n'));
 const read = (text: string) => readStructure(text.split('\n'), tokensFor(text), parse);
 
-const region = ([line, ch]: [number, number], [endLine, endCh]: [number, number], closed = true): Region => ({
+const region = ([line, ch]: [number, number], [endLine, endCh]: [number, number], closed = true, kind: RegionKind = 'code'): Region => ({
+	kind,
 	start: { line, ch },
 	end: { line: endLine, ch: endCh },
 	closed,
@@ -28,10 +29,10 @@ const none = (lines: number) => Array.from({ length: lines }, () => undefined);
 
 describe('readStructure', () => {
 	it('reads the frontmatter, which runs to the end of the note when it never closes', () => {
-		expect(read('---\ntags: a\n---\nbody')).toEqual({ regions: [region([0, 0], [2, 3])], containers: none(4) });
-		expect(read('---\nnot frontmatter\nmore').regions).toEqual([region([0, 0], [2, 4], false)]);
-		expect(read('---\ntitle: a\n\ntags: b\n---\nbody').regions, 'a blank line inside it').toEqual([region([0, 0], [4, 3])]);
-		expect(read('---\na: b\n--- \nbody').regions, 'a space after the closing line').toEqual([region([0, 0], [2, 4])]);
+		expect(read('---\ntags: a\n---\nbody')).toEqual({ regions: [region([0, 0], [2, 3], true, 'frontmatter')], containers: none(4) });
+		expect(read('---\nnot frontmatter\nmore').regions).toEqual([region([0, 0], [2, 4], false, 'frontmatter')]);
+		expect(read('---\ntitle: a\n\ntags: b\n---\nbody').regions, 'a blank line inside it').toEqual([region([0, 0], [4, 3], true, 'frontmatter')]);
+		expect(read('---\na: b\n--- \nbody').regions, 'a space after the closing line').toEqual([region([0, 0], [2, 4], true, 'frontmatter')]);
 	});
 
 	it('reads fenced code blocks, open or closed', () => {
@@ -41,32 +42,32 @@ describe('readStructure', () => {
 	});
 
 	it('reads math and comment blocks, open or closed', () => {
-		expect(read('$$\nx\n\ny\n$$\n\n%%\nc\n\nd\n%%\nafter').regions).toEqual([region([0, 0], [4, 2]), region([6, 0], [10, 2])]);
-		expect(read('$$\nunclosed math\n\nmore').regions).toEqual([region([0, 0], [3, 4], false)]);
-		expect(read('%%\nunclosed comment\n\nmore').regions).toEqual([region([0, 0], [3, 4], false)]);
+		expect(read('$$\nx\n\ny\n$$\n\n%%\nc\n\nd\n%%\nafter').regions).toEqual([region([0, 0], [4, 2], true, 'math'), region([6, 0], [10, 2], true, 'comment')]);
+		expect(read('$$\nunclosed math\n\nmore').regions).toEqual([region([0, 0], [3, 4], false, 'math')]);
+		expect(read('%%\nunclosed comment\n\nmore').regions).toEqual([region([0, 0], [3, 4], false, 'comment')]);
 	});
 
 	it('reads HTML blocks and comments, but not an element that never closes', () => {
-		expect(read('<div>\nhtml\n</div>\n\nafter').regions).toEqual([region([0, 0], [2, 6])]);
-		expect(read('<!-- html comment\n\nmore -->\n\nafter').regions).toEqual([region([0, 0], [2, 8])]);
+		expect(read('<div>\nhtml\n</div>\n\nafter').regions).toEqual([region([0, 0], [2, 6], true, 'html')]);
+		expect(read('<!-- html comment\n\nmore -->\n\nafter').regions).toEqual([region([0, 0], [2, 8], true, 'html')]);
 		expect(read('text <div>open\n\nmore').regions).toEqual([]);
 	});
 
 	it('reads math, a comment and HTML in the middle of a line, but not inline code or links', () => {
 		expect(read('Last $$inline$$ %%c%% `x` <span>s</span> [[link]] **b**').regions).toEqual([
-			region([0, 5], [0, 15]),
-			region([0, 16], [0, 21]),
-			region([0, 26], [0, 40]),
+			region([0, 5], [0, 15], true, 'math'),
+			region([0, 16], [0, 21], true, 'comment'),
+			region([0, 26], [0, 40], true, 'html'),
 		]);
 	});
 
 	it('reads indented code and tables from their lines', () => {
 		expect(read('Para\n\n    indented code\n\n    more indented\n\nafter').regions, 'a blank line inside it').toEqual([
-			region([2, 0], [4, 17]),
+			region([2, 0], [4, 17], true, 'indented-code'),
 		]);
-		expect(read('    a\n\n    b').regions, 'at the start of the note').toEqual([region([0, 0], [2, 5])]);
+		expect(read('    a\n\n    b').regions, 'at the start of the note').toEqual([region([0, 0], [2, 5], true, 'indented-code')]);
 		expect(read('Text\n    not code (lazy)').regions, 'a paragraph continuation').toEqual([]);
-		expect(read('| a | b |\n| - | - |\n| 1 | 2 |\n\nafter').regions).toEqual([region([0, 0], [2, 9])]);
+		expect(read('| a | b |\n| - | - |\n| 1 | 2 |\n\nafter').regions).toEqual([region([0, 0], [2, 9], true, 'table')]);
 	});
 
 	it('reads the content column of list items, nested and ordered, and their blank lines', () => {
@@ -121,7 +122,7 @@ describe('readStructure', () => {
 
 	it('reads blocks inside list items', () => {
 		expect(read('- item\n  $$\n  x\n  $$\n- next')).toEqual({
-			regions: [region([1, 2], [3, 4])],
+			regions: [region([1, 2], [3, 4], true, 'math')],
 			containers: [c('', 2, 2), c('', 2, 2), undefined, undefined, c('', 2, 2)],
 		});
 		expect(read('- item\n  $$\n  x\n  $$\n  more').containers, 'the item goes on after the math').toEqual([
@@ -136,7 +137,7 @@ describe('readStructure', () => {
 			region([1, 0], [4, 10], false),
 		]);
 		expect(read('- item\n\n        list indented code\n\nend')).toEqual({
-			regions: [region([2, 0], [2, 26])],
+			regions: [region([2, 0], [2, 26], true, 'indented-code')],
 			containers: [c('', 2, 2), c('', 2, 0), c('', 2, 2), undefined, undefined],
 		});
 	});
@@ -173,7 +174,7 @@ describe('readStructure', () => {
 
 	it('reads a math block in a callout, whose lines the editor takes as math, markers and all', () => {
 		expect(read('> [!note]\n> $$\n> x\n> $$')).toEqual({
-			regions: [region([1, 2], [3, 4])],
+			regions: [region([1, 2], [3, 4], true, 'math')],
 			containers: [c('> ', 0, 2), c('> ', 0, 2), c('> ', 0, 2), c('> ', 0, 2)],
 		});
 	});
@@ -189,7 +190,7 @@ describe('readStructure', () => {
 
 	it('keeps the quote markers as written', () => {
 		expect(read('>quote\n>\n> | t | u |\n> | - | - |')).toEqual({
-			regions: [region([2, 2], [3, 11])],
+			regions: [region([2, 2], [3, 11], true, 'table')],
 			containers: [c('>', 0, 1), c('>', 0, 1), c('> ', 0, 2), c('> ', 0, 2)],
 		});
 	});

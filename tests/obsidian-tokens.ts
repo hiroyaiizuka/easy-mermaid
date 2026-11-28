@@ -944,5 +944,12 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
+		{ text: '````md\n```\n~~~\n````\nafter', tokens: [] },
+		{ text: '~~~\n```\n~~~\nafter', tokens: [] },
+		{ text: '```js\n    ```\n```\nafter', tokens: [] },
+		{ text: '```x``` inline\npara', tokens: [] },
+		{ text: '---\ndescription: |\n  ```js\n---\nbody\nmore', tokens: [] },
+		{ text: '---\nlead\n...\nbody', tokens: [] },
+		{ text: 'text <div>open\n\n```js\ncode\n```', tokens: [] },
 	],
 };

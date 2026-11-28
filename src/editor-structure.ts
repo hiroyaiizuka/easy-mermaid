@@ -92,7 +92,8 @@ export function trackPosition(view: EditorView, { line, ch }: Position): Positio
 			return { line: at.number - 1, ch: offset - at.from };
 		},
 		stop() {
-			if (tracking.get(view.state) !== undefined) view.dispatch({ effects: tracking.reconfigure([]) });
+			// 後から開いた物が同じ所に自分のリスナーを入れていれば、それは外さない。
+			if (tracking.get(view.state) === listener) view.dispatch({ effects: tracking.reconfigure([]) });
 		},
 	};
 }

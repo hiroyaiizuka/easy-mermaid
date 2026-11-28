@@ -10,11 +10,14 @@ export interface Insertion {
 	text: string;
 }
 
+export type RegionKind = 'frontmatter' | 'code' | 'math' | 'comment' | 'html' | 'indented-code' | 'table';
+
 /**
- * 中に図を入れてはいけない範囲（コードブロック・frontmatter・数式・コメント・HTML・字下げのコード・表）。
- * `start` はその最初の文字、`end` は最後の文字の直後。
+ * 中に図を入れてはいけない範囲。`start` はその最初の文字、`end` は最後の文字の直後。
+ * 最初の文字の前は外（範囲の直前に入れてよい）。frontmatter だけは、前に入れると frontmatter でなくなるので中。
  */
 export interface Region {
+	kind: RegionKind;
 	start: Position;
 	end: Position;
 	/** 閉じずにノートの終わりまで続くなら false。後ろはまだ中なので、前に出す。 */
@@ -91,7 +94,8 @@ function compare(a: Position, b: Position): number {
 function outsideRegions(regions: readonly Region[], at: Position): { at: Position; containerLine: number } {
 	const outer = regions
 		// 閉じていない範囲はノートの終わりまで続くので、最後の文字の後ろも中。
-		.filter((region) => compare(region.start, at) <= 0 && compare(at, region.end) < (region.closed ? 0 : 1))
+		.filter((region) => compare(region.start, at) < (region.kind === 'frontmatter' ? 1 : 0)
+			&& compare(at, region.end) < (region.closed ? 0 : 1))
 		.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
 	if (!outer) return { at, containerLine: at.line };
 	return { at: outer.closed ? outer.end : outer.start, containerLine: outer.start.line };

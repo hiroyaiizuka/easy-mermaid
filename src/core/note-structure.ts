@@ -18,16 +18,16 @@ export type ParseMarkdown = (lines: readonly string[]) => LineTokens[];
  * `<div>` のせいで、その後ろの挿入が全部その前に戻ってしまうため。
  */
 const PAIRS = [
-	{ begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end', openToEnd: true },
-	{ begin: 'formatting-math-begin', end: 'formatting-math-end', openToEnd: true },
-	{ begin: 'comment-start', end: 'comment-end', openToEnd: true },
-	{ begin: 'hmd-html-begin', end: 'hmd-html-end', openToEnd: false },
+	{ kind: 'code', begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end', openToEnd: true },
+	{ kind: 'math', begin: 'formatting-math-begin', end: 'formatting-math-end', openToEnd: true },
+	{ kind: 'comment', begin: 'comment-start', end: 'comment-end', openToEnd: true },
+	{ kind: 'html', begin: 'hmd-html-begin', end: 'hmd-html-end', openToEnd: false },
 ] as const;
 
 /** 印の付いた行が続く間が 1 つの範囲になるもの。字下げのコードは、間の空行もコードの中。 */
 const LINE_RUNS = [
-	{ name: 'hmd-indented-code', acrossBlankLines: true },
-	{ name: 'HyperMD-table-row', acrossBlankLines: false },
+	{ kind: 'indented-code', name: 'hmd-indented-code', acrossBlankLines: true },
+	{ kind: 'table', name: 'HyperMD-table-row', acrossBlankLines: false },
 ] as const;
 
 const LIST_LEVEL = /^HyperMD-list-line-(\d+)$/;
@@ -60,31 +60,32 @@ export function readStructure(lines: readonly string[], tokens: readonly LineTok
 	return { regions, containers };
 }
 
+/** 種類ごとに別に読む。ある種類が開いたままでも、ほかの種類の開きを見落とさない。 */
 function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
-	const regions: Region[] = [];
-	let open: { end: string; openToEnd: boolean; start: Position } | null = null;
-	for (const line of plain) {
-		for (const token of tokens[line] ?? []) {
-			if (open) {
-				if (has(token, open.end)) {
-					regions.push({ start: open.start, end: { line, ch: token.to }, closed: true });
-					open = null;
+	return PAIRS.flatMap(({ kind, begin, end, openToEnd }) => {
+		const regions: Region[] = [];
+		let start: Position | null = null;
+		for (const line of plain) {
+			for (const token of tokens[line] ?? []) {
+				if (start && has(token, end)) {
+					regions.push({ kind, start, end: { line, ch: token.to }, closed: true });
+					start = null;
+				} else if (!start && has(token, begin)) {
+					start = { line, ch: token.from };
 				}
-				continue;
 			}
-			const pair = PAIRS.find(({ begin }) => has(token, begin));
-			if (pair) open = { end: pair.end, openToEnd: pair.openToEnd, start: { line, ch: token.from } };
 		}
-	}
-	if (open?.openToEnd) regions.push({ start: open.start, end: endOf(lines, lines.length - 1), closed: false });
-	return regions;
+		if (start && openToEnd) regions.push({ kind, start, end: endOf(lines, lines.length - 1), closed: false });
+		return regions;
+	});
 }
 
 function lineRunRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
-	return LINE_RUNS.flatMap(({ name, acrossBlankLines }) => runs(
+	return LINE_RUNS.flatMap(({ kind, name, acrossBlankLines }) => runs(
 		plain.filter((line) => lineHas(tokens[line], name)),
 		acrossBlankLines ? lines : undefined,
-	).map(([first, last]) => ({
+	).map(([first, last]): Region => ({
+		kind,
 		start: { line: first, ch: 0 },
 		end: endOf(lines, last),
 		closed: true,
@@ -100,7 +101,7 @@ function frontmatter(lines: readonly string[], tokens: readonly LineTokens[]): R
 	// 閉じの `---` には `def` が付く（キーは `atom`）。
 	const closing = tokens[last]?.[0];
 	const closed = last > 0 && closing !== undefined && closing.from === 0 && has(closing, 'def');
-	return [{ start: { line: 0, ch: 0 }, end: endOf(lines, last), closed }];
+	return [{ kind: 'frontmatter', start: { line: 0, ch: 0 }, end: endOf(lines, last), closed }];
 }
 
 function listLevel(tokens: LineTokens | undefined): number {
@@ -173,7 +174,7 @@ function readQuote(
 	const structure = readStructure(inner, parse(['', ...inner]).slice(1), parse);
 	const shift = ({ line, ch }: Position): Position => ({ line: first + line, ch: ch + (strips[line] ?? 0) });
 	for (const region of structure.regions) {
-		regions.push({ start: shift(region.start), end: shift(region.end), closed: region.closed });
+		regions.push({ ...region, start: shift(region.start), end: shift(region.end) });
 	}
 	for (const [k, strip] of strips.entries()) {
 		const container = structure.containers[k];

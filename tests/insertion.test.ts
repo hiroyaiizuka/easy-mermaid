@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type LineContainer, type NoteStructure, planInsertion, type Region } from '../src/core/insertion';
+import { type LineContainer, type NoteStructure, planInsertion, type Region, type RegionKind } from '../src/core/insertion';
 
 const BLOCK = '```mermaid\nflowchart TB\n```';
 
@@ -8,7 +8,8 @@ const NONE: NoteStructure = { regions: [], containers: [] };
 const plan = (note: string, line: number, ch: number, structure: NoteStructure = NONE) =>
 	planInsertion(note.split('\n'), { line, ch }, structure, BLOCK);
 const at = (line: number, ch: number, toCh = ch) => ({ from: { line, ch }, to: { line, ch: toCh } });
-const region = ([line, ch]: [number, number], [endLine, endCh]: [number, number], closed = true): Region => ({
+const region = ([line, ch]: [number, number], [endLine, endCh]: [number, number], closed = true, kind: RegionKind = 'code'): Region => ({
+	kind,
 	start: { line, ch },
 	end: { line: endLine, ch: endCh },
 	closed,
@@ -61,7 +62,8 @@ describe('planInsertion out of a region it must not enter', () => {
 
 	it('moves out of a closed region to after its end', () => {
 		expect(plan(fenced, 2, 5, code)).toEqual({ ...at(3, 3), text: `\n\n${BLOCK}` });
-		expect(plan(fenced, 1, 0, code), 'at its start').toEqual({ ...at(3, 3), text: `\n\n${BLOCK}` });
+		expect(plan(fenced, 1, 1, code), 'on its first line').toEqual({ ...at(3, 3), text: `\n\n${BLOCK}` });
+		expect(plan(fenced, 1, 0, code), 'just before it').toEqual({ ...at(1, 0), text: `${BLOCK}\n\n` });
 		expect(plan(fenced, 3, 3, code), 'just after its end').toEqual({ ...at(3, 3), text: `\n\n${BLOCK}` });
 		expect(plan(fenced, 4, 0, code), 'on the next line').toEqual({ ...at(4, 0), text: `${BLOCK}\n\n` });
 	});
@@ -85,6 +87,12 @@ describe('planInsertion out of a region it must not enter', () => {
 	it('splits the line after a region that ends in the middle of it', () => {
 		const comment = { regions: [region([0, 5], [0, 13])], containers: [] };
 		expect(plan('Text %%note%% more', 0, 8, comment)).toEqual({ ...at(0, 13, 14), text: `\n\n${BLOCK}\n\n` });
+		expect(plan('Text %%note%% more', 0, 5, comment), 'just before it').toEqual({ ...at(0, 4, 5), text: `\n\n${BLOCK}\n\n` });
+	});
+
+	it('takes the start of the frontmatter as inside it, since a block before it would end it', () => {
+		const frontmatter = { regions: [region([0, 0], [2, 3], true, 'frontmatter')], containers: [] };
+		expect(plan('---\na: b\n---\nbody', 0, 0, frontmatter)).toEqual({ ...at(2, 3), text: `\n\n${BLOCK}` });
 	});
 
 	it('keeps the container of the line the region starts on', () => {
