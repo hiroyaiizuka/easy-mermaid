@@ -678,7 +678,64 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
-		{ text: '- item\n  $$\n  x\n  $$\n  more', tokens: [] },
-		{ text: '- item\n  %%\n  c\n  %%\n  more', tokens: [] },
+		{
+			text: '- item\n  $$\n  x\n  $$\n  more',
+			tokens: [
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-6',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-6',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet_HyperMD-math@0-4',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-math_formatting-math-begin_math_math-block@2-4',
+				],
+				[
+					'HyperMD-math@0-3',
+					'math@0-3',
+				],
+				[
+					'HyperMD-math@0-4',
+					'math@0-2',
+					'formatting_formatting-math_formatting-math-end_math_math-@2-4',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-6',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'list-1@2-6',
+				],
+			],
+		},
+		{
+			text: '- item\n  %%\n  c\n  %%\n  more',
+			tokens: [
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-6',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-6',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-4',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'comment_comment-start_formatting_list-1@2-4',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-3',
+					'comment_hmd-list-indent_hmd-list-indent-1@0-2',
+					'comment_list-1@2-3',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-4',
+					'comment_hmd-list-indent_hmd-list-indent-1@0-2',
+					'comment_comment-end_formatting_list-1@2-4',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet@0-6',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'list-1@2-6',
+				],
+			],
+		},
 	],
 };

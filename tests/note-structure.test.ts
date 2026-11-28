@@ -121,6 +121,14 @@ describe('readStructure', () => {
 			regions: [region([1, 2], [3, 4])],
 			containers: [c('', 2, 2), c('', 2, 2), undefined, undefined, c('', 2, 2)],
 		});
+		expect(read('- item\n  $$\n  x\n  $$\n  more').containers, 'the item goes on after the math').toEqual([
+			c('', 2, 2),
+			c('', 2, 2),
+			undefined,
+			undefined,
+			c('', 2, 2),
+		]);
+		expect(read('- item\n  %%\n  c\n  %%\n  more').containers[4], 'the item goes on after the comment').toEqual(c('', 2, 2));
 		expect(read('- item\n  ```\n  unclosed in item\n\nafter item').regions, 'a fence that never closes').toEqual([
 			region([1, 0], [4, 10], false),
 		]);
