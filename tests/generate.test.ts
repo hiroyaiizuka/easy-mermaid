@@ -334,6 +334,10 @@ describe('generateMermaid for a mind map', () => {
 		expect(() => generateMermaid(mindmap(nodes))).toThrow(message);
 	});
 
+	it('writes only the header for a mind map without topics', () => {
+		expect(generateMermaid(mindmap([]))).toBe('mindmap');
+	});
+
 	it('rejects links, which a tree cannot have', () => {
 		expect(() => generateMermaid({
 			...mindmap([{ id: 'n1', label: 'A', shape: 'default' }]),

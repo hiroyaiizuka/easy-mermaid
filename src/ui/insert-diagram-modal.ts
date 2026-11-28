@@ -1,11 +1,12 @@
 import type { EditorView } from '@codemirror/view';
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
-import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, pickDirection, treeOrder } from '../core/diagram';
+import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, pickDirection, type TreeEntry, treeOrder } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
 import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
+import { SwitchTypeModal } from './switch-type-modal';
 
 const PREVIEW_DELAY_MS = 300;
 const ROOT_OPTION = '(root)';
@@ -20,11 +21,10 @@ export class InsertDiagramModal extends Modal {
 	private nextNodeNumber = 1;
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
-	/** 中身があるときに選ばれた、まだ確かめていない図の種類。 */
-	private pendingType: string | null = null;
 	private typeDropdown!: DropdownComponent;
-	private switchConfirm!: Setting;
 	private nodesEl!: HTMLElement;
+	/** 木の行。選んだ行の印を、行を作り直さずに付け替える。 */
+	private readonly nodeRows = new Map<string, HTMLElement>();
 	private linksEl!: HTMLElement;
 	private preview!: MermaidPreview;
 	private insertButton!: ButtonComponent;
@@ -91,15 +91,6 @@ export class InsertDiagramModal extends Modal {
 				.setValue(this.diagram.type)
 				.onChange((type) => this.requestType(type));
 		});
-		// 種類を替えると中身が消えるので、中身があるときはモーダルの中で確かめる（ブラウザのダイアログは操作を止める）。
-		this.switchConfirm = new Setting(form)
-			.setClass('easy-mermaid-switch-confirm')
-			.setDesc('Switching the diagram type clears the current diagram.')
-			.addButton((button) => button.setButtonText('Keep editing').onClick(() => this.keepType()))
-			.addButton((button) => button.setButtonText('Switch').setDestructive().onClick(() => {
-				if (this.pendingType) this.switchType(this.pendingType);
-			}));
-		this.switchConfirm.settingEl.hide();
 
 		this.directionSetting = new Setting(form).setName('Direction').addDropdown((dropdown) => {
 			this.directionDropdown = dropdown.onChange((direction) => {
@@ -137,26 +128,19 @@ export class InsertDiagramModal extends Modal {
 		this.onClosed();
 	}
 
+	/** 中身（状態遷移図ではノードの無い `[*] --> [*]` も）があるときは、消す前に確かめる。 */
 	private requestType(type: string): void {
-		if (type === this.diagram.type) {
-			this.keepType();
-		} else if (this.diagram.nodes.length === 0) {
+		if (this.diagram.nodes.length === 0 && this.diagram.links.length === 0) {
 			this.switchType(type);
-		} else {
-			this.pendingType = type;
-			this.switchConfirm.settingEl.show();
+			return;
 		}
-	}
-
-	private keepType(): void {
-		this.pendingType = null;
-		this.switchConfirm.settingEl.hide();
-		this.typeDropdown.setValue(this.diagram.type);
+		new SwitchTypeModal(this.app, (switched) => {
+			if (switched) this.switchType(type);
+			else this.typeDropdown.setValue(this.diagram.type);
+		}).open();
 	}
 
 	private switchType(type: string): void {
-		this.pendingType = null;
-		this.switchConfirm.settingEl.hide();
 		this.diagram = this.emptyDiagram(diagramDefinition(type));
 		this.nextNodeNumber = 1;
 		this.selectedId = null;
@@ -234,10 +218,11 @@ export class InsertDiagramModal extends Modal {
 
 	private renderNodes(): void {
 		this.nodesEl.empty();
+		this.nodeRows.clear();
 		const tree = this.definition.structure === 'tree';
 		const rows = tree ? treeOrder(this.diagram.nodes) : this.diagram.nodes.map((node) => ({ node, depth: 0 }));
-		for (const { node, depth } of rows) {
-			const below = tree ? this.descendants(node) : [];
+		rows.forEach(({ node, depth }, i) => {
+			const below = tree ? subtree(rows, i, depth) : [];
 			const row = new Setting(this.nodesEl)
 				.setClass('easy-mermaid-node')
 				.addText((text) => text
@@ -256,10 +241,12 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}));
 			if (tree) {
+				this.nodeRows.set(node.id, row.settingEl);
 				row.settingEl.setCssProps({ '--easy-mermaid-depth': String(depth) });
 				row.settingEl.toggleClass('is-selected', node.id === this.selectedId);
 				row.settingEl.addEventListener('focusin', () => this.select(node.id));
-				row.addDropdown((dropdown) => this.parentDropdown(dropdown, node, below));
+				const excluded = new Set([node, ...below]);
+				row.addDropdown((dropdown) => this.parentDropdown(dropdown, node, rows.map((r) => r.node).filter((n) => !excluded.has(n))));
 			}
 			const { node: term } = this.definition.terms;
 			row.addExtraButton((button) => button
@@ -272,23 +259,19 @@ export class InsertDiagramModal extends Modal {
 					if (!this.diagram.nodes.some((n) => n.id === this.selectedId)) this.selectedId = null;
 					this.refresh();
 				}));
-		}
+		});
 	}
 
-	/** 根は親を選べない。ほかは、自分と自分の下の物を除いた話題から選ぶ。 */
-	private parentDropdown(dropdown: DropdownComponent, node: DiagramNode, below: readonly DiagramNode[]): void {
+	/** 根は親を選べない。ほかは candidates（自分と自分の下の物を除いた話題）から選ぶ。 */
+	private parentDropdown(dropdown: DropdownComponent, node: DiagramNode, candidates: readonly DiagramNode[]): void {
 		dropdown.selectEl.addClass('easy-mermaid-parent');
 		dropdown.selectEl.setAttribute('aria-label', 'Parent');
 		if (node.parent === undefined) {
 			dropdown.addOption('', ROOT_OPTION).setDisabled(true);
 			return;
 		}
-		const excluded = new Set([node, ...below]);
-		const candidates = treeOrder(this.diagram.nodes)
-			.filter(({ node: n }) => !excluded.has(n))
-			.map(({ node: n }) => ({ id: n.id, name: n.label || n.id }));
 		dropdown
-			.addOptions(choiceOptions(candidates))
+			.addOptions(choiceOptions(candidates.map((n) => ({ id: n.id, name: n.label || n.id }))))
 			.setValue(node.parent)
 			.onChange((parent) => {
 				node.parent = parent;
@@ -298,23 +281,9 @@ export class InsertDiagramModal extends Modal {
 			});
 	}
 
-	private descendants(node: DiagramNode): DiagramNode[] {
-		const found: DiagramNode[] = [];
-		const ids = new Set([node.id]);
-		// 並びは深さ優先なので、子は親より後ろにある。
-		for (const { node: n } of treeOrder(this.diagram.nodes)) {
-			if (n.parent !== undefined && ids.has(n.parent)) {
-				found.push(n);
-				ids.add(n.id);
-			}
-		}
-		return found;
-	}
-
 	private select(id: string): void {
 		this.selectedId = id;
-		const order = treeOrder(this.diagram.nodes);
-		Array.from(this.nodesEl.children).forEach((rowEl, i) => rowEl.toggleClass('is-selected', order[i]?.node.id === id));
+		for (const [rowId, rowEl] of this.nodeRows) rowEl.toggleClass('is-selected', rowId === id);
 	}
 
 	/** 始点・終点・親の選択肢の表示名だけを直す。入力のたびに行を作り直さない。 */
@@ -398,6 +367,13 @@ export class InsertDiagramModal extends Modal {
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();
 	}
+}
+
+/** 深さ優先の並びで、深さ depth の i 番目の下にある物（次に同じ深さ以下が来るまで）。 */
+function subtree(rows: readonly TreeEntry[], i: number, depth: number): DiagramNode[] {
+	const rest = rows.slice(i + 1);
+	const end = rest.findIndex((row) => row.depth <= depth);
+	return (end === -1 ? rest : rest.slice(0, end)).map((row) => row.node);
 }
 
 /** `participant` → `Participant`。 */

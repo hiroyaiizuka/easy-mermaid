@@ -80,9 +80,10 @@ export interface TreeEntry {
 
 /**
  * 木を根から深さ優先でたどった並び。生成とモーダルの行の並びが同じ物を使う。
- * 根が 1 つでない・親が無い・親をたどって根に着かない（循環）は、GUI と定義の食い違いなので投げる。
+ * 話題が無ければ空。根が 1 つでない・親が無い・親をたどって根に着かない（循環）は、GUI と定義の食い違いなので投げる。
  */
 export function treeOrder(nodes: readonly DiagramNode[]): TreeEntry[] {
+	if (nodes.length === 0) return [];
 	const roots = nodes.filter((node) => node.parent === undefined);
 	const [root, ...others] = roots;
 	if (!root || others.length > 0) throw new Error(`A tree needs exactly one root, but it has ${roots.length}`);

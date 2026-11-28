@@ -133,11 +133,21 @@ body:not(.is-phone) .easy-mermaid-modal {
 	text-overflow: ellipsis;
 }
 
-/* マインドマップの話題の行は、親子の深さぶん字下げして木に見せる。最後に触った行が「Add topic」の親になる。 */
+/* マインドマップの話題の行は、親子の深さぶん字下げして木に見せる（深くても欄が潰れないよう、列の半分まで）。 */
 .easy-mermaid-modal .easy-mermaid-node {
-	padding-inline-start: calc(var(--easy-mermaid-depth, 0) * var(--size-4-6));
+	padding-inline-start: min(calc(var(--easy-mermaid-depth, 0) * 1.5em), 50%);
 }
 
+/* 最後に触った行。「Add topic」はこの行の子を足す。 */
 .easy-mermaid-modal .easy-mermaid-node.is-selected {
-	box-shadow: inset 3px 0 0 var(--interactive-accent);
+	background-color: var(--background-modifier-hover);
+	border-radius: var(--radius-s);
+}
+
+/* 長いラベルの話題があっても、形と親の欄が行を押し広げないようにする。 */
+.easy-mermaid-modal .easy-mermaid-node select.dropdown {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 30%;
+	text-overflow: ellipsis;
 }

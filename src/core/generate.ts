@@ -1,4 +1,4 @@
-import { type Diagram, type DiagramDefinition, findById, treeOrder } from './diagram';
+import { type Diagram, type DiagramDefinition, type DiagramNode, findById, treeOrder } from './diagram';
 import { diagramDefinition } from './diagrams';
 
 const INDENT = '    ';
@@ -13,7 +13,7 @@ export function generateMermaid(diagram: Diagram): string {
 }
 
 function bodyLines(definition: DiagramDefinition, diagram: Diagram): string[] {
-	const nodeLine = (node: Diagram['nodes'][number]) => findById(definition.shapes, node.shape, 'node shape').line(node.id, node.label);
+	const nodeLine = (node: DiagramNode) => findById(definition.shapes, node.shape, 'node shape').line(node.id, node.label);
 	if (definition.structure === 'tree') {
 		if (diagram.links.length > 0) throw new Error('A tree has no links');
 		// 親子は字下げの深さだけで決まる。
