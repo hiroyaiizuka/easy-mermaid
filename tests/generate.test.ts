@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Diagram } from '../src/core/diagram';
+import { type Diagram, pickDirection } from '../src/core/diagram';
 import { FLOWCHART } from '../src/core/diagrams/flowchart';
-import { generateMermaid, quoteLabel, toCodeBlock } from '../src/core/generate';
+import { SEQUENCE } from '../src/core/diagrams/sequence';
+import { STATE } from '../src/core/diagrams/state';
+import { generateMermaid, toCodeBlock } from '../src/core/generate';
+import { escapeText, quoteLabel } from '../src/core/label';
 
 function flowchart(partial: Partial<Diagram>): Diagram {
 	return { type: 'flowchart', direction: 'TB', nodes: [], links: [], ...partial };
@@ -62,6 +65,14 @@ describe('generateMermaid', () => {
 		expect(source.split('\n')[3]).toBe(`    ${line}`);
 	});
 
+	it('keeps the spaces around a link label', () => {
+		const source = generateMermaid(flowchart({
+			nodes: [{ id: 'n1', label: 'A', shape: 'rectangle' }],
+			links: [{ from: 'n1', to: 'n1', style: 'arrow', label: '  yes  ' }],
+		}));
+		expect(source.split('\n')[2]).toBe('    n1 -->|"  yes  "| n1');
+	});
+
 	it('treats a whitespace-only link label as no label', () => {
 		const source = generateMermaid(flowchart({
 			nodes: [{ id: 'n1', label: 'A', shape: 'rectangle' }],
@@ -100,7 +111,182 @@ describe('generateMermaid', () => {
 	it('covers every shape and link style the flowchart definition offers', () => {
 		expect(FLOWCHART.shapes.map((s) => s.id)).toEqual(['rectangle', 'rounded', 'diamond', 'circle', 'stadium']);
 		expect(FLOWCHART.links.map((l) => l.id)).toEqual(['arrow', 'dotted', 'thick', 'line']);
-		expect(FLOWCHART.directions.map((d) => d.id)).toEqual(['TB', 'LR', 'BT', 'RL']);
+		expect(FLOWCHART.directions?.map((d) => d.id)).toEqual(['TB', 'LR', 'BT', 'RL']);
+	});
+});
+
+function sequence(partial: Partial<Diagram>): Diagram {
+	return { type: 'sequence', direction: '', nodes: [], links: [], ...partial };
+}
+
+function state(partial: Partial<Diagram>): Diagram {
+	return { type: 'state', direction: 'TB', nodes: [], links: [], ...partial };
+}
+
+describe('generateMermaid for a sequence diagram', () => {
+	const people = [
+		{ id: 'n1', label: 'Alice', shape: 'participant' },
+		{ id: 'n2', label: 'Bob', shape: 'actor' },
+	];
+
+	it('writes participants and messages without a direction', () => {
+		const source = generateMermaid(sequence({
+			nodes: people,
+			links: [
+				{ from: 'n1', to: 'n2', style: 'solid', label: 'Hello' },
+				{ from: 'n2', to: 'n1', style: 'dotted', label: 'Hi' },
+			],
+		}));
+
+		expect(source).toBe([
+			'sequenceDiagram',
+			'    participant n1 as Alice',
+			'    actor n2 as Bob',
+			'    n1 ->> n2: Hello',
+			'    n2 -->> n1: Hi',
+		].join('\n'));
+	});
+
+	it('drops the spaces around a participant name, which would end the line in spaces', () => {
+		const source = generateMermaid(sequence({ nodes: [{ id: 'n1', label: ' Alice ', shape: 'participant' }] }));
+		expect(source.split('\n')[1]).toBe('    participant n1 as Alice');
+	});
+
+	it('ignores a direction left on the diagram', () => {
+		expect(generateMermaid(sequence({ direction: 'LR', nodes: people })).split('\n')[0]).toBe('sequenceDiagram');
+	});
+
+	it.each([
+		['solid', 'n1 ->> n2: go'],
+		['dotted', 'n1 -->> n2: go'],
+		['solidLine', 'n1 -> n2: go'],
+		['dottedLine', 'n1 --> n2: go'],
+		['cross', 'n1 -x n2: go'],
+		['async', 'n1 -) n2: go'],
+	])('writes a %s message', (style, line) => {
+		const source = generateMermaid(sequence({ nodes: people, links: [{ from: 'n1', to: 'n2', style, label: 'go' }] }));
+		expect(source.split('\n')[3]).toBe(`    ${line}`);
+	});
+
+	it.each(['', '   '])('keeps the colon of a message labelled %j', (label) => {
+		const source = generateMermaid(sequence({ nodes: people, links: [{ from: 'n1', to: 'n2', style: 'solid', label }] }));
+		expect(source.split('\n')[3]).toBe('    n1 ->> n2:');
+	});
+
+	it('escapes labels without quoting them', () => {
+		const source = generateMermaid(sequence({
+			nodes: [{ id: 'n1', label: 'say "hi"; #1', shape: 'participant' }],
+			links: [{ from: 'n1', to: 'n1', style: 'solid', label: 'a;b #2 c:d\nnext' }],
+		}));
+		expect(source).toBe([
+			'sequenceDiagram',
+			'    participant n1 as say #quot;hi#quot;#59; #35;1',
+			'    n1 ->> n1: a#59;b #35;2 c#58;d<br>next',
+		].join('\n'));
+	});
+
+	it.each(['', '   '])('keeps a participant labelled %j drawable', (label) => {
+		const source = generateMermaid(sequence({ nodes: [{ id: 'n1', label, shape: 'actor' }] }));
+		expect(source.split('\n')[1]).toBe('    actor n1 as #32;');
+	});
+
+	it('offers boxes and stick figures, and six kinds of message', () => {
+		expect(SEQUENCE.shapes.map((s) => s.id)).toEqual(['participant', 'actor']);
+		expect(SEQUENCE.links.map((l) => l.id)).toEqual(['solid', 'dotted', 'solidLine', 'dottedLine', 'cross', 'async']);
+		expect(SEQUENCE.directions).toBeUndefined();
+	});
+});
+
+describe('generateMermaid for a state diagram', () => {
+	const states = [
+		{ id: 'n1', label: 'Idle', shape: 'state' },
+		{ id: 'n2', label: 'Ready?', shape: 'choice' },
+	];
+
+	it('writes the direction on its own line, then states and transitions', () => {
+		const source = generateMermaid(state({
+			direction: 'LR',
+			nodes: states,
+			links: [
+				{ from: '[*]', to: 'n1', style: 'transition', label: '' },
+				{ from: 'n1', to: 'n2', style: 'transition', label: 'check' },
+				{ from: 'n2', to: '[*]', style: 'transition', label: 'yes' },
+			],
+		}));
+
+		expect(source).toBe([
+			'stateDiagram-v2',
+			'    direction LR',
+			'    state "Idle" as n1',
+			'    state n2 <<choice>>',
+			'    [*] --> n1',
+			'    n1 --> n2 : check',
+			'    n2 --> [*] : yes',
+		].join('\n'));
+	});
+
+	it.each(['TB', 'LR', 'BT', 'RL'])('writes direction %s', (direction) => {
+		const source = generateMermaid(state({ direction, nodes: states }));
+		expect(source.split('\n').slice(0, 2)).toEqual(['stateDiagram-v2', `    direction ${direction}`]);
+	});
+
+	it('leaves out the colon of a transition without a label', () => {
+		const source = generateMermaid(state({ nodes: states, links: [{ from: 'n1', to: 'n1', style: 'transition', label: '  ' }] }));
+		expect(source.split('\n')[4]).toBe('    n1 --> n1');
+	});
+
+	it('escapes labels on states and transitions', () => {
+		const source = generateMermaid(state({
+			nodes: [{ id: 'n1', label: 'say "hi" {x}', shape: 'state' }],
+			links: [{ from: 'n1', to: 'n1', style: 'transition', label: 'a;b #1 c:d\nnext' }],
+		}));
+		expect(source.split('\n').slice(2)).toEqual([
+			'    state "say #quot;hi#quot; #123;x#125;" as n1',
+			'    n1 --> n1 : a#59;b #35;1 c#58;d<br>next',
+		]);
+	});
+
+	it.each(['', '   '])('keeps a state labelled %j drawable', (label) => {
+		const source = generateMermaid(state({ nodes: [{ id: 'n1', label, shape: 'state' }] }));
+		expect(source.split('\n')[2]).toBe('    state "#32;" as n1');
+	});
+
+	it('offers plain and choice states, one transition, and start and end points', () => {
+		expect(STATE.shapes.map((s) => s.id)).toEqual(['state', 'choice']);
+		expect(STATE.links.map((l) => l.id)).toEqual(['transition']);
+		expect(STATE.directions?.map((d) => d.id)).toEqual(['TB', 'LR', 'BT', 'RL']);
+		expect(STATE.linkEnds).toEqual({ from: [{ id: '[*]', name: 'Start [*]' }], to: [{ id: '[*]', name: 'End [*]' }] });
+	});
+});
+
+describe('pickDirection', () => {
+	it('keeps the preferred direction when the diagram offers it', () => {
+		expect(pickDirection(STATE, 'RL')).toBe('RL');
+		expect(pickDirection(FLOWCHART, 'BT')).toBe('BT');
+	});
+
+	it('falls back to the first direction the diagram offers', () => {
+		expect(pickDirection(STATE, 'XX')).toBe('TB');
+	});
+
+	it('gives no direction for a diagram without one', () => {
+		expect(pickDirection(SEQUENCE, 'LR')).toBe('');
+	});
+});
+
+describe('escapeText', () => {
+	it.each([
+		['plain', 'plain'],
+		['"x"', '#quot;x#quot;'],
+		['a;b', 'a#59;b'],
+		['#1', '#35;1'],
+		['a:b', 'a#58;b'],
+		['one\ntwo', 'one<br>two'],
+		['one\r\ntwo', 'one<br>two'],
+		['50% <b>', '50#37; #60;b#62;'],
+		['```', '#96;#96;#96;'],
+	])('escapes %j as %s', (label, escaped) => {
+		expect(escapeText(label)).toBe(escaped);
 	});
 });
 

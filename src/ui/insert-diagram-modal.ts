@@ -14,12 +14,19 @@ export class InsertDiagramModal extends Modal {
 	private readonly view: EditorView | null;
 	private tracker: PositionTracker | null = null;
 	private diagram: Diagram;
+	/** 最後に選んだ向き。向きの無い図を挟んでも、次の向きのある図に引き継ぐ。 */
+	private preferredDirection: string;
 	private nextNodeNumber = 1;
 	private nodesEl!: HTMLElement;
 	private linksEl!: HTMLElement;
 	private preview!: MermaidPreview;
 	private insertButton!: ButtonComponent;
+	private directionSetting!: Setting;
 	private directionDropdown!: DropdownComponent;
+	private nodesHeading!: Setting;
+	private addNodeButton!: ButtonComponent;
+	private linksHeading!: Setting;
+	private addLinkButton!: ButtonComponent;
 	private readonly schedulePreview = debounce(() => this.renderPreview(), PREVIEW_DELAY_MS, true);
 
 	constructor(
@@ -32,11 +39,12 @@ export class InsertDiagramModal extends Modal {
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
 		this.cursor = editor.getCursor('to');
 		this.view = editorView(editor);
+		this.preferredDirection = defaultDirection;
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
 	}
 
 	private emptyDiagram(definition: DiagramDefinition): Diagram {
-		return { type: definition.id, direction: pickDirection(definition, this.defaultDirection), nodes: [], links: [] };
+		return { type: definition.id, direction: pickDirection(definition, this.preferredDirection), nodes: [], links: [] };
 	}
 
 	private get definition(): DiagramDefinition {
@@ -67,29 +75,30 @@ export class InsertDiagramModal extends Modal {
 		new Setting(form).setName('Diagram type').addDropdown((dropdown) => dropdown
 			.addOptions(choiceOptions(DIAGRAMS))
 			.setValue(this.diagram.type)
-			.setDisabled(DIAGRAMS.length < 2)
 			.onChange((type) => {
 				this.diagram = this.emptyDiagram(diagramDefinition(type));
-				this.renderDirections();
+				this.nextNodeNumber = 1;
+				this.renderDefinition();
 				this.refresh();
 			}));
-		new Setting(form).setName('Direction').addDropdown((dropdown) => {
+		this.directionSetting = new Setting(form).setName('Direction').addDropdown((dropdown) => {
 			this.directionDropdown = dropdown.onChange((direction) => {
 				this.diagram.direction = direction;
+				this.preferredDirection = direction;
 				this.changed();
 			});
 		});
-		this.renderDirections();
 
-		new Setting(form).setName('Nodes').setHeading().addButton((button) => button
-			.setButtonText('Add node')
-			.onClick(() => this.addNode()));
+		this.nodesHeading = new Setting(form).setHeading().addButton((button) => {
+			this.addNodeButton = button.onClick(() => this.addNode());
+		});
 		this.nodesEl = form.createDiv({ cls: 'easy-mermaid-nodes' });
 
-		new Setting(form).setName('Links').setHeading().addButton((button) => button
-			.setButtonText('Add link')
-			.onClick(() => this.addLink()));
+		this.linksHeading = new Setting(form).setHeading().addButton((button) => {
+			this.addLinkButton = button.onClick(() => this.addLink());
+		});
 		this.linksEl = form.createDiv({ cls: 'easy-mermaid-links' });
+		this.renderDefinition();
 
 		new Setting(layout.createDiv({ cls: 'easy-mermaid-actions' }))
 			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
@@ -112,7 +121,7 @@ export class InsertDiagramModal extends Modal {
 		const number = this.nextNodeNumber++;
 		this.diagram.nodes.push({
 			id: `n${number}`,
-			label: `Node ${number}`,
+			label: `${capitalize(this.definition.terms.node)} ${number}`,
 			shape: this.definition.shapes[0].id,
 		});
 		this.refresh();
@@ -121,7 +130,8 @@ export class InsertDiagramModal extends Modal {
 	private addLink(): void {
 		const [first, second] = this.diagram.nodes;
 		if (!first) {
-			new Notice('Add a node before adding a link.');
+			const { node, link } = this.definition.terms;
+			new Notice(`Add a ${node} before adding a ${link}.`);
 			return;
 		}
 		this.diagram.links.push({
@@ -143,15 +153,22 @@ export class InsertDiagramModal extends Modal {
 		this.insertButton.setDisabled(this.diagram.nodes.length === 0);
 		if (this.diagram.nodes.length === 0) {
 			this.schedulePreview.cancel();
-			this.preview.showMessage('Add a node to see a preview.');
+			this.preview.showMessage(`Add a ${this.definition.terms.node} to see a preview.`);
 			return;
 		}
 		this.schedulePreview();
 	}
 
-	private renderDirections(): void {
+	/** 図の種類で変わる所（向きの選択肢と、ノードと辺の呼び名）を描き直す。 */
+	private renderDefinition(): void {
+		const { directions, terms } = this.definition;
+		this.directionSetting.settingEl.toggle(directions !== undefined);
 		this.directionDropdown.selectEl.empty();
-		this.directionDropdown.addOptions(choiceOptions(this.definition.directions)).setValue(this.diagram.direction);
+		if (directions) this.directionDropdown.addOptions(choiceOptions(directions)).setValue(this.diagram.direction);
+		this.nodesHeading.setName(terms.nodes);
+		this.addNodeButton.setButtonText(`Add ${terms.node}`);
+		this.linksHeading.setName(terms.links);
+		this.addLinkButton.setButtonText(`Add ${terms.link}`);
 	}
 
 	private renderNodes(): void {
@@ -176,7 +193,7 @@ export class InsertDiagramModal extends Modal {
 					}))
 				.addExtraButton((button) => button
 					.setIcon('trash')
-					.setTooltip('Remove node')
+					.setTooltip(`Remove ${this.definition.terms.node}`)
 					.onClick(() => {
 						this.diagram.nodes = this.diagram.nodes.filter((n) => n !== node);
 						this.diagram.links = this.diagram.links.filter((l) => l.from !== node.id && l.to !== node.id);
@@ -194,12 +211,15 @@ export class InsertDiagramModal extends Modal {
 
 	private renderLinks(): void {
 		this.linksEl.empty();
-		const nodeOptions = Object.fromEntries(this.diagram.nodes.map((n) => [n.id, n.label || n.id]));
+		const nodes = this.diagram.nodes.map((n) => ({ id: n.id, name: n.label || n.id }));
+		const ends = this.definition.linkEnds;
+		const fromOptions = choiceOptions([...(ends?.from ?? []), ...nodes]);
+		const toOptions = choiceOptions([...nodes, ...(ends?.to ?? [])]);
 		for (const link of this.diagram.links) {
 			new Setting(this.linksEl)
 				.setClass('easy-mermaid-link')
 				.addDropdown((dropdown) => dropdown
-					.addOptions(nodeOptions)
+					.addOptions(fromOptions)
 					.setValue(link.from)
 					.onChange((from) => {
 						link.from = from;
@@ -213,7 +233,7 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
-					.addOptions(nodeOptions)
+					.addOptions(toOptions)
 					.setValue(link.to)
 					.onChange((to) => {
 						link.to = to;
@@ -228,7 +248,7 @@ export class InsertDiagramModal extends Modal {
 					}))
 				.addExtraButton((button) => button
 					.setIcon('trash')
-					.setTooltip('Remove link')
+					.setTooltip(`Remove ${this.definition.terms.link}`)
 					.onClick(() => {
 						this.diagram.links = this.diagram.links.filter((l) => l !== link);
 						this.refresh();
@@ -258,4 +278,9 @@ export class InsertDiagramModal extends Modal {
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();
 	}
+}
+
+/** `participant` → `Participant`。 */
+function capitalize(term: string): string {
+	return term.charAt(0).toUpperCase() + term.slice(1);
 }
