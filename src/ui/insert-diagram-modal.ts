@@ -14,6 +14,8 @@ export class InsertDiagramModal extends Modal {
 	private readonly view: EditorView | null;
 	private tracker: PositionTracker | null = null;
 	private diagram: Diagram;
+	/** 最後に選んだ向き。向きの無い図を挟んでも、次の向きのある図に引き継ぐ。 */
+	private preferredDirection: string;
 	private nextNodeNumber = 1;
 	private nodesEl!: HTMLElement;
 	private linksEl!: HTMLElement;
@@ -37,11 +39,12 @@ export class InsertDiagramModal extends Modal {
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
 		this.cursor = editor.getCursor('to');
 		this.view = editorView(editor);
+		this.preferredDirection = defaultDirection;
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
 	}
 
-	private emptyDiagram(definition: DiagramDefinition, preferredDirection = this.defaultDirection): Diagram {
-		return { type: definition.id, direction: pickDirection(definition, preferredDirection), nodes: [], links: [] };
+	private emptyDiagram(definition: DiagramDefinition): Diagram {
+		return { type: definition.id, direction: pickDirection(definition, this.preferredDirection), nodes: [], links: [] };
 	}
 
 	private get definition(): DiagramDefinition {
@@ -73,8 +76,7 @@ export class InsertDiagramModal extends Modal {
 			.addOptions(choiceOptions(DIAGRAMS))
 			.setValue(this.diagram.type)
 			.onChange((type) => {
-				// 向きは、選んでいた物を次の種類でも選べるなら引き継ぐ。
-				this.diagram = this.emptyDiagram(diagramDefinition(type), this.diagram.direction || this.defaultDirection);
+				this.diagram = this.emptyDiagram(diagramDefinition(type));
 				this.nextNodeNumber = 1;
 				this.renderDefinition();
 				this.refresh();
@@ -82,6 +84,7 @@ export class InsertDiagramModal extends Modal {
 		this.directionSetting = new Setting(form).setName('Direction').addDropdown((dropdown) => {
 			this.directionDropdown = dropdown.onChange((direction) => {
 				this.diagram.direction = direction;
+				this.preferredDirection = direction;
 				this.changed();
 			});
 		});

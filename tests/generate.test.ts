@@ -147,6 +147,11 @@ describe('generateMermaid for a sequence diagram', () => {
 		].join('\n'));
 	});
 
+	it('drops the spaces around a participant name, which would end the line in spaces', () => {
+		const source = generateMermaid(sequence({ nodes: [{ id: 'n1', label: ' Alice ', shape: 'participant' }] }));
+		expect(source.split('\n')[1]).toBe('    participant n1 as Alice');
+	});
+
 	it('ignores a direction left on the diagram', () => {
 		expect(generateMermaid(sequence({ direction: 'LR', nodes: people })).split('\n')[0]).toBe('sequenceDiagram');
 	});
