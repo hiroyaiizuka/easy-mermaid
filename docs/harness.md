@@ -45,7 +45,7 @@
 1. main を開いている作業コピー（チケットの worktree ではない方。`git worktree list` で `[main]` の付いた所）で、main を最新にしてビルドする。
    ```sh
    git pull --ff-only
-   git rev-parse HEAD   # この SHA を控える。リリースでタグを付けるのはこのコミット
+   git rev-parse HEAD origin/main   # 2 行が同じ SHA であること（違えば手元の main に push していないコミットがある）。この SHA を控える。リリースでタグを付けるのはこのコミット
    npm ci && npm run build
    ```
 2. 空の `test-vault/` を作り、プラグインを置く。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
@@ -118,7 +118,7 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 - 最初に `git fetch origin` で origin/main を最新にする。
 - タグにするのは origin/main の先頭（`git rev-parse origin/main`）。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭で確認をやり直すか、本人が進んだ分を見てそのまま出すと決める。
 - その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、先頭の SHA の実行が cancelled になることはふつう無い。cancelled なら `gh run rerun <run-id>` で回し直す。
-- 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）と、部品ノートの保存形式（同じ文書の「オーナーに聞きたいこと」）。
+- 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
 
 最初のリリース（0.1.0）だけ：
 
