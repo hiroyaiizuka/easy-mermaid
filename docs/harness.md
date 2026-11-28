@@ -44,7 +44,8 @@
 
 1. main を開いている作業コピー（チケットの worktree ではない方。`git worktree list` で `[main]` の付いた所）で、main を最新にしてビルドする。
    ```sh
-   git pull
+   git pull --ff-only
+   git rev-parse HEAD   # この SHA を控える。リリースでタグを付けるのはこのコミット
    npm ci && npm run build
    ```
 2. `test-vault/` を作り、プラグインを置く。
@@ -58,7 +59,7 @@
 
 #### GUI で図を作る（3 分）
 
-コマンドはどれもエディタで動く。ノートはソースモードで開いておく（Cmd+P →「Toggle Live Preview/Source mode」。Live Preview では閉じた ```mermaid ブロックが図として描かれ、ブロックの中にカーソルを置きにくい）。「閲覧モードで見る」手順のあとは、編集に戻してから次の手順に進む。
+コマンドはどれもエディタで動く。始める前に、設定 → エディタ →「既定の編集モード」をソースモードにしておく（新しく開くノートもソースモードになる。Live Preview では閉じた ```mermaid ブロックが図として描かれ、ブロックの中にカーソルを置きにくい）。「閲覧モードで見る」手順のあとは、編集に戻してから次の手順に進む。
 
 5. 新しいノートを作り、本文に 1 行だけ何か書いて、その次の行にカーソルを置く。
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
@@ -114,10 +115,9 @@
 
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
-- タグにするコミットを 1 つ決め、SHA を控える（`git fetch origin && git rev-parse origin/main`）。
-- そのコミットで、CI の `check` と `e2e` が緑（`gh run list --commit <SHA>`）。
-- オーナーが上の「0.1.0 の確認（10 分）」を、そのコミットのビルドで通した（0.1.0 のとき。`git rev-parse HEAD` が同じ SHA の作業コピーでビルドしたか）。
-- 確かめている間に main が進んだら、新しい先頭で確かめ直すか、控えた SHA のまま打つ。
+- タグにするコミットを 1 つ決め、SHA を控える。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA（その SHA のビルドで確認を通した物）。2 回目からは `git fetch origin && git rev-parse origin/main`。
+- その SHA が origin/main に入っている（`git merge-base --is-ancestor <SHA> origin/main` が成功する）。
+- その SHA で、CI の `check` と `e2e` が緑（`gh run list --commit <SHA>`）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、cancelled なら `gh run rerun <run-id>` で回し直し、緑になってから打つ。
 
 最初のリリース（0.1.0）だけ：
 
@@ -131,7 +131,7 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 
 2 回目から：
 
-1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げてステージする。コミットして PR にし、main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
+1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`package.json` と `package-lock.json` の version が上がり、`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げる（ステージされるのは後の 2 つだけ）。4 ファイルを `git add` してコミットし、PR にして main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
 2. main に入ったら、上の確かめ方で SHA を決め、`git tag <version> <SHA>` → `git push origin <version>`。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。

@@ -2,14 +2,14 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw on the right as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw beside the form as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
 
 ---
 
 Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図をレゴブロックのように貯めて使い回せるようにするプラグインです。
 
 - 記法を覚えなくても、形・矢印・ラベルを選ぶだけで図ができます。
-- 図を組む間、入力欄の隣（幅が狭いウィンドウでは上）にいつも図が見えていて、変えるたびに描き直されます。図を見ながら調整できます。
+- 図を組む間、図が入力欄と並んで（幅が狭いウィンドウでは上に）見えていて、変えるたびに描き直されます。図を見ながら調整できます。
 - 作った図は部品ノートとして切り出して貯められ、別のノートに何度でも埋め込めます。部品を直すと、埋め込んだ全部の場所の図が変わります。
 
 ## 必要な物
@@ -24,7 +24,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 | コマンド | 何をするか |
 | --- | --- |
-| **Insert Mermaid diagram** | モーダルで図を組み、カーソル位置に ```mermaid ブロックを入れます。図の種類は Flowchart・Sequence diagram・State diagram・Mind map の 4 種。左で部品を足し、右にいつも図が見えます（幅が狭いウィンドウでは図が上）。書かれるコードは「Mermaid code」を開くと読めます。 |
+| **Insert Mermaid diagram** | モーダルで図を組み、カーソル位置に ```mermaid ブロックを入れます。図の種類は Flowchart・Sequence diagram・State diagram・Mind map の 4 種。左で部品を足すと、右の図がすぐ描き直されます（幅が狭いウィンドウでは図が上）。書かれるコードは「Mermaid code」を開くと読めます。 |
 | **Edit Mermaid block in GUI** | カーソルのある ```mermaid ブロックを、同じモーダルで開き直して直します。「Save」でそのブロックだけが置き換わります。開けるのは、このプラグインが作ったブロック（手を入れていない物）だけです。手書きのブロックは開かず、そう知らせます。 |
 | **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（設定「Parts folder」のフォルダの `<名前>.md`。既定は `Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（既定の設定なら `![[<名前>]]`。リンクの形は Obsidian の「ファイルとリンク」の設定に従います）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
 | **Insert Mermaid block from library** | 部品ノートの一覧から選んで、カーソル位置に埋め込みを入れます。一覧は新しく更新した順です。 |
