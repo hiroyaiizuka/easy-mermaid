@@ -53,6 +53,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await modal.locator(".easy-mermaid-node input[type=text]").nth(0).fill("Start")
   await modal.locator(".easy-mermaid-node input[type=text]").nth(1).fill("Done")
   await modal.getByRole("button", { name: "Add link" }).click()
+  console.log("DEBUG-MODAL " + (await page.locator(".modal-container").evaluate((e) => e.outerHTML)))
   await modal.locator(".easy-mermaid-link select").nth(1).selectOption("dotted")
   await modal.locator(".easy-mermaid-link input[type=text]").fill("go")
 
