@@ -74,6 +74,7 @@ export class InsertDiagramModal extends Modal {
 			.setValue(this.diagram.type)
 			.onChange((type) => {
 				this.diagram = this.emptyDiagram(diagramDefinition(type));
+				this.nextNodeNumber = 1;
 				this.renderDefinition();
 				this.refresh();
 			}));

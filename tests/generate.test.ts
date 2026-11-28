@@ -168,12 +168,12 @@ describe('generateMermaid for a sequence diagram', () => {
 		expect(source).toBe([
 			'sequenceDiagram',
 			'    participant n1 as say #quot;hi#quot;#59; #35;1',
-			'    n1 ->> n1: a#59;b #35;2 c:d<br>next',
+			'    n1 ->> n1: a#59;b #35;2 c#58;d<br>next',
 		].join('\n'));
 	});
 
-	it('keeps a participant with an empty label drawable', () => {
-		const source = generateMermaid(sequence({ nodes: [{ id: 'n1', label: '', shape: 'actor' }] }));
+	it.each(['', '   '])('keeps a participant labelled %j drawable', (label) => {
+		const source = generateMermaid(sequence({ nodes: [{ id: 'n1', label, shape: 'actor' }] }));
 		expect(source.split('\n')[1]).toBe('    actor n1 as #32;');
 	});
 
@@ -229,12 +229,12 @@ describe('generateMermaid for a state diagram', () => {
 		}));
 		expect(source.split('\n').slice(2)).toEqual([
 			'    state "say #quot;hi#quot; #123;x#125;" as n1',
-			'    n1 --> n1 : a#59;b #35;1 c:d<br>next',
+			'    n1 --> n1 : a#59;b #35;1 c#58;d<br>next',
 		]);
 	});
 
-	it('keeps a state with an empty label drawable', () => {
-		const source = generateMermaid(state({ nodes: [{ id: 'n1', label: '', shape: 'state' }] }));
+	it.each(['', '   '])('keeps a state labelled %j drawable', (label) => {
+		const source = generateMermaid(state({ nodes: [{ id: 'n1', label, shape: 'state' }] }));
 		expect(source.split('\n')[2]).toBe('    state "#32;" as n1');
 	});
 
@@ -267,7 +267,7 @@ describe('escapeText', () => {
 		['"x"', '#quot;x#quot;'],
 		['a;b', 'a#59;b'],
 		['#1', '#35;1'],
-		['a:b', 'a:b'],
+		['a:b', 'a#58;b'],
 		['one\ntwo', 'one<br>two'],
 		['one\r\ntwo', 'one<br>two'],
 		['50% <b>', '50#37; #60;b#62;'],

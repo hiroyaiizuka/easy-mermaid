@@ -4,7 +4,7 @@ import { escapeText } from '../label';
 // Pele は `as` の後の引用符を文字のまま描くので、参加者名も引用符で囲まずに逃がす。
 // 空の名前は空白の文字参照にして、id が名前として出ないようにする。
 function participant(id: string, name: string, keyword: string): NodeShape {
-	return { id, name, line: (node, label) => `${keyword} ${node} as ${label ? escapeText(label) : '#32;'}` };
+	return { id, name, line: (node, label) => `${keyword} ${node} as ${label.trim() ? escapeText(label) : '#32;'}` };
 }
 
 // メッセージの本文は `:` の後ろが全部なので、ラベルが無くても `:` は残す。

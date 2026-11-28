@@ -99,10 +99,10 @@ test("builds a sequence diagram without a direction and inserts it", async ({ ob
   const message = modal.locator(".easy-mermaid-link").last()
   expect(await message.locator(DROPDOWN).nth(1).locator("option").allTextContents()).toHaveLength(6)
   await message.locator(DROPDOWN).nth(1).selectOption("async")
-  await message.locator("input[type=text]").fill("ping; #1")
+  await message.locator("input[type=text]").fill("ping: #1;")
 
   const preview = modal.locator(PREVIEW_SVG)
-  await expect(preview).toContainText("ping; #1")
+  await expect(preview).toContainText("ping: #1;")
   await expect(preview).toContainText("Server")
   await modal.locator(".easy-mermaid-link input[type=text]").fill("pong")
   await expect(preview, "redrawn after the label changed").toContainText("pong")
@@ -138,7 +138,7 @@ test("builds a state diagram with start and end points and inserts it", async ({
   await nodes.nth(0).locator("input[type=text]").fill("Idle")
   await nodes.nth(1).locator(DROPDOWN).selectOption("choice")
 
-  for (const [from, to, label] of [["[*]", "n1", ""], ["n1", "n2", "check"], ["n2", "[*]", "done"]]) {
+  for (const [from, to, label] of [["[*]", "n1", ""], ["n1", "n2", "check"], ["n2", "[*]", "done: yes"]]) {
     await modal.getByRole("button", { name: "Add transition" }).click()
     const row = modal.locator(".easy-mermaid-link").last()
     await row.locator(DROPDOWN).nth(0).selectOption(from)
@@ -150,7 +150,7 @@ test("builds a state diagram with start and end points and inserts it", async ({
   expect(await row.locator(DROPDOWN).nth(2).locator("option").allTextContents()).toEqual(["Idle", "State 2", "End [*]"])
 
   const preview = modal.locator(PREVIEW_SVG)
-  await expect(preview).toContainText("done")
+  await expect(preview).toContainText("done: yes")
   await nodes.nth(0).locator("input[type=text]").fill("Waiting")
   await expect(preview, "redrawn after the label changed").toContainText("Waiting")
 
@@ -167,7 +167,7 @@ test("builds a state diagram with start and end points and inserts it", async ({
       "    state n2 <<choice>>",
       "    [*] --> n1",
       "    n1 --> n2 : check",
-      "    n2 --> [*] : done",
+      "    n2 --> [*] : done#58; yes",
       "```",
       "",
     ].join("\n"),

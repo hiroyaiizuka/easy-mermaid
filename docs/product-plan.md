@@ -144,7 +144,7 @@ Obsidian 1.15 から標準の描画が Pele になった（「Obsidian 側の事
 - 1.13〜1.14 で描けない物：ワードリーマップ・ユースケース・レールロード。1.15.1 で描けた同じ記法を 1.13.7 の実機で描くと、図の代わりに `UnknownDiagramError: No diagram type detected` になった。
 - 1.13〜1.14 で描けないと見込まれる物（実機では未確認）：Cynefin、Agentflow、イベントモデリング、スイムレーン、ツリー表示。Obsidian 1.13.7 の `lib/mermaid.min.js` に、これらの名前（大文字と小文字を区別せずに `cynefin`・`agentflow`・`eventmodel`・`swimlane`・`treeview`）が 1 つも無い。1.15.1 の `lib/pele.min.js` にはどれもある。
 
-これらは 2 種類目以降の定義の候補にする。
+これらは 2 種類目以降の定義の候補にする。`minAppVersion` を `1.15.0` に上げれば、1.13〜1.14 で描けるかは気にしなくてよくなる。
 
 MVP のシーケンス図と状態遷移図に入れなかった記法（同じ定義に部品として足す候補）：
 
@@ -152,7 +152,7 @@ MVP のシーケンス図と状態遷移図に入れなかった記法（同じ�
 - シーケンス図の `Note`（`Note right of A: …`）。状態遷移図の `note` も同じ扱い。
 - シーケンス図の `loop`／`alt`／`opt`／`par` と自動番号（`autonumber`）。
 - 状態遷移図の複合状態（`state X { … }`）。
-- 状態遷移図の fork／join（`<<fork>>`／`<<join>>`）。`minAppVersion` を `1.15.0` に上げれば、1.13〜1.14 で描けるかは気にしなくてよくなる。
+- 状態遷移図の fork／join（`<<fork>>`／`<<join>>`）。
 
 ## 受入条件（0.1.0）
 
