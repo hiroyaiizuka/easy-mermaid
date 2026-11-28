@@ -161,9 +161,9 @@ export class InsertDiagramModal extends Modal {
 		this.directionSetting.settingEl.toggle(directions !== undefined);
 		this.directionDropdown.selectEl.empty();
 		if (directions) this.directionDropdown.addOptions(choiceOptions(directions)).setValue(this.diagram.direction);
-		this.nodesHeading.setName(plural(terms.node));
+		this.nodesHeading.setName(terms.nodes);
 		this.addNodeButton.setButtonText(`Add ${terms.node}`);
-		this.linksHeading.setName(plural(terms.link));
+		this.linksHeading.setName(terms.links);
 		this.addLinkButton.setButtonText(`Add ${terms.link}`);
 	}
 
@@ -279,9 +279,4 @@ export class InsertDiagramModal extends Modal {
 /** `participant` → `Participant`。 */
 function capitalize(term: string): string {
 	return term.charAt(0).toUpperCase() + term.slice(1);
-}
-
-/** 見出しの呼び名。`participant` → `Participants`。 */
-function plural(term: string): string {
-	return `${capitalize(term)}s`;
 }

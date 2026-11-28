@@ -8,13 +8,13 @@ function shape(id: string, name: string, open: string, close: string): NodeShape
 }
 
 function link(id: string, name: string, arrow: string): LinkStyle {
-	return { id, name, line: (from, to, label) => `${from} ${arrow}${label ? `|${quoteLabel(label)}|` : ''} ${to}` };
+	return { id, name, line: (from, to, label) => `${from} ${arrow}${label.trim() ? `|${quoteLabel(label)}|` : ''} ${to}` };
 }
 
 export const FLOWCHART: DiagramDefinition = {
 	id: 'flowchart',
 	name: 'Flowchart',
-	terms: { node: 'node', link: 'link' },
+	terms: { node: 'node', nodes: 'Nodes', link: 'link', links: 'Links' },
 	directions: DIRECTIONS,
 	header: (direction) => [`flowchart ${direction}`],
 	shapes: [

@@ -5,7 +5,7 @@ import { DIRECTIONS } from './directions';
 export const STATE: DiagramDefinition = {
 	id: 'state',
 	name: 'State diagram',
-	terms: { node: 'state', link: 'transition' },
+	terms: { node: 'state', nodes: 'States', link: 'transition', links: 'Transitions' },
 	directions: DIRECTIONS,
 	header: (direction) => ['stateDiagram-v2', `direction ${direction}`],
 	shapes: [
@@ -14,7 +14,7 @@ export const STATE: DiagramDefinition = {
 		{ id: 'choice', name: 'Choice', line: (node) => `state ${node} <<choice>>` },
 	],
 	links: [
-		{ id: 'transition', name: 'Transition', line: (from, to, label) => `${from} --> ${to}${label ? ` : ${escapeText(label)}` : ''}` },
+		{ id: 'transition', name: 'Transition', line: (from, to, label) => `${from} --> ${to}${label.trim() ? ` : ${escapeText(label.trim())}` : ''}` },
 	],
 	linkEnds: {
 		from: [{ id: '[*]', name: 'Start [*]' }],

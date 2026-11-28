@@ -9,13 +9,13 @@ function participant(id: string, name: string, keyword: string): NodeShape {
 
 // メッセージの本文は `:` の後ろが全部なので、ラベルが無くても `:` は残す。
 function message(id: string, name: string, arrow: string): LinkStyle {
-	return { id, name, line: (from, to, label) => `${from} ${arrow} ${to}: ${escapeText(label)}` };
+	return { id, name, line: (from, to, label) => `${from} ${arrow} ${to}: ${escapeText(label.trim())}` };
 }
 
 export const SEQUENCE: DiagramDefinition = {
 	id: 'sequence',
 	name: 'Sequence diagram',
-	terms: { node: 'participant', link: 'message' },
+	terms: { node: 'participant', nodes: 'Participants', link: 'message', links: 'Messages' },
 	header: () => ['sequenceDiagram'],
 	shapes: [
 		participant('participant', 'Box', 'participant'),

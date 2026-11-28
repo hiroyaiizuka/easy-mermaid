@@ -65,6 +65,14 @@ describe('generateMermaid', () => {
 		expect(source.split('\n')[3]).toBe(`    ${line}`);
 	});
 
+	it('keeps the spaces around a link label', () => {
+		const source = generateMermaid(flowchart({
+			nodes: [{ id: 'n1', label: 'A', shape: 'rectangle' }],
+			links: [{ from: 'n1', to: 'n1', style: 'arrow', label: '  yes  ' }],
+		}));
+		expect(source.split('\n')[2]).toBe('    n1 -->|"  yes  "| n1');
+	});
+
 	it('treats a whitespace-only link label as no label', () => {
 		const source = generateMermaid(flowchart({
 			nodes: [{ id: 'n1', label: 'A', shape: 'rectangle' }],

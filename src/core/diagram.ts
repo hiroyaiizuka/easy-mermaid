@@ -13,7 +13,7 @@ export interface NodeShape extends Choice {
 }
 
 export interface LinkStyle extends Choice {
-	/** ラベルは前後の空白を落として渡す。空ならラベル無し。 */
+	/** ラベルはそのまま渡す。空白だけならラベル無しとして扱う。 */
 	line(from: string, to: string, label: string): string;
 }
 
@@ -23,8 +23,8 @@ export type NonEmpty<T> = readonly [T, ...T[]];
 export interface DiagramDefinition {
 	readonly id: string;
 	readonly name: string;
-	/** 画面に出す呼び名（単数・小文字）。例 ノード＝`participant`、辺＝`message`。 */
-	readonly terms: { readonly node: string; readonly link: string };
+	/** 画面に出す呼び名。単数は小文字（`participant`）、複数は見出しの形（`Participants`）。 */
+	readonly terms: { readonly node: string; readonly nodes: string; readonly link: string; readonly links: string };
 	/** 無い図（シーケンス図）では、向きを選ばせない。 */
 	readonly directions?: NonEmpty<Choice>;
 	/** ノードの行より前に書く行。2 行目からは字下げされる。 */
@@ -63,9 +63,12 @@ export function choiceOptions(choices: readonly Choice[]): Record<string, string
 
 /** 設定の既定の向きが、その図の種類で選べるならそれを、選べなければ最初の向きを使う。向きの無い図では空文字。 */
 export function pickDirection(definition: DiagramDefinition, preferred: string): string {
-	const { directions } = definition;
-	if (!directions) return '';
-	return directions.some((d) => d.id === preferred) ? preferred : directions[0].id;
+	return definition.directions ? pickChoice(definition.directions, preferred) : '';
+}
+
+/** 選べる id ならそれを、選べなければ最初の id を返す。 */
+export function pickChoice(choices: NonEmpty<Choice>, preferred: string): string {
+	return choices.some((c) => c.id === preferred) ? preferred : choices[0].id;
 }
 
 /** id で引く。定義に無い id は GUI と定義の食い違いなので、黙らずに投げる。 */

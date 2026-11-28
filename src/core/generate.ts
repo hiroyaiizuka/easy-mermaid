@@ -8,7 +8,7 @@ export function generateMermaid(diagram: Diagram): string {
 	return [
 		...definition.header(diagram.direction),
 		...diagram.nodes.map((node) => findById(definition.shapes, node.shape, 'node shape').line(node.id, node.label)),
-		...diagram.links.map((link) => findById(definition.links, link.style, 'link style').line(link.from, link.to, link.label.trim())),
+		...diagram.links.map((link) => findById(definition.links, link.style, 'link style').line(link.from, link.to, link.label)),
 	].map((line, i) => (i === 0 ? line : INDENT + line)).join('\n');
 }
 
