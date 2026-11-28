@@ -9,7 +9,7 @@
 | 型 | `npm run typecheck` | CI | `src/` と `e2e/` |
 | 単体 | `npm test` | CI | vitest。`obsidian` は `tests/obsidian-stub.ts` に差し替え |
 | 審査の再現 | `npm run review:obsidian` | CI、リリース前 | Obsidian の自動審査（manifest・LICENSE・依存・CSS） |
-| 実機 E2E | `npm run test:e2e` | CI（e2e ジョブ）、クラウドのセッション | 本物の Obsidian 1.15.1 で起動・コマンド・設定、図の挿入と、埋め込み・Canvas の Mermaid の描画 |
+| 実機 E2E | `npm run test:e2e` | CI（e2e ジョブ）、クラウドのセッション | 本物の Obsidian 1.15.1 で起動・コマンド・設定、4 つのコマンド（図の挿入・開き直し・切り出し・部品一覧）、埋め込み・Canvas の Mermaid の描画、Markdown パーサーの印の記録 |
 
 `npm run check` は上から「審査の再現」までを順に回す。
 
@@ -25,7 +25,7 @@
 | `insert-diagram.spec.ts` | `Insert Mermaid diagram`：4 種（フローチャート、「Direction」の行が無いシーケンス図、始点・終点の `[*]` がある状態遷移図、話題の木のマインドマップ）をモーダルで組むと、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。マインドマップの話題を消すと下の話題ごと消える。ノードが 0 個なら挿入できない。中身があるときに図の種類を替えると確認が出る。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。10 ノードの縦の図も、枠の中でスクロールせずに収まる。挿入の位置：リスト項目の中ならリストを続け、コードブロック・frontmatter などの中ならその後ろ（コールアウトの中ならコールアウトに残す）、開いている間にノートが変わっても同じ段落の後ろ、閉じない HTML の要素から離れた所に入れたら Notice で知らせる。キャンセル・Esc・× で閉じるとノートは変わらない。エディタが無いとコマンドは出ない |
 | `edit-block.spec.ts` | `Edit Mermaid block in GUI`：GUI で挿入したフローチャートと、GUI が書く形の 4 種のブロックを開き直すと、モーダルが同じ中身（種類・ラベル・畳んだコード）で開き、プレビューに同じ図が出る。ラベルを変えて「Save」すると、そのブロックだけが置き換わり（前後の文は不変）、閲覧モードで描かれる。キャンセル・Esc・× ではノートは変わらない。手書きのブロック・手で 1 行足したブロック・ブロックの外・引用の中・閉じていないブロックでは、ノートを変えずに理由を知らせる。開いている間にブロックが変わったら（消されたときも）、置き換えずに知らせる。上に行が足されても同じブロックに保存する。`~~~` のフェンス・空行・フェンスの行・閉じるフェンスの上のカーソルを保つ |
 | `parts.spec.ts` | `Extract Mermaid block to note`：カーソルのある ```mermaid ブロックが、入力した名前の `Mermaid/<名前>.md`（本文はブロックだけ）になり、元の場所が `![[<名前>]]` に置き換わって、閲覧モードの埋め込みの中に図が描かれる。既定の名前は最初のノードのラベル。ブロックの外・コールアウトの中のブロック・`%%` コメントの中の例では、理由の Notice を出してノートを変えない。同じ名前（大文字と小文字は区別しない）の部品ノートがあれば上書きせずに聞き直す。`Insert Mermaid block from library`：一覧から選ぶとカーソル位置に埋め込みが独立した段落として入り、描かれる。部品ノートを直すと埋め込み先の図が変わる。閉じない HTML の要素の中から離れた所に入れたら、どこに入れたかを Notice で知らせる。部品が 0 件なら空の一覧を出し、何も入れない |
-| `markdown-tokens.spec.ts` | 挿入位置の単体テストが使う、Obsidian の Markdown パーサーの印の記録（`tests/obsidian-tokens.ts`）が、固定した Obsidian でも同じか。落ちたらログに新しい記録が出る |
+| `markdown-tokens.spec.ts` | 構造の読み取りの単体テスト（`tests/` の note-structure・insertion-notice・mermaid-block。挿入位置とブロックの検出）が使う、Obsidian の Markdown パーサーの印の記録（`tests/obsidian-tokens.ts`）が、固定した Obsidian でも同じか。落ちたらログに新しい記録が出る |
 | `embed-render.spec.ts` | 部品ノートの埋め込み（`![[…]]` と `![](….md)`、読み取りビューと Live Preview）と Canvas の file / text ノードで、Obsidian が Mermaid を描く（切り出しと埋め込みの前提。プラグインは呼ばない）。描画の間に `http`・`https` のリクエストか `ws`・`wss` の WebSocket が 1 件でも出たら落ちる |
 
 固定している Obsidian 1.15.1（`manifest.json` の `minAppVersion` は 1.15.0）の描画は Pele で、Vault ごとの描画の許可は無い（`docs/product-plan.md` の「Obsidian 側の事実」）。`e2e/obsidian/launch.ts` が入れる許可（localStorage の `<vaultId>-mermaid-vault-trust`）は 1.13〜1.14 向けで、1.15 以降は読まれない。
@@ -38,7 +38,7 @@
 
 ### 0.1.0 の確認（10 分）
 
-オーナーが出す前に通す手順。本番の Vault は使わず、使い捨ての `test-vault/` で行う。コマンド名・ボタン名・通知の文は、0.1.0 の実装の英語の UI のまま書いた。
+オーナーが出す前に通す手順。本番の Vault は使わず、使い捨ての `test-vault/` で行う。プラグインのコマンド名・ボタン名・通知の文は、0.1.0 の実装の英語のまま書いた。Obsidian 本体の画面の名前（「制限モード」「既定の編集モード」など）は日本語の表示で書いた（英語の表示なら、それに当たる項目を選ぶ）。
 
 #### 準備（3 分）
 
@@ -100,7 +100,7 @@
 17. 別のノートを開き、空行で **Insert Mermaid block from library** → 一覧に Flow が出る → 選ぶ。
     - 見える物：`![[Flow]]` が入り、閲覧モードで図が描かれる。
 18. `Mermaid/Flow.md` を開いてラベルを 1 つ変える。
-    - 見える物：埋め込んでいた 2 か所の図が両方変わる。
+    - 見える物：手順 15 と 17 のノートを閲覧モードで見ると、埋め込んだ 2 か所の図が両方変わっている。
 
 #### 最後に（1 分）
 
@@ -117,7 +117,7 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 
 - 最初に `git fetch origin` で origin/main を最新にする。
 - タグにするのは origin/main の先頭（`git rev-parse origin/main`）。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭で確認をやり直すか、本人が進んだ分を見てそのまま出すと決める。
-- その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、先頭の SHA の実行が cancelled になることはふつう無い。cancelled なら `gh run rerun <run-id>` で回し直す。
+- その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、手で Check を回す（`workflow_dispatch`）と、先頭の SHA の push の実行も止まる。cancelled なら `gh run rerun <run-id>` で回し直す。
 - 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
 
 最初のリリース（0.1.0）だけ：
