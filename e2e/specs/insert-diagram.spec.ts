@@ -129,8 +129,10 @@ test("builds a state diagram with start and end points and inserts it", async ({
   const { page } = obsidian
   await openNote(page, "Text\n", { line: 0, ch: 4 })
   const modal = await openModal(page)
+  const direction = modal.locator(".setting-item", { hasText: "Direction" }).locator(DROPDOWN)
+  await direction.selectOption("LR")
   await modal.locator(DROPDOWN).first().selectOption("state")
-  await modal.locator(".setting-item", { hasText: "Direction" }).locator(DROPDOWN).selectOption("LR")
+  await expect(direction, "the direction picked for the flowchart carries over").toHaveValue("LR")
 
   await modal.getByRole("button", { name: "Add state" }).click()
   await modal.getByRole("button", { name: "Add state" }).click()

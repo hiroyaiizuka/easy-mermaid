@@ -7,9 +7,9 @@ function participant(id: string, name: string, keyword: string): NodeShape {
 	return { id, name, line: (node, label) => `${keyword} ${node} as ${label.trim() ? escapeText(label) : '#32;'}` };
 }
 
-// メッセージの本文は `:` の後ろが全部なので、ラベルが無くても `:` は残す。
+// メッセージには `:` が要るので、ラベルが無くても `:` は残す（行末に空白は残さない）。
 function message(id: string, name: string, arrow: string): LinkStyle {
-	return { id, name, line: (from, to, label) => `${from} ${arrow} ${to}: ${escapeText(label.trim())}` };
+	return { id, name, line: (from, to, label) => `${from} ${arrow} ${to}:${label.trim() ? ` ${escapeText(label.trim())}` : ''}` };
 }
 
 export const SEQUENCE: DiagramDefinition = {

@@ -40,8 +40,8 @@ export class InsertDiagramModal extends Modal {
 		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
 	}
 
-	private emptyDiagram(definition: DiagramDefinition): Diagram {
-		return { type: definition.id, direction: pickDirection(definition, this.defaultDirection), nodes: [], links: [] };
+	private emptyDiagram(definition: DiagramDefinition, preferredDirection = this.defaultDirection): Diagram {
+		return { type: definition.id, direction: pickDirection(definition, preferredDirection), nodes: [], links: [] };
 	}
 
 	private get definition(): DiagramDefinition {
@@ -73,7 +73,8 @@ export class InsertDiagramModal extends Modal {
 			.addOptions(choiceOptions(DIAGRAMS))
 			.setValue(this.diagram.type)
 			.onChange((type) => {
-				this.diagram = this.emptyDiagram(diagramDefinition(type));
+				// 向きは、選んでいた物を次の種類でも選べるなら引き継ぐ。
+				this.diagram = this.emptyDiagram(diagramDefinition(type), this.diagram.direction || this.defaultDirection);
 				this.nextNodeNumber = 1;
 				this.renderDefinition();
 				this.refresh();

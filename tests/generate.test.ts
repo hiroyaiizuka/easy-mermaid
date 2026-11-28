@@ -165,7 +165,7 @@ describe('generateMermaid for a sequence diagram', () => {
 
 	it.each(['', '   '])('keeps the colon of a message labelled %j', (label) => {
 		const source = generateMermaid(sequence({ nodes: people, links: [{ from: 'n1', to: 'n2', style: 'solid', label }] }));
-		expect(source.split('\n')[3]).toBe('    n1 ->> n2: ');
+		expect(source.split('\n')[3]).toBe('    n1 ->> n2:');
 	});
 
 	it('escapes labels without quoting them', () => {
