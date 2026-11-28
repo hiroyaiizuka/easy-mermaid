@@ -3,12 +3,14 @@ import { choiceOptions, type Diagram, type DiagramDefinition, pickDirection } fr
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
+import { editorView, type PositionTracker, readNoteStructure, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
 
 const PREVIEW_DELAY_MS = 300;
 
 export class InsertDiagramModal extends Modal {
 	private readonly cursor: EditorPosition;
+	private tracker: PositionTracker | null = null;
 	private diagram: Diagram;
 	private nextNodeNumber = 1;
 	private nodesEl!: HTMLElement;
@@ -40,6 +42,8 @@ export class InsertDiagramModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
+		const view = editorView(this.editor);
+		this.tracker = view ? trackPosition(view, this.cursor) : null;
 		this.modalEl.addClass('easy-mermaid-modal');
 		this.setTitle('Insert Mermaid diagram');
 
@@ -83,6 +87,7 @@ export class InsertDiagramModal extends Modal {
 
 	onClose(): void {
 		this.schedulePreview.cancel();
+		this.tracker?.stop();
 		this.preview.unload();
 		this.contentEl.empty();
 		this.onClosed();
@@ -222,7 +227,10 @@ export class InsertDiagramModal extends Modal {
 
 	private insert(): void {
 		const { editor } = this;
-		const { from, to, text } = planInsertion(editor.getValue().split('\n'), this.cursor, toCodeBlock(generateMermaid(this.diagram)));
+		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
+		const cursor = this.tracker?.position() ?? this.cursor;
+		const structure = readNoteStructure(editorView(editor));
+		const { from, to, text } = planInsertion(editor.getValue().split('\n'), cursor, structure, toCodeBlock(generateMermaid(this.diagram)));
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		this.close();

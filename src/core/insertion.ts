@@ -10,44 +10,72 @@ export interface Insertion {
 	text: string;
 }
 
-interface Fence {
-	marker: string;
-	/** 行頭（引用の `>` の後ろ）から測ったフェンスの字下げ。リスト記号の幅も含む。 */
-	indent: number;
-	/** リスト項目の行で開いたフェンスなら、その項目の中身の桁。これより浅い行が来たら項目と一緒に終わる。 */
-	listContent: number | null;
-	depth: number;
-	line: number;
+/**
+ * 中に図を入れてはいけない範囲（コードブロック・frontmatter・数式・コメント・HTML・字下げのコード・表）。
+ * `start` はその最初の文字、`end` は最後の文字の直後。
+ */
+export interface Region {
+	start: Position;
+	end: Position;
+	/** 閉じずにノートの終わりまで続くなら false。後ろはまだ中なので、前に出す。 */
+	closed: boolean;
 }
 
-const QUOTE_PREFIX = /^(?:[ \t]*>[ \t]?)+/;
-// 開くフェンスの字下げはいくつでも許す（リストの下に字下げしたフェンスも拾い、取りこぼすよりは外に出す側に倒す）。
-const OPENING_FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
-const CLOSING_FENCE = /^(\s*)(`{3,}|~{3,})\s*$/;
-const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])[ \t]+/;
-const FRONTMATTER_END = /^---\s*$/;
+/** 行の頭にある入れ物（引用・リスト項目）の印。 */
+export interface LineContainer {
+	/** 引用の印（`> > ` など）。新しい行の頭に、そのまま付ける。 */
+	quote: string;
+	/** 引用の印の後ろに置く空白の数。リスト項目の中身の桁に揃え、項目を続ける。 */
+	indent: number;
+	/** その行の中身が始まる桁（引用の印・リストの記号・項目の字下げの後ろ）。 */
+	contentStart: number;
+}
+
+/** ノートの構造の事実。Obsidian の解析結果から作る（`src/editor-structure.ts`）。 */
+export interface NoteStructure {
+	regions: readonly Region[];
+	/** 行ごとの入れ物。無い行は、入れ物の外とみなす。 */
+	containers: readonly (LineContainer | undefined)[];
+}
+
+const OUTSIDE: LineContainer = { quote: '', indent: 0, contentStart: 0 };
 
 /**
  * カーソル位置に ```mermaid ブロックを入れる場所と文字列を決める。
+ * - 入れてはいけない範囲の中なら、その後ろ（閉じていなければ前）に出す。
  * - 行の途中なら空行で挟み、ブロックを独立した段落にする。分けた所の空白は落とす。
- * - frontmatter や別のコードブロックの中なら、壊さないよう外に出す。
- * - 引用・コールアウトの中なら、各行に同じ `>` を付けて中に残す。
+ * - 引用・リスト項目の中なら、各行に同じ `>` と項目の字下げを付けて中に残す。
  * - 開いた後にノートが縮んでいても、届く所に寄せる。
  */
-export function planInsertion(lines: readonly string[], cursor: Position, block: string): Insertion {
-	const at = outsideCodeAndFrontmatter(lines, clamp(lines, cursor));
+export function planInsertion(
+	lines: readonly string[],
+	cursor: Position,
+	structure: NoteStructure,
+	block: string,
+): Insertion {
+	const { at, containerLine } = outsideRegions(structure.regions, clamp(lines, cursor));
 	const line = lines[at.line] ?? '';
-	const prefix = quotePrefix(line);
-	const head = line.slice(prefix.length, Math.max(at.ch, prefix.length)).trimEnd();
-	// 行頭（字下げの中）なら行をそのまま後ろに送り、字下げを残す。行を分けるときは、分けた所の空白を落とす。
-	const rest = head ? line.slice(Math.max(at.ch, prefix.length)).trimStart() : line.slice(prefix.length);
+	// 範囲から出たときは、範囲が始まる行の入れ物に揃える（範囲の中の行には、入れ物の印が付かないことがある）。
+	const { quote, indent } = structure.containers[containerLine] ?? OUTSIDE;
+	const contentStart = Math.min(structure.containers[at.line]?.contentStart ?? 0, line.length);
+	const ch = Math.max(at.ch, contentStart);
+	const head = line.slice(contentStart, ch).trimEnd();
+	// 中身の頭なら行をそのまま後ろに送り、字下げを残す。行を分けるときは、分けた所の空白を落とす。
+	const rest = head ? line.slice(ch).trimStart() : line.slice(contentStart);
 	const tail = rest.trim() ? rest : '';
-	const text = `${head ? '\n\n' : ''}${block}${tail ? '\n\n' : ''}`.replace(/\n/g, `\n${prefix}`);
-	return {
-		from: { line: at.line, ch: prefix.length + head.length },
-		to: { line: at.line, ch: line.length - tail.length },
-		text,
-	};
+	const from = { line: at.line, ch: contentStart + head.length };
+	const prefix = quote + ' '.repeat(indent);
+	const newLines = [...(head ? ['', ''] : []), ...block.split('\n'), ...(tail ? ['', ''] : [])];
+	const text = newLines
+		.map((text, i) => {
+			// 最初の行の前には、元の行の印がもう付いている。行頭（空行・怠惰な行）なら、印から付ける。
+			if (i === 0) return from.ch === 0 ? prefix + text : text;
+			// 空行には引用の印だけを付け、字下げの空白は残さない。後ろに続く元の行の頭には全部付ける。
+			const isTailLine = tail !== '' && i === newLines.length - 1;
+			return text === '' && !isTailLine ? quote : prefix + text;
+		})
+		.join('\n');
+	return { from, to: { line: at.line, ch: line.length - tail.length }, text };
 }
 
 function clamp(lines: readonly string[], { line, ch }: Position): Position {
@@ -55,74 +83,15 @@ function clamp(lines: readonly string[], { line, ch }: Position): Position {
 	return { line: clampedLine, ch: Math.min(Math.max(ch, 0), (lines[clampedLine] ?? '').length) };
 }
 
-function endOf(lines: readonly string[], line: number): Position {
-	return { line, ch: (lines[line] ?? '').length };
+function compare(a: Position, b: Position): number {
+	return a.line - b.line || a.ch - b.ch;
 }
 
-function quotePrefix(line: string): string {
-	return line.match(QUOTE_PREFIX)?.[0] ?? '';
-}
-
-function outsideCodeAndFrontmatter(lines: readonly string[], cursor: Position): Position {
-	const frontmatterEnd = lines[0]?.trimEnd() === '---'
-		? lines.findIndex((line, i) => i > 0 && FRONTMATTER_END.test(line))
-		: -1;
-	if (frontmatterEnd !== -1 && cursor.line <= frontmatterEnd) return endOf(lines, frontmatterEnd);
-	return outsideCodeBlock(lines, cursor, frontmatterEnd + 1);
-}
-
-/**
- * カーソルがコードブロックの中（開くフェンスの行を含む）なら、閉じるフェンスの行末を返す。
- * 閉じるフェンスの無いブロック（ノートの終わりか、引用・リスト項目の終わりまで続く。CommonMark）なら、開くフェンスの前に出す。
- */
-function outsideCodeBlock(lines: readonly string[], cursor: Position, start: number): Position {
-	let open: Fence | null = null;
-	for (let i = start; i < lines.length; i++) {
-		const line = lines[i] ?? '';
-		const prefix = quotePrefix(line);
-		const body = line.slice(prefix.length);
-		const depth = prefix.split('>').length - 1;
-		if (open !== null && endsContainer(body, depth, open)) {
-			if (i > cursor.line) return { line: open.line, ch: 0 };
-			open = null;
-		}
-		if (open === null) {
-			if (i > cursor.line) return cursor;
-			open = openingFence(body, depth, i);
-		} else if (closes(body, depth, open)) {
-			if (i >= cursor.line) return endOf(lines, i);
-			open = null;
-		}
-	}
-	return open === null ? cursor : { line: open.line, ch: 0 };
-}
-
-function openingFence(body: string, depth: number, line: number): Fence | null {
-	const listMarker = body.match(LIST_MARKER)?.[0] ?? '';
-	const [, spaces = '', marker, info = ''] = body.slice(listMarker.length).match(OPENING_FENCE) ?? [];
-	// バッククォートのフェンスの後ろにバッククォートがあれば、行頭のインラインコード（CommonMark）。
-	if (!marker || (marker.startsWith('`') && info.includes('`'))) return null;
-	return {
-		marker,
-		indent: listMarker.length + spaces.length,
-		listContent: listMarker ? listMarker.length : null,
-		depth,
-		line,
-	};
-}
-
-/** 引用が浅くなるか、リスト項目より浅い行が来たら、その中で開いたフェンスも終わる。 */
-function endsContainer(body: string, depth: number, open: Fence): boolean {
-	if (depth < open.depth) return true;
-	if (open.listContent === null || !body.trim()) return false;
-	return body.length - body.trimStart().length < open.listContent;
-}
-
-function closes(body: string, depth: number, open: Fence): boolean {
-	const [, indent = '', marker] = body.match(CLOSING_FENCE) ?? [];
-	return marker !== undefined
-		&& depth === open.depth
-		&& indent.length <= open.indent + 3
-		&& marker[0] === open.marker[0]
-		&& marker.length >= open.marker.length;
+/** いちばん外側の範囲で決める。閉じた範囲なら後ろ、閉じていなければ前（後ろはノートの終わりまで中）。 */
+function outsideRegions(regions: readonly Region[], at: Position): { at: Position; containerLine: number } {
+	const outer = regions
+		.filter((region) => compare(region.start, at) <= 0 && compare(at, region.end) < 0)
+		.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
+	if (!outer) return { at, containerLine: at.line };
+	return { at: outer.closed ? outer.end : outer.start, containerLine: outer.start.line };
 }

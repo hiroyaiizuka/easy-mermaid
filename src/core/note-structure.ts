@@ -1,0 +1,170 @@
+import type { LineContainer, NoteStructure, Position, Region } from './insertion';
+
+/** Obsidian の Markdown パーサーが行に付けた印。構文木のノード名を `_` で分けた CSS の class と、行の中の桁。 */
+export interface Token {
+	classes: readonly string[];
+	from: number;
+	to: number;
+}
+
+export type LineTokens = readonly Token[];
+
+/** 引用の中身を、同じパーサーにかけ直す。Obsidian のエディタは引用の中を解析しないため。 */
+export type ParseMarkdown = (lines: readonly string[]) => LineTokens[];
+
+/** 開きと閉じの印で囲まれる範囲。閉じの印が来なければ、ノートの終わりまで続く（エディタもそう描く）。 */
+const PAIRS = [
+	{ begin: 'HyperMD-codeblock-begin', end: 'HyperMD-codeblock-end' },
+	{ begin: 'formatting-math-begin', end: 'formatting-math-end' },
+	{ begin: 'comment-start', end: 'comment-end' },
+	{ begin: 'hmd-html-begin', end: 'hmd-html-end' },
+] as const;
+
+/** 印の付いた行が続く間が 1 つの範囲になるもの。 */
+const LINE_RUNS = ['hmd-indented-code', 'HyperMD-table-row'] as const;
+
+const LIST_LEVEL = /^HyperMD-list-line-(\d+)$/;
+
+const has = (token: Token, name: string) => token.classes.includes(name);
+const lineHas = (tokens: LineTokens | undefined, name: string) => tokens?.some((token) => has(token, name)) ?? false;
+const endOf = (lines: readonly string[], line: number): Position => ({ line, ch: (lines[line] ?? '').length });
+const indexes = (lines: readonly string[], keep: (line: number) => boolean) => lines.map((_, i) => i).filter(keep);
+
+/**
+ * パーサーの印から、図を入れてはいけない範囲と、行ごとの入れ物（引用・リスト項目）を読む。
+ * 行の文字から Markdown の構造は推さない。文字を見るのは、印の中の `>` の位置と、行頭の空白の幅だけ。
+ */
+export function readStructure(lines: readonly string[], tokens: readonly LineTokens[], parse: ParseMarkdown): NoteStructure {
+	const isQuote = (line: number) => lineHas(tokens[line], 'HyperMD-quote');
+	const plain = indexes(lines, (line) => !isQuote(line));
+	const regions = [...pairedRegions(lines, tokens, plain), ...lineRunRegions(lines, tokens, plain), ...frontmatter(lines, tokens)];
+	const containers = listContainers(lines, tokens, plain);
+	for (const [first, last] of runs(indexes(lines, isQuote))) {
+		readQuote(lines.slice(first, last + 1), tokens.slice(first, last + 1), parse, first, regions, containers);
+	}
+	return { regions, containers };
+}
+
+function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
+	const regions: Region[] = [];
+	let open: { end: string; start: Position } | null = null;
+	for (const line of plain) {
+		for (const token of tokens[line] ?? []) {
+			if (open) {
+				if (has(token, open.end)) {
+					regions.push({ start: open.start, end: { line, ch: token.to }, closed: true });
+					open = null;
+				}
+				continue;
+			}
+			const pair = PAIRS.find(({ begin }) => has(token, begin));
+			if (pair) open = { end: pair.end, start: { line, ch: token.from } };
+		}
+	}
+	if (open) regions.push({ start: open.start, end: endOf(lines, lines.length - 1), closed: false });
+	return regions;
+}
+
+function lineRunRegions(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): Region[] {
+	return LINE_RUNS.flatMap((name) => runs(plain.filter((line) => lineHas(tokens[line], name))).map(([first, last]) => ({
+		start: { line: first, ch: 0 },
+		end: endOf(lines, last),
+		closed: true,
+	})));
+}
+
+/** frontmatter は 1 行目から続く。閉じの `---` が無ければ、エディタはノートの終わりまで frontmatter として描く。 */
+function frontmatter(lines: readonly string[], tokens: readonly LineTokens[]): Region[] {
+	const [run] = runs(indexes(lines, (line) => lineHas(tokens[line], 'hmd-frontmatter')));
+	if (!run || run[0] !== 0) return [];
+	const [, last] = run;
+	const closing = tokens[last] ?? [];
+	const closed = last > 0 && closing.length === 1 && closing.every((token) => has(token, 'def'));
+	return [{ start: { line: 0, ch: 0 }, end: endOf(lines, last), closed }];
+}
+
+function listLevel(tokens: LineTokens | undefined): number {
+	for (const name of tokens?.flatMap((token) => token.classes) ?? []) {
+		const level = name.match(LIST_LEVEL)?.[1];
+		if (level) return Number(level);
+	}
+	return 0;
+}
+
+/**
+ * リスト項目の中身の桁を、項目の印（`- ` や `1. `）の終わりから取る。続きの行と空行は、その桁に揃える。
+ * 空行には印が付かないので、次の行が同じリストの中なら、項目の中とみなす。
+ */
+function listContainers(lines: readonly string[], tokens: readonly LineTokens[], plain: readonly number[]): (LineContainer | undefined)[] {
+	const containers: (LineContainer | undefined)[] = lines.map(() => undefined);
+	const contentColumns: number[] = [];
+	const columnFor = (level: number) => contentColumns[Math.min(level, contentColumns.length) - 1] ?? 0;
+	for (const [k, line] of plain.entries()) {
+		const text = lines[line] ?? '';
+		const lineTokens = tokens[line];
+		const level = listLevel(lineTokens);
+		const marker = lineTokens?.find((token) => has(token, 'formatting-list'));
+		if (level > 0 && marker) {
+			contentColumns.length = level;
+			contentColumns[level - 1] = marker.to;
+			containers[line] = { quote: '', indent: marker.to, contentStart: marker.to };
+		} else if (level > 0) {
+			const indent = columnFor(level);
+			containers[line] = { quote: '', indent, contentStart: Math.min(indent, text.length - text.trimStart().length) };
+		} else if (text.trim() === '' && !lineHas(lineTokens, 'HyperMD-codeblock') && !lineHas(lineTokens, 'HyperMD-math')) {
+			const next = plain.slice(k + 1).find((i) => (lines[i] ?? '').trim() !== '');
+			const nextLevel = next === undefined ? 0 : listLevel(tokens[next]);
+			const indent = nextLevel > 0 ? columnFor(nextLevel) : 0;
+			if (indent > 0) containers[line] = { quote: '', indent, contentStart: 0 };
+		} else if (!lineHas(lineTokens, 'HyperMD-list-line')) {
+			contentColumns.length = 0;
+		}
+	}
+	return containers;
+}
+
+/** 引用の印を 1 段だけ外した中身を同じパーサーにかけ、その結果を元の行と桁に戻す。入れ子の引用は、中でまた同じことをする。 */
+function readQuote(
+	lines: readonly string[],
+	tokens: readonly LineTokens[],
+	parse: ParseMarkdown,
+	first: number,
+	regions: Region[],
+	containers: (LineContainer | undefined)[],
+): void {
+	const strips: number[] = [];
+	const quotes: string[] = [];
+	for (const [k, text] of lines.entries()) {
+		const marker = tokens[k]?.find((token) => has(token, 'formatting-quote'));
+		const at = marker ? text.indexOf('>', marker.from) : -1;
+		// 印の無い行（引用の続きとして読まれる怠惰な行）は外す物が無い。新しい行には、前の行と同じ印を付ける。
+		const strip = at === -1 ? 0 : at + 1 + (/[ \t]/.test(text[at + 1] ?? '') ? 1 : 0);
+		strips.push(strip);
+		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : text.slice(0, strip));
+	}
+	const inner = lines.map((text, k) => text.slice(strips[k]));
+	const structure = readStructure(inner, parse(inner), parse);
+	const shift = ({ line, ch }: Position): Position => ({ line: first + line, ch: ch + (strips[line] ?? 0) });
+	for (const region of structure.regions) {
+		regions.push({ start: shift(region.start), end: shift(region.end), closed: region.closed });
+	}
+	for (const [k, strip] of strips.entries()) {
+		const container = structure.containers[k];
+		containers[first + k] = {
+			quote: (quotes[k] ?? '') + (container?.quote ?? ''),
+			indent: container?.indent ?? 0,
+			contentStart: strip + (container?.contentStart ?? 0),
+		};
+	}
+}
+
+/** 昇順の行番号を、続いている所ごとの [最初, 最後] に分ける。 */
+function runs(sorted: readonly number[]): [number, number][] {
+	const result: [number, number][] = [];
+	for (const line of sorted) {
+		const current = result[result.length - 1];
+		if (current && current[1] === line - 1) current[1] = line;
+		else result.push([line, line]);
+	}
+	return result;
+}
