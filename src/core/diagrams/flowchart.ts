@@ -1,26 +1,33 @@
-import type { DiagramDefinition } from '../diagram';
+import type { DiagramDefinition, LinkStyle, NodeShape } from '../diagram';
+import { quoteLabel } from '../label';
+import { DIRECTIONS } from './directions';
+
+function shape(id: string, name: string, open: string, close: string): NodeShape {
+	// 空のラベルは空白 1 つにして、形だけの箱を残す。
+	return { id, name, line: (node, label) => `${node}${open}${quoteLabel(label || ' ')}${close}` };
+}
+
+function link(id: string, name: string, arrow: string): LinkStyle {
+	return { id, name, line: (from, to, label) => `${from} ${arrow}${label ? `|${quoteLabel(label)}|` : ''} ${to}` };
+}
 
 export const FLOWCHART: DiagramDefinition = {
 	id: 'flowchart',
 	name: 'Flowchart',
-	keyword: 'flowchart',
-	directions: [
-		{ id: 'TB', name: 'Top to bottom' },
-		{ id: 'LR', name: 'Left to right' },
-		{ id: 'BT', name: 'Bottom to top' },
-		{ id: 'RL', name: 'Right to left' },
-	],
+	terms: { node: 'node', link: 'link' },
+	directions: DIRECTIONS,
+	header: (direction) => [`flowchart ${direction}`],
 	shapes: [
-		{ id: 'rectangle', name: 'Rectangle', open: '[', close: ']' },
-		{ id: 'rounded', name: 'Rounded', open: '(', close: ')' },
-		{ id: 'diamond', name: 'Diamond', open: '{', close: '}' },
-		{ id: 'circle', name: 'Circle', open: '((', close: '))' },
-		{ id: 'stadium', name: 'Stadium', open: '([', close: '])' },
+		shape('rectangle', 'Rectangle', '[', ']'),
+		shape('rounded', 'Rounded', '(', ')'),
+		shape('diamond', 'Diamond', '{', '}'),
+		shape('circle', 'Circle', '((', '))'),
+		shape('stadium', 'Stadium', '([', '])'),
 	],
 	links: [
-		{ id: 'arrow', name: 'Arrow', arrow: '-->' },
-		{ id: 'dotted', name: 'Dotted arrow', arrow: '-.->' },
-		{ id: 'thick', name: 'Thick arrow', arrow: '==>' },
-		{ id: 'line', name: 'Line', arrow: '---' },
+		link('arrow', 'Arrow', '-->'),
+		link('dotted', 'Dotted arrow', '-.->'),
+		link('thick', 'Thick arrow', '==>'),
+		link('line', 'Line', '---'),
 	],
 };

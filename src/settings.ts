@@ -1,6 +1,6 @@
 import { PluginSettingTab, SettingDefinitionItem } from 'obsidian';
-import { choiceOptions, pickDirection } from './core/diagram';
-import { FLOWCHART } from './core/diagrams/flowchart';
+import { choiceOptions } from './core/diagram';
+import { DIRECTIONS } from './core/diagrams/directions';
 
 export interface EasyMermaidSettings {
 	defaultDirection: string;
@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS: EasyMermaidSettings = {
 export function parseSettings(stored: unknown): EasyMermaidSettings {
 	const data = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<Record<keyof EasyMermaidSettings, unknown>>;
 	const direction = typeof data.defaultDirection === 'string' ? data.defaultDirection : DEFAULT_SETTINGS.defaultDirection;
-	return { defaultDirection: pickDirection(FLOWCHART, direction), partsFolder: partsFolderOf(data.partsFolder) };
+	return { defaultDirection: DIRECTIONS.some((d) => d.id === direction) ? direction : DEFAULT_SETTINGS.defaultDirection, partsFolder: partsFolderOf(data.partsFolder) };
 }
 
 /**
@@ -39,12 +39,12 @@ export class EasyMermaidSettingTab extends PluginSettingTab {
 		return [
 			{
 				name: 'Default direction',
-				desc: 'The direction a new flowchart starts with.',
+				desc: 'The direction a new diagram starts with. Diagram types without a direction, such as sequence diagrams, ignore it.',
 				control: {
 					type: 'dropdown',
 					key: 'defaultDirection',
 					defaultValue: DEFAULT_SETTINGS.defaultDirection,
-					options: choiceOptions(FLOWCHART.directions),
+					options: choiceOptions(DIRECTIONS),
 				},
 			},
 			{
