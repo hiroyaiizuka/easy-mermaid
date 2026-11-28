@@ -1,15 +1,11 @@
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
-import type { Diagram, DiagramDefinition } from '../core/diagram';
+import { choiceOptions, type Diagram, type DiagramDefinition, pickDirection } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
-import { blockInsertion } from '../core/insertion';
+import { planInsertion } from '../core/insertion';
 import { MermaidPreview } from '../preview';
 
 const PREVIEW_DELAY_MS = 300;
-
-function options(choices: readonly { id: string; name: string }[]): Record<string, string> {
-	return Object.fromEntries(choices.map((c) => [c.id, c.name]));
-}
 
 export class InsertDiagramModal extends Modal {
 	private readonly cursor: EditorPosition;
@@ -22,10 +18,14 @@ export class InsertDiagramModal extends Modal {
 	private directionDropdown!: DropdownComponent;
 	private readonly schedulePreview = debounce(() => this.renderPreview(), PREVIEW_DELAY_MS, true);
 
-	constructor(app: App, private readonly editor: Editor, defaultDirection: string) {
+	constructor(app: App, private readonly editor: Editor, private readonly defaultDirection: string) {
 		super(app);
 		this.cursor = editor.getCursor();
-		this.diagram = { type: DIAGRAMS[0]?.id ?? '', direction: defaultDirection, nodes: [], links: [] };
+		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
+	}
+
+	private emptyDiagram(definition: DiagramDefinition): Diagram {
+		return { type: definition.id, direction: pickDirection(definition, this.defaultDirection), nodes: [], links: [] };
 	}
 
 	private get definition(): DiagramDefinition {
@@ -38,11 +38,11 @@ export class InsertDiagramModal extends Modal {
 		this.setTitle('Insert Mermaid diagram');
 
 		new Setting(contentEl).setName('Diagram type').addDropdown((dropdown) => dropdown
-			.addOptions(options(DIAGRAMS))
+			.addOptions(choiceOptions(DIAGRAMS))
 			.setValue(this.diagram.type)
 			.setDisabled(DIAGRAMS.length < 2)
 			.onChange((type) => {
-				this.diagram = { type, direction: diagramDefinition(type).directions[0]?.id ?? '', nodes: [], links: [] };
+				this.diagram = this.emptyDiagram(diagramDefinition(type));
 				this.renderDirections();
 				this.refresh();
 			}));
@@ -86,7 +86,7 @@ export class InsertDiagramModal extends Modal {
 		this.diagram.nodes.push({
 			id: `n${number}`,
 			label: `Node ${number}`,
-			shape: this.definition.shapes[0]?.id ?? '',
+			shape: this.definition.shapes[0].id,
 		});
 		this.refresh();
 	}
@@ -100,7 +100,7 @@ export class InsertDiagramModal extends Modal {
 		this.diagram.links.push({
 			from: first.id,
 			to: (second ?? first).id,
-			style: this.definition.links[0]?.id ?? '',
+			style: this.definition.links[0].id,
 			label: '',
 		});
 		this.refresh();
@@ -124,7 +124,7 @@ export class InsertDiagramModal extends Modal {
 
 	private renderDirections(): void {
 		this.directionDropdown.selectEl.empty();
-		this.directionDropdown.addOptions(options(this.definition.directions)).setValue(this.diagram.direction);
+		this.directionDropdown.addOptions(choiceOptions(this.definition.directions)).setValue(this.diagram.direction);
 	}
 
 	private renderNodes(): void {
@@ -141,7 +141,7 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
-					.addOptions(options(this.definition.shapes))
+					.addOptions(choiceOptions(this.definition.shapes))
 					.setValue(node.shape)
 					.onChange((shape) => {
 						node.shape = shape;
@@ -172,7 +172,7 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
-					.addOptions(options(this.definition.links))
+					.addOptions(choiceOptions(this.definition.links))
 					.setValue(link.style)
 					.onChange((style) => {
 						link.style = style;
@@ -203,7 +203,9 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private renderPreview(): void {
-		void this.preview.render(generateMermaid(this.diagram));
+		this.preview.render(generateMermaid(this.diagram)).catch(() => {
+			this.preview.showMessage('Could not draw the preview.');
+		});
 	}
 
 	private insert(): void {
@@ -211,10 +213,11 @@ export class InsertDiagramModal extends Modal {
 			new Notice('Add at least one node before inserting.');
 			return;
 		}
-		const block = toCodeBlock(generateMermaid(this.diagram));
-		const text = blockInsertion(this.editor.getLine(this.cursor.line), this.cursor.ch, block);
-		this.editor.replaceRange(text, this.cursor);
-		this.editor.setCursor(this.editor.offsetToPos(this.editor.posToOffset(this.cursor) + text.length));
+		const { editor } = this;
+		const lines = Array.from({ length: editor.lineCount() }, (_, i) => editor.getLine(i));
+		const { at, text } = planInsertion(lines, this.cursor, toCodeBlock(generateMermaid(this.diagram)));
+		editor.replaceRange(text, at);
+		editor.setCursor(editor.offsetToPos(editor.posToOffset(at) + text.length));
 		this.close();
 	}
 }
