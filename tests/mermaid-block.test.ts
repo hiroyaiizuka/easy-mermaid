@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { embedReplacement, findMermaidBlock, isSameBlock, toPartNoteBody } from '../src/core/mermaid-block';
+import { recordedStructure } from './recorded-structure';
 
-const find = (note: string, line: number) => findMermaidBlock(note.split('\n'), line);
+// 構造の事実は、Obsidian 1.15.1 のエディタの構文木から記録した印で読む（tests/obsidian-tokens.ts）。
+const find = (note: string, line: number) => findMermaidBlock(note.split('\n'), recordedStructure(note), line);
 const found = (start: number, end: number, source: string) => ({ found: true, block: { start, end, source } });
 const missing = (reason: string) => ({ found: false, reason });
+const blockAt = (note: string, line: number) => {
+	const result = find(note, line);
+	if (!result.found) throw new Error(`no block at line ${line}`);
+	return result.block;
+};
 
 const NOTE = ['Intro', '', '```mermaid', 'flowchart LR', '  A --> B', '```', '', 'Outro'].join('\n');
 
@@ -39,8 +46,9 @@ describe('findMermaidBlock', () => {
 		expect(find('   ```mermaid  title\nA\n   ```  ', 1)).toMatchObject(found(0, 2, 'A'));
 	});
 
-	it('does not take a fence indented four spaces (an indented code block)', () => {
-		expect(find('    ```mermaid\n    A\n    ```', 1)).toEqual(missing('outside'));
+	it('takes a fence indented four spaces as indented code, as the editor does', () => {
+		expect(find('    ```mermaid\n    A\n    ```', 1)).toEqual(missing('code'));
+		expect(find('Para\n    ```mermaid\n    A\n    ```', 2), 'a lazy paragraph line, not code').toEqual(missing('outside'));
 	});
 
 	it('leaves other languages alone', () => {
@@ -66,25 +74,52 @@ describe('findMermaidBlock', () => {
 		expect(find('> ```mermaid\n> A\n> ```', 1)).toEqual(missing('container'));
 		expect(find('> [!note]\n> ```mermaid\n> A\n> ```', 2)).toEqual(missing('container'));
 		expect(find('> > ```mermaid\n> > A\n> > ```', 0)).toEqual(missing('container'));
+		expect(find('> [!note]\n> ```js\n> x\n> ```', 2), 'another language in a callout').toEqual(missing('code'));
 		expect(find('> quoted text\n> more', 0)).toEqual(missing('outside'));
 		expect(find('> ---\n> ```mermaid\n> A\n> ```\n> ---', 2), 'a rule in a quote is not frontmatter').toEqual(missing('container'));
+	});
+
+	it('takes a top-level block after a callout', () => {
+		expect(find('> [!note]\n> ```mermaid\n> A\n> ```\n\n```mermaid\nB\n```', 6)).toMatchObject(found(5, 7, 'B'));
+	});
+
+	it('says a block in a list item is not Mermaid when it is another language, even unclosed', () => {
+		expect(find('- item\n  ```js\n  x', 2)).toEqual(missing('code'));
 	});
 
 	it('refuses blocks inside list items', () => {
 		expect(find('- item\n  ```mermaid\n  A\n  ```', 2)).toEqual(missing('container'));
 		expect(find('- ```mermaid\n  A\n  ```', 1)).toEqual(missing('container'));
 		expect(find('1. item\n\n   ```mermaid\n   A\n   ```', 3)).toEqual(missing('container'));
+		expect(find('- item\n\n    ```mermaid\n    A\n    ```', 3), 'a fence indented 4 spaces in an item').toEqual(missing('container'));
+	});
+
+	it('refuses a block in a quote that starts on the first line of a list item, on every line', () => {
+		// PR #6 の走査は、1 行目では引用と読まずに `outside` と出していた。
+		const note = '- > ```mermaid\n  > A\n  > ```';
+		for (const line of [0, 1, 2]) expect(find(note, line)).toEqual(missing('container'));
+		expect(find('- > a\n  > b\n\n  ```mermaid\n  A\n  ```', 4), 'a block later in the same item').toEqual(missing('container'));
+		expect(find('> callout text\n- > ```mermaid\n  > A\n  > ```', 2), 'right after another quote').toEqual(missing('container'));
+		expect(find('%%\n- > ```mermaid\n  > A\n  > ```\n%%', 2), 'inside a comment').toEqual(missing('comment'));
+		// 入れ子のリストの記号にも、エディタは印を付けない。1 行目は文字のままで、引用の中は 2 行目の ``` から始まるコードと読む。
+		expect(find('- - > ```mermaid\n    > A\n    > ```', 2), 'in a nested list item').toEqual(missing('code'));
+		expect(find('- - > ```mermaid\n    > A\n    > ```', 0), 'in a nested list item').toEqual(missing('outside'));
+	});
+
+	it('follows the editor where a list item\'s code block runs on past its item', () => {
+		// 閲覧モードは `Para` で項目を閉じて下の ```mermaid を描くが、エディタは `- ```js` のブロックを最後の ``` まで続け、図を描かない。
+		expect(find('- ```js\n  code\nPara\n```mermaid\nB\n```', 4)).toEqual(missing('code'));
 	});
 
 	it('takes a top-level block after a list ends', () => {
 		const note = '- item\n\n```mermaid\nA\n```';
 		expect(find(note, 3)).toMatchObject(found(2, 4, 'A'));
+		expect(find('- item\n```mermaid\nA\n```', 2), 'right under the item').toMatchObject(found(1, 3, 'A'));
 	});
 
 	it('does not let a list item hide a top-level fence that starts at column 0 inside its code', () => {
-		// The list item's fence holds lines that look like fences; they must not open a top-level block.
 		const note = '- item\n  ```\n  ```mermaid\n  ```\n\n```mermaid\nB\n```';
-		expect(find(note, 2)).toEqual(missing('container'));
+		expect(find(note, 2), 'an example in the item\'s plain code block').toEqual(missing('code'));
 		expect(find(note, 6)).toMatchObject(found(5, 7, 'B'));
 	});
 
@@ -95,41 +130,61 @@ describe('findMermaidBlock', () => {
 		expect(find('Inline %%note%% here\n```mermaid\nA\n```', 2)).toMatchObject(found(1, 3, 'A'));
 		expect(find('```mermaid\nA %% not a comment\n```\n```mermaid\nB\n```', 4)).toMatchObject(found(3, 5, 'B'));
 		expect(find('Use `%%` to comment.\n\n```mermaid\nB\n```', 3), '%% in inline code').toMatchObject(found(2, 4, 'B'));
+		// エディタは字下げのコードの中の `%%` にもコメントの開きの印を付けるが、どちらのモードでも下の図は描かれる。
 		expect(find('    %% indented code\n\n```mermaid\nB\n```', 3), '%% in indented code').toMatchObject(found(2, 4, 'B'));
+	});
+
+	it('refuses a block the editor reads as part of a math or HTML block', () => {
+		expect(find('$$\n```mermaid\nA\n```\n$$', 2)).toEqual(missing('other-block'));
+		// 閲覧モードは描くが、Live Preview は HTML として読み、描かない。
+		expect(find('<details>\n\n```mermaid\nA\n```\n\n</details>', 3)).toEqual(missing('other-block'));
+		expect(find('  <details>\n\n```mermaid\nA\n```\n\n  </details>', 3), 'an indented HTML block').toEqual(missing('other-block'));
+		// 段落の中で閉じない要素の後ろも、エディタはノートの終わりまで HTML として読む。
+		expect(find('text <div>open\n\n```mermaid\nA\n```', 3)).toEqual(missing('other-block'));
+		expect(find('Some <b>bold\ntext</b> here', 1), 'an element wrapped across a paragraph').toEqual(missing('outside'));
+	});
+
+	it('pairs %% the way the views draw it after a %% inside indented code', () => {
+		const note = '    %% x\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
+		expect(find(note, 7)).toMatchObject(found(6, 8, 'B'));
+		expect(find(note, 3)).toEqual(missing('comment'));
+		expect(find('    %% x\n\nUse `%%` here\n\n```mermaid\nB\n```', 5), 'then %% in inline code').toMatchObject(found(4, 6, 'B'));
+		const twice = '    %% a\n\n    %% b\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
+		expect(find(twice, 9), 'two of them').toMatchObject(found(8, 10, 'B'));
+		expect(find(twice, 5), 'two of them').toEqual(missing('comment'));
+		// 開いたコメントの中では、字下げした `%%` もコメントを閉じる。
+		expect(find('%%\ndraft\n\n    %%\n\n```mermaid\nA\n```', 6), 'closed by an indented %%').toMatchObject(found(5, 7, 'A'));
 	});
 
 	it('skips frontmatter', () => {
 		const note = '---\ntitle: x\n---\n```mermaid\nA\n```';
-		expect(find(note, 1)).toEqual(missing('outside'));
+		expect(find(note, 1)).toEqual(missing('other-block'));
 		expect(find(note, 4)).toMatchObject(found(3, 5, 'A'));
 	});
 
 	it('ends frontmatter only at ---, as Obsidian does', () => {
 		const note = '---\ntitle: x\n...\n```mermaid\nA\n```\n---\nBody';
-		expect(find(note, 4)).toEqual(missing('outside'));
+		expect(find(note, 4)).toEqual(missing('other-block'));
 	});
 
 	it('returns the exact lines of the block, for checking it again later', () => {
-		const result = find('```mermaid\nA\n```', 0);
-		expect(result.found && result.block.lines).toEqual(['```mermaid', 'A', '```']);
+		expect(blockAt('```mermaid\nA\n```', 0).lines).toEqual(['```mermaid', 'A', '```']);
 	});
 });
 
 describe('isSameBlock', () => {
-	const lines = NOTE.split('\n');
-	const result = findMermaidBlock(lines, 3);
-	if (!result.found) throw new Error('fixture has no block');
-	const { block } = result;
+	const block = blockAt(NOTE, 3);
+	const same = (note: string) => isSameBlock(note.split('\n'), recordedStructure(note), block);
 
 	it('accepts the unchanged note', () => {
-		expect(isSameBlock(lines, block)).toBe(true);
+		expect(same(NOTE)).toBe(true);
 	});
 
 	it('rejects a note whose block changed, moved, or stopped being a top-level block', () => {
-		expect(isSameBlock(lines.map((l) => (l === '  A --> B' ? '  A --> C' : l)), block)).toBe(false);
-		expect(isSameBlock(['New line', ...lines], block)).toBe(false);
-		expect(isSameBlock(lines.slice(0, 4), block)).toBe(false);
-		expect(isSameBlock(['````md', ...lines.slice(1), '````'], block)).toBe(false);
+		expect(same(NOTE.replace('A --> B', 'A --> C'))).toBe(false);
+		expect(same(`New line\n${NOTE}`)).toBe(false);
+		expect(same(NOTE.split('\n').slice(0, 4).join('\n'))).toBe(false);
+		expect(same(['````md', ...NOTE.split('\n').slice(1), '````'].join('\n'))).toBe(false);
 	});
 });
 
@@ -148,12 +203,7 @@ describe('toPartNoteBody', () => {
 });
 
 describe('embedReplacement', () => {
-	const replace = (note: string, line: number) => {
-		const lines = note.split('\n');
-		const result = findMermaidBlock(lines, line);
-		if (!result.found) throw new Error('no block');
-		return embedReplacement(lines, result.block, '![[X]]');
-	};
+	const replace = (note: string, line: number) => embedReplacement(note.split('\n'), blockAt(note, line), '![[X]]');
 
 	it('replaces the block with the embed when it already stands alone', () => {
 		expect(replace('A\n\n```mermaid\nB\n```\n\nC', 3)).toEqual({ from: { line: 2, ch: 0 }, to: { line: 4, ch: 3 }, text: '![[X]]' });

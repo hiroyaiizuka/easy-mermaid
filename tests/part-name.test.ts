@@ -112,9 +112,24 @@ describe('defaultPartName', () => {
 		expect(defaultPartName('flowchart TD\n  %% A[Old]\n  B[New]')).toBe('New');
 	});
 
-	it('has no name when no node has a label, or the diagram is not a flowchart', () => {
+	it('uses the name of the first participant or actor of a sequence diagram', () => {
+		expect(defaultPartName('sequenceDiagram\n    participant n1 as Browser\n    actor n2 as User\n    n1 ->> n2: Hi')).toBe('Browser');
+		expect(defaultPartName('sequenceDiagram\n  actor Alice\n  participant Bob')).toBe('Alice');
+		expect(defaultPartName('sequenceDiagram\n    participant n1 as #32;\n    participant n2 as Server'), 'a blank name').toBe('Server');
+		expect(defaultPartName('sequenceDiagram\n    participant n1 as R#38;D#58; web<br>team'), 'escaped characters').toBe('R&D- web team');
+		expect(defaultPartName('sequenceDiagram\n    participant n1 as #55357;x'), 'half of a surrogate pair').toBe('-55357;x');
+	});
+
+	it('uses the label of the first named state of a state diagram', () => {
+		expect(defaultPartName('stateDiagram-v2\n    direction LR\n    state "Waiting" as n1\n    state "Done" as n2\n    [*] --> n1')).toBe('Waiting');
+		expect(defaultPartName('stateDiagram\n  state n1 <<choice>>\n  state "Paid" as n2')).toBe('Paid');
+	});
+
+	it('has no name when no node has a label, or the diagram is one it cannot read', () => {
 		expect(defaultPartName('flowchart LR\n  A --> B')).toBeNull();
 		expect(defaultPartName('sequenceDiagram\n  Alice->>Bob: Hi (there)')).toBeNull();
+		expect(defaultPartName('stateDiagram-v2\n  [*] --> Idle')).toBeNull();
+		expect(defaultPartName('pie\n  "Dogs" : 3')).toBeNull();
 		expect(defaultPartName('')).toBeNull();
 	});
 });

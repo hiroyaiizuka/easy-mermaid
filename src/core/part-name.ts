@@ -69,20 +69,33 @@ const MERMAID_COMMENT = /^\s*%%/;
 // id の前に英数字が来ないことだけを見て、`A-->B[Label]` の B も拾う。
 const NODE_WITH_LABEL = /(?<!\w)\w+(?:\[\[|\[\(|\(\[|\(\(|\{\{|[[({])\s*(?:"([^"]+)"|([^"\])}]+?))\s*(?:\]\]|\)\]|\]\)|\)\)|\}\}|[\])}])/;
 const SUBGRAPH = /^\s*subgraph\b/;
+// フローチャートのほかに、ノードを 1 行で名付ける図。`participant n1 as 名前`（`as` が無ければ id が名前）と `state "名前" as n1`。
+const NAMED_NODES: readonly { header: RegExp; node: RegExp }[] = [
+	{ header: /^\s*sequenceDiagram\b/, node: /^\s*(?:participant|actor)\s+(\S+)(?:\s+as\s+(.+?))?\s*$/ },
+	{ header: /^\s*stateDiagram(?:-v2)?\b/, node: /^\s*state\s+"([^"]+)"\s+as\s+\S+/ },
+];
+// 生成した図は、記法を壊す文字を Mermaid の文字参照（`#58;`・`#quot;`）にし、改行を `<br>` にしている（`label.ts`）。名前では元の文字に戻す。
+const ENTITY = /#(?:quot|(\d{1,7}));/g;
+// ファイル名に書ける文字だけ（サロゲートの半分は書けない）。
+const isScalar = (code: number) => code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+const decodeLabel = (label: string) => label
+	.replace(ENTITY, (entity, code?: string) => (code === undefined ? '"' : isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : entity))
+	.replace(/<br\s*\/?>/gi, ' ');
 
-/** フローチャートの最初のノードのラベルから作った既定の名前。ラベルが無いか、フローチャートでなければ null。 */
+/** 最初のノードのラベルから作った既定の名前（フローチャート・シーケンス図・状態遷移図）。ラベルが無いか、読めない図なら null。 */
 export function defaultPartName(source: string): string | null {
 	// Mermaid の frontmatter（`---`〜`---`）と、`%%` で始まるコメント・設定の行は飛ばす。
 	const lines = withoutFrontmatter(source.split('\n')).filter((line) => line.trim() && !MERMAID_COMMENT.test(line));
 	const [first = '', ...rest] = lines;
 	// `graph LR; A[Hello] --> B` のように、1 行目の `;` の後ろにも図が続くことがある。
 	const [header = '', ...sameLine] = first.split(';');
-	if (!FLOWCHART_HEADER.test(header)) return null;
-	for (const line of [sameLine.join(';'), ...rest]) {
-		if (SUBGRAPH.test(line)) continue;
-		const match = line.match(NODE_WITH_LABEL);
-		const label = match?.[1] ?? match?.[2];
-		const name = label === undefined ? null : toPartName(label);
+	const named = NAMED_NODES.find((diagram) => diagram.header.test(first));
+	if (!named && !FLOWCHART_HEADER.test(header)) return null;
+	for (const line of named ? rest : [sameLine.join(';'), ...rest]) {
+		if (!named && SUBGRAPH.test(line)) continue;
+		const match = line.match(named?.node ?? NODE_WITH_LABEL);
+		const label = named ? (match?.[2] ?? match?.[1]) : (match?.[1] ?? match?.[2]);
+		const name = label === undefined ? null : toPartName(decodeLabel(label));
 		if (name) return name;
 	}
 	return null;

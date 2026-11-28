@@ -1,6 +1,8 @@
+import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
-import { editorView, readNote, trackPosition } from './editor-structure';
+import { movedAwayMessage } from './core/insertion-notice';
+import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, type MissingReason, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
@@ -13,12 +15,20 @@ export type OpenModal = (create: (onClosed: () => void) => Modal) => void;
 type NoteView = MarkdownView | MarkdownFileInfo;
 
 const MISSING_MESSAGES: Record<MissingReason, string> = {
-	outside: 'Put the cursor inside a ```mermaid block to extract it.',
-	code: 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
-	container: 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
-	unclosed: 'This ```mermaid block has no closing fence. Close it, then extract it.',
-	comment: 'This ```mermaid block is inside a %% comment, so it isn\'t drawn. Nothing was changed.',
+	'outside': 'Put the cursor inside a ```mermaid block to extract it.',
+	'code': 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
+	'container': 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
+	'unclosed': 'This ```mermaid block has no closing fence. Close it, then extract it.',
+	'comment': 'The cursor is inside a %% comment, which reading view doesn\'t draw. Nothing was changed.',
+	'other-block': 'The editor reads this part of the note as frontmatter, math, or HTML (an unclosed one runs to the end of the note), not as a ```mermaid block. Nothing was changed.',
 };
+
+/** 切り出すと決めたブロックと、そのとき読んだノート。置き換える直前の確かめ直しに使う。 */
+interface Picked {
+	cm: EditorView;
+	note: NoteSnapshot;
+	block: MermaidBlock;
+}
 
 /** カーソルのある ```mermaid ブロックを、名前を聞いて部品ノートに切り出し、元の場所を埋め込みに置き換える。 */
 export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
@@ -28,7 +38,13 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, s
 		new Notice('Save the note before extracting a block from it.');
 		return;
 	}
-	const lookup = findMermaidBlock(editor.getValue().split('\n'), editor.getCursor().line);
+	const cm = editorView(editor);
+	const note = cm && readNote(cm);
+	if (!cm || !note) {
+		new Notice('Easy Mermaid could not read the structure of this note, so nothing was changed.');
+		return;
+	}
+	const lookup = findMermaidBlock(note.lines, note.structure, editor.getCursor().line);
 	if (!lookup.found) {
 		new Notice(MISSING_MESSAGES[lookup.reason]);
 		return;
@@ -44,24 +60,28 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, s
 		// 入力された名前が使われていたら、上書きせずに聞き直す。
 		const taken = typed === null ? null : findTakenName(typed, existing);
 		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
-		extract(app, editor, view, source, block, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
+		extract(app, editor, view, source, { cm, note, block }, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
 			new Notice(`Could not extract the block: ${error instanceof Error ? error.message : String(error)}`);
 		});
 		return null;
 	}, onClosed));
 }
 
-async function extract(app: App, editor: Editor, view: NoteView, source: TFile, block: MermaidBlock, folder: string, name: string): Promise<void> {
+async function extract(app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, name: string): Promise<void> {
+	const { cm, block } = picked;
 	await ensureFolder(app, folder);
 	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
-	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストで同期で確かめ直す。
-	const lines = editor.getValue().split('\n');
-	if (view.file !== source || !isSameBlock(lines, block)) {
+	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストと構文木で同期で確かめ直す。
+	// エディタの state が同じ物のままなら、構造も同じなので読み直さない（解析の時間切れで、変わっていないノートを断らない）。
+	const keepNote = async (why: string) => {
 		await app.fileManager.trashFile(part);
-		new Notice('The note changed while the part was being saved. The block was left as it was, and the part note was removed.');
-		return;
-	}
-	const { from, to, text } = embedReplacement(lines, block, `!${app.fileManager.generateMarkdownLink(part, source.path)}`);
+		new Notice(`${why} The block was left as it was, and the part note was removed.`);
+	};
+	if (view.file !== source) return keepNote('The note changed while the part was being saved.');
+	const note = cm.state === picked.note.state ? picked.note : readNote(cm);
+	if (!note) return keepNote('Easy Mermaid could not read the structure of the note again after saving the part.');
+	if (!isSameBlock(note.lines, note.structure, block)) return keepNote('The note changed while the part was being saved.');
+	const { from, to, text } = embedReplacement(note.lines, block, `!${app.fileManager.generateMarkdownLink(part, source.path)}`);
 	editor.replaceRange(text, from, to);
 	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.trimEnd().length));
 	new Notice(`Saved the block as ${part.path}.`);
@@ -98,6 +118,8 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 		const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
+		const moved = movedAwayMessage(note.lines, cursor, note.structure, { from, to, text }, embed, 'embed');
+		if (moved) new Notice(moved);
 	}, () => {
 		tracker.stop();
 		onClosed();

@@ -1,5 +1,5 @@
 import { ensureSyntaxTree, indentUnit, language, type syntaxTree } from '@codemirror/language';
-import { Compartment, EditorState, StateEffect, type Text } from '@codemirror/state';
+import { Compartment, EditorState, type Extension, StateEffect, type Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { Editor } from 'obsidian';
 import type { NoteStructure, Position } from './core/insertion';
@@ -16,6 +16,8 @@ export function editorView(editor: Editor): EditorView | null {
 
 /** ある時点のノートの行と、その行に対する構造の事実。 */
 export interface NoteSnapshot {
+	/** 読んだときのエディタの state。同じ物のままなら、文書も設定（字下げの幅など）も変わっておらず、行も構造も同じ。 */
+	state: EditorState;
 	lines: string[];
 	structure: NoteStructure;
 }
@@ -40,7 +42,7 @@ export function readNote(view: EditorView): NoteSnapshot | null {
 		return innerTokens ?? [];
 	};
 	const structure = readStructure(lines, tokens, reparse);
-	return complete ? { lines, structure } : null;
+	return complete ? { state, lines, structure } : null;
 }
 
 function tokensOf(state: EditorState, deadline: number): LineTokens[] | null {
@@ -72,6 +74,12 @@ export interface PositionTracker {
 
 // どのエディタにも同じ 1 つを使い、開くたびに設定を増やさない。
 const tracking = new Compartment();
+// 登録した枠が届いていないエディタ（ほかのプラグインが作るエディタなど）に、その場で足す枠。
+// 後から登録した枠が届いても同じ枠が 2 つにならないよう、別の物にする。そこでだけ、空の枠が残る。
+const lateTracking = new Compartment();
+
+/** 位置の追跡を入れる空の枠。main.ts が `registerEditorExtension` で全部のエディタに入れ、プラグインを止めると Obsidian が外す。 */
+export const positionTracking: Extension = tracking.of([]);
 
 /** モーダルを開いている間のノートの編集を追い、開いたときのカーソルの位置を写し続ける。 */
 export function trackPosition(view: EditorView, { line, ch }: Position): PositionTracker {
@@ -81,10 +89,11 @@ export function trackPosition(view: EditorView, { line, ch }: Position): Positio
 		if (update.docChanged) offset = update.changes.mapPos(offset);
 		seen = update.state.doc;
 	});
+	const slot = tracking.get(view.state) === undefined ? lateTracking : tracking;
 	view.dispatch({
-		effects: tracking.get(view.state) === undefined
-			? StateEffect.appendConfig.of(tracking.of(listener))
-			: tracking.reconfigure(listener),
+		effects: slot.get(view.state) === undefined
+			? StateEffect.appendConfig.of(slot.of(listener))
+			: slot.reconfigure(listener),
 	});
 	return {
 		position() {
@@ -95,7 +104,7 @@ export function trackPosition(view: EditorView, { line, ch }: Position): Positio
 		},
 		stop() {
 			// 後から開いた物が同じ所に自分のリスナーを入れていれば、それは外さない。
-			if (tracking.get(view.state) === listener) view.dispatch({ effects: tracking.reconfigure([]) });
+			if (slot.get(view.state) === listener) view.dispatch({ effects: slot.reconfigure([]) });
 		},
 	};
 }
