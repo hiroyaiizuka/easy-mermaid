@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw on the right as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin draws nothing itself and sends nothing over the network.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw on the right as you go, and insert it into your note as a plain ```mermaid block. Extract a block (one not inside a quote, callout or list) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
 
 ---
 
@@ -14,9 +14,9 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 ## 必要な物
 
-- Obsidian 1.15.0 以上。動作を確かめたのはデスクトップ版です（モバイルでも読み込めますが、まだ確かめていません）。
+- Obsidian 1.15.0 以上。動作を確かめたのはデスクトップ版だけです（モバイルはまだ確かめていません）。
 - 図を描くのは Obsidian 標準の Mermaid 描画です（1.15 以降は Pele）。プラグインは描画エンジンを同梱しません。
-- 通信はしません。部品ノートは Vault の中の普通の Markdown ノートとして保存します。
+- このプラグインのコードは通信しません。部品ノートは Vault の中の普通の Markdown ノートとして保存します。
 
 ## できること
 
@@ -26,7 +26,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | --- | --- |
 | **Insert Mermaid diagram** | モーダルで図を組み、カーソル位置に ```mermaid ブロックを入れます。図の種類は Flowchart・Sequence diagram・State diagram・Mind map の 4 種。左で部品を足し、右にいつも図が見えます。書かれるコードは「Mermaid code」を開くと読めます。 |
 | **Edit Mermaid block in GUI** | カーソルのある ```mermaid ブロックを、同じモーダルで開き直して直します。「Save」でそのブロックだけが置き換わります。開けるのは、このプラグインが作ったブロック（手を入れていない物）だけです。手書きのブロックは開かず、そう知らせます。 |
-| **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（`Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（`![[<名前>]]`）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
+| **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（設定「Parts folder」のフォルダの `<名前>.md`。既定は `Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（`![[<名前>]]`）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
 | **Insert Mermaid block from library** | 部品ノートの一覧から選んで、カーソル位置に埋め込みを入れます。一覧は新しく更新した順です。 |
 
 ## 設定

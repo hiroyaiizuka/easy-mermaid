@@ -45,7 +45,7 @@
 1. main を開いている作業コピー（チケットの worktree ではない方。`git worktree list` で `[main]` の付いた所）で、main を最新にしてビルドする。
    ```sh
    git pull
-   npm install && npm run build
+   npm ci && npm run build
    ```
 2. `test-vault/` を作り、プラグインを置く。
    ```sh
@@ -57,6 +57,8 @@
    - 見える物：設定に Easy Mermaid の項目があり、「Default direction」（既定 Top to bottom）と「Parts folder」（既定 `Mermaid`）が並ぶ。
 
 #### GUI で図を作る（3 分）
+
+コマンドはどれもエディタで動く。ノートはソースモードで開いておく（Cmd+P →「Toggle Live Preview/Source mode」。Live Preview では閉じた ```mermaid ブロックが図として描かれ、ブロックの中にカーソルを置きにくい）。「閲覧モードで見る」手順のあとは、編集に戻してから次の手順に進む。
 
 5. 新しいノートを作り、本文に 1 行だけ何か書いて、その次の行にカーソルを置く。
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
@@ -92,7 +94,7 @@
 15. 手順 13 のブロックの中にカーソル → **Extract Mermaid block to note**。名前の欄（既定は最初のノードのラベル Start）に `Flow` と入れて「Extract」。
     - 見える物：「Saved the block as Mermaid/Flow.md.」の通知。`Mermaid/Flow.md` ができる（中身は ```mermaid ブロックだけ）。元の場所は `![[Flow]]` に置き換わり（リンクの形は Obsidian の「ファイルとリンク」の設定に従う）、閲覧モードで同じ図が描かれる。
 16. 手順 10 のシーケンス図のブロックで、同じ名前 `Flow` で切り出そうとする。
-    - 見える物：上書きされず、名前の欄の下に「Mermaid/Flow already exists. Choose another name.」と出て聞き直される。
+    - 見える物：上書きされず、名前の欄の下に「Mermaid/Flow already exists. Choose another name.」と出て聞き直される。確かめたら「Cancel」で閉じる（シーケンス図のブロックはそのまま残る）。
 17. 別のノートを開き、空行で **Insert Mermaid block from library** → 一覧に Flow が出る → 選ぶ。
     - 見える物：`![[Flow]]` が入り、閲覧モードで図が描かれる。
 18. `Mermaid/Flow.md` を開いてラベルを 1 つ変える。
@@ -103,12 +105,7 @@
 19. 開発者ツール（Cmd+Opt+I）の Console に赤いエラーが無いこと。
 20. 気になった所（見づらい・分かりにくい・遅い・崩れた）を、どの手順の何かをメモして開発マスターへ。
 
-#### 分かっている制限（0.1.0）
-
-- ラベルの欄は 1 行。ラベルに改行（`<br>`）を手で入れたブロックは、GUI で開き直せない（開くと改行が黙って消えるので、読み取りで断る）。
-- 状態遷移図の Choice は記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になる。
-- 手書きの Mermaid は GUI で開けない（知らせて、コードはそのまま）。
-- 巨大なノートでの挿入位置の決定は未計測。
+分かっている制限（ここで「おかしい」と思っても直さなくてよい物）は、README の「分かっている制限（0.1.0）」に 1 つにまとめてある。
 
 ## リリース手順
 
