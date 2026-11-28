@@ -88,6 +88,27 @@ export function embedReplacement(lines: readonly string[], block: MermaidBlock, 
 	};
 }
 
+/**
+ * ブロックの本文を `source` に置き換える範囲と文字列。フェンスの行（`~~~` や info 文字列も）は同じ文字のまま書き戻し、前後の行には触らない。
+ */
+export function blockReplacement(block: MermaidBlock, source: string): Replacement {
+	const open = block.lines[0] ?? '';
+	const close = block.lines[block.lines.length - 1] ?? '';
+	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: close.length }, text: `${open}\n${source}\n${close}` };
+}
+
+/** カーソルの所にブロックが無いときに知らせる文。`action` は、ブロックにしようとしたこと（`extract`・`edit`）。 */
+export function missingBlockMessage(reason: MissingReason, action: 'extract' | 'edit'): string {
+	switch (reason) {
+		case 'outside': return `Put the cursor inside a \`\`\`mermaid block to ${action} it.`;
+		case 'code': return 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.';
+		case 'container': return `Mermaid blocks inside a quote, callout, or list can't be ${action}ed. Nothing was changed.`;
+		case 'unclosed': return `This \`\`\`mermaid block has no closing fence. Close it, then ${action} it.`;
+		case 'comment': return 'The cursor is inside a %% comment, which reading view doesn\'t draw. Nothing was changed.';
+		case 'other-block': return 'The editor reads this part of the note as frontmatter, math, or HTML (an unclosed one runs to the end of the note), not as a ```mermaid block. Nothing was changed.';
+	}
+}
+
 function missing(reason: MissingReason): BlockLookup {
 	return { found: false, reason };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { embedReplacement, findMermaidBlock, isSameBlock, toPartNoteBody } from '../src/core/mermaid-block';
+import { blockReplacement, embedReplacement, findMermaidBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
 import { recordedStructure } from './recorded-structure';
 
 // 構造の事実は、Obsidian 1.15.1 のエディタの構文木から記録した印で読む（tests/obsidian-tokens.ts）。
@@ -212,5 +212,23 @@ describe('embedReplacement', () => {
 
 	it('adds blank lines so the embed is its own paragraph', () => {
 		expect(replace('Intro:\n```mermaid\nB\n```\nMore', 2)).toEqual({ from: { line: 1, ch: 0 }, to: { line: 3, ch: 3 }, text: '\n![[X]]\n' });
+	});
+});
+
+describe('blockReplacement', () => {
+	it('replaces the body of the block and leaves its fences and the lines around it alone', () => {
+		const note = 'A\n\n```mermaid\nB\n```\n\nC';
+		const { from, to, text } = blockReplacement(blockAt(note, 3), 'D');
+		const lines = note.split('\n');
+		const offset = (pos: { line: number; ch: number }) => lines.slice(0, pos.line).join('\n').length + (pos.line > 0 ? 1 : 0) + pos.ch;
+		expect(note.slice(0, offset(from)) + text + note.slice(offset(to))).toBe('A\n\n```mermaid\nD\n```\n\nC');
+	});
+});
+
+describe('missingBlockMessage', () => {
+	it('names what the command was going to do', () => {
+		expect(missingBlockMessage('outside', 'edit')).toBe('Put the cursor inside a ```mermaid block to edit it.');
+		expect(missingBlockMessage('container', 'edit')).toBe('Mermaid blocks inside a quote, callout, or list can\'t be edited. Nothing was changed.');
+		expect(missingBlockMessage('unclosed', 'extract')).toBe('This ```mermaid block has no closing fence. Close it, then extract it.');
 	});
 });

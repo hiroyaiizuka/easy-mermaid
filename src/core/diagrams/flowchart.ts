@@ -1,14 +1,19 @@
-import type { GraphDefinition, LinkStyle, NodeShape } from '../diagram';
-import { quoteLabel } from '../label';
+import type { GraphDefinition, LinkStyle } from '../diagram';
+import { quoteLabel, unescapeText } from '../label';
 import { DIRECTIONS } from './directions';
-
-function shape(id: string, name: string, open: string, close: string): NodeShape {
-	// 空のラベルは空白 1 つにして、形だけの箱を残す。
-	return { id, name, line: (node, label) => `${node}${open}${quoteLabel(label || ' ')}${close}` };
-}
+import { END, literal, matcher, QUOTED, quotedShape } from './pattern';
 
 function link(id: string, name: string, arrow: string): LinkStyle {
-	return { id, name, line: (from, to, label) => `${from} ${arrow}${label.trim() ? `|${quoteLabel(label)}|` : ''} ${to}` };
+	const read = matcher(`${END} ${literal(arrow)}(?:\\|${QUOTED}\\|)? ${END}`);
+	return {
+		id,
+		name,
+		line: (from, to, label) => `${from} ${arrow}${label.trim() ? `|${quoteLabel(label)}|` : ''} ${to}`,
+		parse: (line) => {
+			const [from, quoted, to] = read(line) ?? [];
+			return from === undefined || to === undefined ? null : { from, to, label: unescapeText(quoted ?? '') };
+		},
+	};
 }
 
 export const FLOWCHART: GraphDefinition = {
@@ -19,11 +24,11 @@ export const FLOWCHART: GraphDefinition = {
 	directions: DIRECTIONS,
 	header: (direction) => [`flowchart ${direction}`],
 	shapes: [
-		shape('rectangle', 'Rectangle', '[', ']'),
-		shape('rounded', 'Rounded', '(', ')'),
-		shape('diamond', 'Diamond', '{', '}'),
-		shape('circle', 'Circle', '((', '))'),
-		shape('stadium', 'Stadium', '([', '])'),
+		quotedShape('rectangle', 'Rectangle', '[', ']'),
+		quotedShape('rounded', 'Rounded', '(', ')'),
+		quotedShape('diamond', 'Diamond', '{', '}'),
+		quotedShape('circle', 'Circle', '((', '))'),
+		quotedShape('stadium', 'Stadium', '([', '])'),
 	],
 	links: [
 		link('arrow', 'Arrow', '-->'),

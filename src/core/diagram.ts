@@ -10,11 +10,18 @@ export interface Choice {
 export interface NodeShape extends Choice {
 	/** ラベルはそのまま渡す。逃がすのは書式の側（引用符で囲めるかが図の種類で違うため）。 */
 	line(id: string, label: string): string;
+	/**
+	 * line の逆。字下げを除いた 1 行を読み、この形の行でなければ null。
+	 * 読めた物を line に渡し直して同じ行になるかは、読み取り（parse.ts）が確かめる。
+	 */
+	parse(line: string): { id: string; label: string } | null;
 }
 
 export interface LinkStyle extends Choice {
 	/** ラベルはそのまま渡す。空白だけならラベル無しとして扱う。 */
 	line(from: string, to: string, label: string): string;
+	/** line の逆。字下げを除いた 1 行を読み、この形の行でなければ null。 */
+	parse(line: string): { from: string; to: string; label: string } | null;
 }
 
 /** 選択肢が 1 つも無い定義は作れない（モーダルが最初の選択肢を既定にするため）。 */

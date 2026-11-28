@@ -1,4 +1,5 @@
 import { Editor, MarkdownFileInfo, MarkdownView, Modal, Plugin } from 'obsidian';
+import { editBlockAtCursor } from './edit-block';
 import { positionTracking } from './editor-structure';
 import { extractBlockAtCursor, insertFromLibrary } from './parts';
 import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, partsFolderOf } from './settings';
@@ -28,6 +29,14 @@ export default class EasyMermaidPlugin extends Plugin {
 			name: 'Extract Mermaid block to note',
 			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
 				extractBlockAtCursor(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
+			},
+		});
+
+		this.addCommand({
+			id: 'edit-block',
+			name: 'Edit Mermaid block in GUI',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				editBlockAtCursor(this.app, editor, view, this.settings.defaultDirection, (create) => this.showModal(create));
 			},
 		});
 

@@ -33,3 +33,24 @@ export function escapeText(label: string): string {
 export function quoteLabel(label: string): string {
 	return `"${escapeEntities(label)}"`;
 }
+
+/** 引用符で囲まない名前やラベルが空のときに書く、空白の文字参照（シーケンス図の参加者名と、状態遷移図の状態名）。 */
+export const BLANK = '#32;';
+
+// 生成が出す文字参照（`#quot;` と `#数字;`）と、改行の `<br>`。
+const ESCAPED = /#(?:quot|(\d{1,7}));|<br>/g;
+const isScalar = (code: number) => code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+
+/** escapeText・quoteLabel の逃がしを戻す。文字にならない参照はそのまま残す（生成し直すと食い違うので、読み取りが断る）。 */
+export function unescapeText(text: string): string {
+	return text.replace(ESCAPED, (match, code?: string) => {
+		if (match === '<br>') return '\n';
+		if (code === undefined) return '"';
+		return isScalar(Number(code)) ? String.fromCodePoint(Number(code)) : match;
+	});
+}
+
+/** escapeText(label.trim()) の逆。書くときに trim するので、戻した物も trim する（空白の文字参照だけなら空）。 */
+export function unescapeTrimmed(text: string): string {
+	return unescapeText(text).trim();
+}

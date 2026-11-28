@@ -1,8 +1,8 @@
 import { type Diagram, type DiagramDefinition, type DiagramNode, findById, treeOrder } from './diagram';
 import { diagramDefinition } from './diagrams';
 
-const INDENT = '    ';
-const TREE_INDENT = '  ';
+export const INDENT = '    ';
+export const TREE_INDENT = '  ';
 
 export function generateMermaid(diagram: Diagram): string {
 	const definition = diagramDefinition(diagram.type);

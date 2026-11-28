@@ -4,12 +4,20 @@ import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, 
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
+import { movedAwayMessage } from '../core/insertion-notice';
 import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
 import { SwitchTypeModal } from './switch-type-modal';
 
 const PREVIEW_DELAY_MS = 300;
 const ROOT_OPTION = '(root)';
+const NODE_NUMBER = /^n(\d+)$/;
+
+/** 既にある ```mermaid ブロックを開き直したとき。`save` は書き直せたら true（モーダルを閉じる）。 */
+export interface EditTarget {
+	diagram: Diagram;
+	save(source: string): boolean;
+}
 
 export class InsertDiagramModal extends Modal {
 	private readonly cursor: EditorPosition;
@@ -18,7 +26,7 @@ export class InsertDiagramModal extends Modal {
 	private diagram: Diagram;
 	/** 最後に選んだ向き。向きの無い図を挟んでも、次の向きのある図に引き継ぐ。 */
 	private preferredDirection: string;
-	private nextNodeNumber = 1;
+	private nextNodeNumber: number;
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
 	private typeDropdown!: DropdownComponent;
@@ -30,6 +38,9 @@ export class InsertDiagramModal extends Modal {
 	private linksEl!: HTMLElement;
 	private preview!: MermaidPreview;
 	private insertButton!: ButtonComponent;
+	private codeEl!: HTMLElement;
+	/** 今の図の Mermaid テキスト。ノードが無ければ空。 */
+	private source = '';
 	private directionSetting!: Setting;
 	private directionDropdown!: DropdownComponent;
 	private nodesHeading!: Setting;
@@ -43,13 +54,17 @@ export class InsertDiagramModal extends Modal {
 		private readonly editor: Editor,
 		private readonly defaultDirection: string,
 		private readonly onClosed: () => void,
+		private readonly edit: EditTarget | null = null,
 	) {
 		super(app);
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
 		this.cursor = editor.getCursor('to');
 		this.view = editorView(editor);
-		this.preferredDirection = defaultDirection;
-		this.diagram = this.emptyDiagram(DIAGRAMS[0]);
+		this.preferredDirection = edit?.diagram.direction || defaultDirection;
+		this.diagram = edit?.diagram ?? this.emptyDiagram(DIAGRAMS[0]);
+		// 開き直した図の id（`n1`…）は保ち、足すノードはその続きの番号にする。
+		const numbers = this.diagram.nodes.map((node) => Number(node.id.match(NODE_NUMBER)?.[1] ?? 0));
+		this.nextNodeNumber = Math.max(0, ...numbers) + 1;
 	}
 
 	private emptyDiagram(definition: DiagramDefinition): Diagram {
@@ -78,13 +93,18 @@ export class InsertDiagramModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
-		if (this.view) this.tracker = trackPosition(this.view, this.cursor);
+		if (this.view && !this.edit) this.tracker = trackPosition(this.view, this.cursor);
 		this.modalEl.addClass('easy-mermaid-modal');
-		this.setTitle('Insert Mermaid diagram');
+		this.setTitle(this.edit ? 'Edit Mermaid diagram' : 'Insert Mermaid diagram');
 
 		// 左に入力、右に図。左だけがスクロールし、図とボタンはいつも見えている。
 		const layout = contentEl.createDiv({ cls: 'easy-mermaid-layout' });
-		this.preview = new MermaidPreview(this.app, layout.createDiv({ cls: 'easy-mermaid-preview' }));
+		const previewColumn = layout.createDiv({ cls: 'easy-mermaid-preview-column' });
+		this.preview = new MermaidPreview(this.app, previewColumn.createDiv({ cls: 'easy-mermaid-preview' }));
+		// 主役は図。書かれる Mermaid テキストは、図の下に畳んで読むだけにする。
+		const code = previewColumn.createEl('details', { cls: 'easy-mermaid-code' });
+		code.createEl('summary', { text: 'Mermaid code' });
+		this.codeEl = code.createEl('pre').createEl('code');
 		const form = layout.createDiv({ cls: 'easy-mermaid-form' });
 
 		new Setting(form).setName('Diagram type').addDropdown((dropdown) => {
@@ -116,7 +136,7 @@ export class InsertDiagramModal extends Modal {
 		new Setting(layout.createDiv({ cls: 'easy-mermaid-actions' }))
 			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
 			.addButton((button) => {
-				this.insertButton = button.setButtonText('Insert').setCta().onClick(() => this.insert());
+				this.insertButton = button.setButtonText(this.edit ? 'Save' : 'Insert').setCta().onClick(() => this.submit());
 			});
 
 		this.refresh();
@@ -200,6 +220,8 @@ export class InsertDiagramModal extends Modal {
 
 	private changed(): void {
 		this.insertButton.setDisabled(this.diagram.nodes.length === 0);
+		this.source = this.diagram.nodes.length === 0 ? '' : generateMermaid(this.diagram);
+		this.codeEl.setText(this.source);
 		if (this.diagram.nodes.length === 0) {
 			this.schedulePreview.cancel();
 			this.preview.showMessage(`Add a ${this.definition.terms.node} to see a preview.`);
@@ -356,7 +378,15 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private renderPreview(): void {
-		void this.preview.render(generateMermaid(this.diagram));
+		void this.preview.render(this.source);
+	}
+
+	private submit(): void {
+		if (!this.edit) {
+			this.insert();
+			return;
+		}
+		if (this.edit.save(this.source)) this.close();
 	}
 
 	private insert(): void {
@@ -372,9 +402,13 @@ export class InsertDiagramModal extends Modal {
 			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
 			return;
 		}
-		const { from, to, text } = planInsertion(note.lines, cursor, note.structure, toCodeBlock(generateMermaid(this.diagram)));
+		const block = toCodeBlock(this.source);
+		const insertion = planInsertion(note.lines, cursor, note.structure, block);
+		const { from, to, text } = insertion;
 		editor.replaceRange(text, from, to);
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
+		const moved = movedAwayMessage(note.lines, cursor, note.structure, insertion, block, 'diagram');
+		if (moved) new Notice(moved);
 		this.close();
 	}
 }

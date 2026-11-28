@@ -41,9 +41,38 @@ body:not(.is-phone) .easy-mermaid-modal {
 	border-top: 1px solid var(--background-modifier-border);
 }
 
-.easy-mermaid-modal .easy-mermaid-preview {
+/* 右の列は図と、その下に畳んだ Mermaid テキスト。図が残りの高さを取る。 */
+.easy-mermaid-modal .easy-mermaid-preview-column {
 	grid-area: preview;
 	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+}
+
+/* コードを開いても、図は列の高さの 6 割を下回らない。コードの方が縮んでスクロールする。 */
+.easy-mermaid-modal .easy-mermaid-code {
+	flex: 0 1 auto;
+	min-height: 0;
+	max-height: 14em;
+	overflow: auto;
+}
+
+/* コードを下まで読んでも、畳むための見出しは見えている。 */
+.easy-mermaid-modal .easy-mermaid-code summary {
+	position: sticky;
+	top: 0;
+	background-color: var(--background-primary);
+}
+
+.easy-mermaid-modal .easy-mermaid-code pre {
+	margin: var(--size-4-1) 0 0;
+	user-select: text;
+}
+
+.easy-mermaid-modal .easy-mermaid-preview {
+	flex: 1 1 auto;
+	min-height: 60%;
 	padding: var(--size-4-3);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
