@@ -337,10 +337,14 @@ async function buildDiagram(modal: Locator, labels: string[], links: [from: numb
   }
 }
 
+interface Size { width: number; height: number }
+
 /** The size the owner's observation found too small for the old one-column modal. */
-async function sizeWindow(page: Page): Promise<void> {
-  await page.evaluate(() => window.require("@electron/remote").getCurrentWindow().setContentSize(1280, 800))
-  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([1280, 800])
+const OBSERVED_SIZE: Size = { width: 1280, height: 800 }
+
+async function sizeWindow(page: Page, size = OBSERVED_SIZE): Promise<void> {
+  await page.evaluate(({ width, height }) => window.require("@electron/remote").getCurrentWindow().setContentSize(width, height), size)
+  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([size.width, size.height])
 }
 
 const box = async (locator: Locator) => {
@@ -362,6 +366,20 @@ test("redraws the preview when a label changes", async ({ obsidian }) => {
   await expect(preview).not.toContainText("Done")
 })
 
+/** Fails unless the element lies inside the window and nothing covers or clips its middle. */
+async function expectInView(name: string, locator: Locator, viewport: Size): Promise<void> {
+  const rect = await box(locator)
+  expect(rect.y, `${name} top`).toBeGreaterThanOrEqual(0)
+  expect(rect.y + rect.height, `${name} bottom`).toBeLessThanOrEqual(viewport.height)
+  expect(rect.x + rect.width, `${name} right`).toBeLessThanOrEqual(viewport.width)
+  const onTop = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return !!hit && (el === hit || el.contains(hit))
+  })
+  expect(onTop, `${name} is not covered or clipped`).toBe(true)
+}
+
 test("keeps the preview and the Insert button in view without scrolling", async ({ obsidian }) => {
   const { page } = obsidian
   await sizeWindow(page)
@@ -370,25 +388,37 @@ test("keeps the preview and the Insert button in view without scrolling", async 
   await buildDiagram(modal, ["Start", "Decide?", "Done"], [[0, 1], [1, 2], [1, 0]])
   await expect(modal.locator(PREVIEW_SVG)).toContainText("Decide?")
 
-  const viewport = { width: 1280, height: 800 }
-  for (const [name, locator] of [
-    ["preview", modal.locator(".easy-mermaid-preview")],
-    ["diagram", modal.locator(PREVIEW_SVG)],
-    ["Insert button", modal.getByRole("button", { name: "Insert", exact: true })],
-  ] as const) {
-    const rect = await box(locator)
-    expect(rect.y, `${name} top`).toBeGreaterThanOrEqual(0)
-    expect(rect.y + rect.height, `${name} bottom`).toBeLessThanOrEqual(viewport.height)
-    expect(rect.x + rect.width, `${name} right`).toBeLessThanOrEqual(viewport.width)
-    const onTop = await locator.evaluate((el) => {
-      const r = el.getBoundingClientRect()
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      return !!hit && (el === hit || el.contains(hit))
-    })
-    expect(onTop, `${name} is not covered or clipped`).toBe(true)
-  }
+  await expectInView("preview", modal.locator(".easy-mermaid-preview"), OBSERVED_SIZE)
+  await expectInView("diagram", modal.locator(PREVIEW_SVG), OBSERVED_SIZE)
+  await expectInView("Insert button", modal.getByRole("button", { name: "Insert", exact: true }), OBSERVED_SIZE)
   expect(await modal.evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
 })
+
+// Short windows: a small laptop, the size from the two-column modal's observation, and a narrow split screen.
+for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, { width: 760, height: 480 }]) {
+  test(`keeps the diagram and the Insert button in view while the fields scroll at ${size.width}x${size.height}`, async ({ obsidian }) => {
+    const { page } = obsidian
+    await sizeWindow(page, size)
+    await openNote(page, "Text\n", { line: 0, ch: 0 })
+    const modal = await openModal(page)
+    await buildDiagram(modal, ["Start", "Decide?", "Done"], [[0, 1], [1, 2], [1, 0]])
+    const diagram = modal.locator(PREVIEW_SVG)
+    await expect(diagram).toContainText("Decide?")
+    const insert = modal.getByRole("button", { name: "Insert", exact: true })
+
+    const form = modal.locator(".easy-mermaid-form")
+    for (const end of ["top", "bottom"] as const) {
+      const scrolled = await form.evaluate((el, end) => {
+        el.scrollTop = end === "top" ? 0 : el.scrollHeight
+        return el.scrollTop
+      }, end)
+      if (end === "bottom") expect(scrolled, "the fields scroll on their own").toBeGreaterThan(0)
+      await expectInView(`diagram with the fields at the ${end}`, diagram, size)
+      await expectInView(`Insert button with the fields at the ${end}`, insert, size)
+    }
+    expect(await modal.locator(".modal-content").evaluate((el) => el.scrollTop), "the modal itself did not scroll").toBe(0)
+  })
+}
 
 test("shrinks a tall diagram to fit the preview", async ({ obsidian }) => {
   const { page } = obsidian
