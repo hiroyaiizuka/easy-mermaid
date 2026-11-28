@@ -31,7 +31,8 @@ const CANVAS = {
 async function seedVault(page: Page): Promise<void> {
   await page.evaluate(
     async ({ part, diagram, files }) => {
-      // launchObsidian has already allowed Mermaid in this vault (1.13–1.14 ask).
+      // 1.15+ draws Mermaid without asking. launchObsidian also sets the per-vault
+      // allow flag that 1.13–1.14 ask for, so an older build would draw too.
       const { app } = window
       await app.vault.createFolder("Parts")
       await app.vault.create(part, diagram)

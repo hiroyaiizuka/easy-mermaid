@@ -48,7 +48,7 @@ AGENTS.md は地図。詳しい手順は docs/ に、過去の経緯は開発メ
 
 ## 開発メモリ
 
-- セッション開始時に `bm tool read-note corrections/lessons --project easy-mermaid-memory` を読む（ファイルは開きに行かない。`memory/` は git 管理外で worktree には無い）。
+- セッション開始時に `bm tool read-note corrections/lessons --project easy-mermaid-memory` を読む（ファイルは開きに行かない。`memory/` は git 管理外で worktree には無い。`bm` かプロジェクトが無い環境では飛ばす）。
 - 終わったら `memory-manager` スキルで残す。ミスはその場で `corrections/inbox` に足す。
 
 ## このプラグインで絶対に守ること

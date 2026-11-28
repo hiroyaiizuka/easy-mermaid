@@ -22,9 +22,10 @@
 | spec | 確かめること |
 | --- | --- |
 | `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く |
-| `insert-diagram.spec.ts` | `Insert Mermaid diagram` のモーダルでノード 2 つと矢印 1 つを作ると、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。ノードが 0 個なら挿入できない。キャンセル・Esc・× で閉じるとノートは変わらない。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。10 ノードの縦の図も、枠の中でスクロールせずに収まる。エディタが無いとコマンドは動かない |
-| `edit-block.spec.ts` | `Edit Mermaid block in GUI`：GUI で挿入したフローチャートと、GUI が書く形の 4 種のブロックを開き直すと、モーダルが同じ中身（種類・ラベル・畳んだコード）で開き、プレビューに同じ図が出る。ラベルを変えて「Save」すると、そのブロックだけが置き換わり（前後の文は不変）、閲覧モードで描かれる。キャンセル・Esc・× ではノートは変わらない。手書きのブロック・手で 1 行足したブロック・ブロックの外・引用の中・閉じていないブロックでは、ノートを変えずに理由を知らせる。開いている間にブロックが変わったら、置き換えずに知らせる |
+| `insert-diagram.spec.ts` | `Insert Mermaid diagram`：4 種（フローチャート、「Direction」の行が無いシーケンス図、始点・終点の `[*]` がある状態遷移図、話題の木のマインドマップ）をモーダルで組むと、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。マインドマップの話題を消すと下の話題ごと消える。ノードが 0 個なら挿入できない。中身があるときに図の種類を替えると確認が出る。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。10 ノードの縦の図も、枠の中でスクロールせずに収まる。挿入の位置：リスト項目の中ならリストを続け、コードブロック・frontmatter などの中ならその後ろ（コールアウトの中ならコールアウトに残す）、開いている間にノートが変わっても同じ段落の後ろ、閉じない HTML の要素から離れた所に入れたら Notice で知らせる。キャンセル・Esc・× で閉じるとノートは変わらない。エディタが無いとコマンドは出ない |
+| `edit-block.spec.ts` | `Edit Mermaid block in GUI`：GUI で挿入したフローチャートと、GUI が書く形の 4 種のブロックを開き直すと、モーダルが同じ中身（種類・ラベル・畳んだコード）で開き、プレビューに同じ図が出る。ラベルを変えて「Save」すると、そのブロックだけが置き換わり（前後の文は不変）、閲覧モードで描かれる。キャンセル・Esc・× ではノートは変わらない。手書きのブロック・手で 1 行足したブロック・ブロックの外・引用の中・閉じていないブロックでは、ノートを変えずに理由を知らせる。開いている間にブロックが変わったら（消されたときも）、置き換えずに知らせる。上に行が足されても同じブロックに保存する。`~~~` のフェンス・空行・フェンスの行・閉じるフェンスの上のカーソルを保つ |
 | `parts.spec.ts` | `Extract Mermaid block to note`：カーソルのある ```mermaid ブロックが、入力した名前の `Mermaid/<名前>.md`（本文はブロックだけ）になり、元の場所が `![[<名前>]]` に置き換わって、閲覧モードの埋め込みの中に図が描かれる。既定の名前は最初のノードのラベル。ブロックの外・コールアウトの中のブロック・`%%` コメントの中の例では、理由の Notice を出してノートを変えない。同じ名前（大文字と小文字は区別しない）の部品ノートがあれば上書きせずに聞き直す。`Insert Mermaid block from library`：一覧から選ぶとカーソル位置に埋め込みが独立した段落として入り、描かれる。部品ノートを直すと埋め込み先の図が変わる。閉じない HTML の要素の中から離れた所に入れたら、どこに入れたかを Notice で知らせる。部品が 0 件なら空の一覧を出し、何も入れない |
+| `markdown-tokens.spec.ts` | 挿入位置の単体テストが使う、Obsidian の Markdown パーサーの印の記録（`tests/obsidian-tokens.ts`）が、固定した Obsidian でも同じか。落ちたらログに新しい記録が出る |
 | `embed-render.spec.ts` | 部品ノートの埋め込み（`![[…]]` と `![](….md)`、読み取りビューと Live Preview）と Canvas の file / text ノードで、Obsidian が Mermaid を描く（切り出しと埋め込みの前提。プラグインは呼ばない）。描画の間に `http`・`https` のリクエストか `ws`・`wss` の WebSocket が 1 件でも出たら落ちる |
 
 固定している Obsidian 1.15.1（`manifest.json` の `minAppVersion` は 1.15.0）の描画は Pele で、Vault ごとの描画の許可は無い（`docs/product-plan.md` の「Obsidian 側の事実」）。`e2e/obsidian/launch.ts` が入れる許可（localStorage の `<vaultId>-mermaid-vault-trust`）は 1.13〜1.14 向けで、1.15 以降は読まれない。
@@ -32,14 +33,92 @@
 ## 手で試すとき
 
 1. `test-vault/` を Obsidian で開く（git 管理外。本番の Vault は使わない）。
-2. `.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/<plugin-id>` を書く。
+2. `.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/easy-mermaid` を書く。
 3. `npm run dev` を回したまま編集する。保存のたびに 3 ファイルがそこへ書き出される。
+
+### 0.1.0 の確認（10 分）
+
+オーナーが出す前に通す手順。本番の Vault は使わず、使い捨ての `test-vault/` で行う。コマンド名・ボタン名・通知の文は、0.1.0 の実装の英語の UI のまま書いた。
+
+#### 準備（3 分）
+
+1. リポジトリのルートで main を最新にしてビルドする。
+   ```sh
+   git switch main && git pull
+   npm install && npm run build
+   ```
+2. `test-vault/` を作り、プラグインを置く。
+   ```sh
+   mkdir -p test-vault/.obsidian/plugins/easy-mermaid
+   cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/
+   ```
+3. Obsidian で「別の保管庫を開く」→「保管庫としてフォルダを開く」→ `test-vault` を選ぶ。
+4. 設定 → コミュニティプラグイン →「制限モードをオフ」→ Easy Mermaid を有効にする。
+   - 見える物：設定に Easy Mermaid の項目があり、「Default direction」（既定 Top to bottom）と「Parts folder」（既定 `Mermaid`）が並ぶ。
+
+#### GUI で図を作る（3 分）
+
+5. 新しいノートを作り、本文に 1 行だけ何か書いて、その次の行にカーソルを置く。
+6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
+   - 見える物：左に入力欄（Diagram type・Direction・Nodes・Links）、右に大きな空のプレビュー。ノードが無い間は「Insert」が押せない。
+7. 「Add node」を 3 回。ラベルを Start／Decide?／Done、形を Rectangle／Diamond／Rounded に。
+   - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない。
+8. 「Add link」を 2 回。Start→Decide?、Decide?→Done（ラベル yes）。Direction を Left to right に替える。
+   - 見える物：図が横向きになる。
+9. 「Insert」。閲覧モードに切り替える。
+   - 見える物：ノートに図が描かれている。ソースを見ると ```mermaid ブロックが入っている。
+10. もう一度 Insert Mermaid diagram →「Diagram type」を **Sequence diagram** に。
+    - 見える物：Direction の行が無くなり、欄の名前が Participants／Messages になる。
+    - 参加者 2 つ（形 Box と Stick figure）、メッセージ 1 つ（ラベル hello）→ Insert → 描かれる。
+11. もう一度 → **Mind map**。「Add topic」で根（Plan）、その下に 2 つ（A、B）、A の下に 1 つ（A-1。「Add topic」は最後に触った行の子を足す。各行の「Parent」でも親を選べる）。
+    - 見える物：Links の欄が無い。行が深さぶん字下げされる。Insert → 描かれる。
+    - ついでに：中身がある状態で Diagram type を替えようとすると、「Switch diagram type?」の確認（「Switching the diagram type clears the current diagram.」）が出る。「Keep editing」で種類も中身も残る。
+
+#### 開き直して直す（1 分）
+
+12. 手順 9 で入れたフローチャートのブロックの中にカーソルを置く → **Edit Mermaid block in GUI**。
+    - 見える物：同じ中身でモーダルが開き、右に同じ図。題は Edit Mermaid diagram、ボタンは Save。プレビューの下に「Mermaid code」の畳みがあり、開くとコードが読める。
+13. Done を Finished に変えて Save。
+    - 見える物：ノートのそのブロックだけが書き換わり、閲覧モードで Finished になる。
+14. 手で ```mermaid ブロックを書く（中身 `graph TD; A-->B`）。その中で Edit Mermaid block in GUI。
+    - 見える物：「This Mermaid block was not made by the GUI (or was edited by hand), so it can't be opened here. Nothing was changed.」の通知。ノートは変わらない。
+
+#### 貯めて使い回す（2 分）
+
+15. 手順 13 のブロックの中にカーソル → **Extract Mermaid block to note**。名前の欄（既定は最初のノードのラベル Start）に `Flow` と入れて「Extract」。
+    - 見える物：「Saved the block as Mermaid/Flow.md.」の通知。`Mermaid/Flow.md` ができる（中身は ```mermaid ブロックだけ）。元の場所は `![[Flow]]` に置き換わり（リンクの形は Obsidian の「ファイルとリンク」の設定に従う）、閲覧モードで同じ図が描かれる。
+16. 手順 10 のシーケンス図のブロックで、同じ名前 `Flow` で切り出そうとする。
+    - 見える物：上書きされず、名前の欄の下に「Mermaid/Flow already exists. Choose another name.」と出て聞き直される。
+17. 別のノートを開き、空行で **Insert Mermaid block from library** → 一覧に Flow が出る → 選ぶ。
+    - 見える物：`![[Flow]]` が入り、閲覧モードで図が描かれる。
+18. `Mermaid/Flow.md` を開いてラベルを 1 つ変える。
+    - 見える物：埋め込んでいた 2 か所の図が両方変わる。
+
+#### 最後に（1 分）
+
+19. 開発者ツール（Cmd+Opt+I）の Console に赤いエラーが無いこと。
+20. 気になった所（見づらい・分かりにくい・遅い・崩れた）を、どの手順の何かをメモして開発マスターへ。
+
+#### 分かっている制限（0.1.0）
+
+- ラベルの欄は 1 行。ラベルに改行（`<br>`）を手で入れたブロックは、GUI で開き直せない（開くと改行が黙って消えるので、読み取りで断る）。
+- 状態遷移図の Choice は記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になる。
+- 手書きの Mermaid は GUI で開けない（知らせて、コードはそのまま）。
+- 巨大なノートでの挿入位置の決定は未計測。
 
 ## リリース手順
 
-1. `npm version patch`（`manifest.json` と `versions.json` も上がる）。
-2. main に入ったら、`manifest.json` の version と同じタグ（`v` なし）を push する。
-3. `.github/workflows/release.yml` が `npm run check` を通してから、attestation 付きで GitHub Release を作る。
-4. 初回だけ、コミュニティプラグインへの提出は本人が行う。
+タグは `manifest.json` の version と同じ文字列（`v` なし）。タグを push すると `.github/workflows/release.yml` が動き、タグと `manifest.json` の version が同じかを確かめ、`npm run check` を通してから、attestation 付きで GitHub Release を作る（`main.js`・`manifest.json`・`styles.css` を添付）。タグ打ちとリリースは本人の指示があるときだけ（AGENTS.md）。
+
+最初のリリース（0.1.0）だけ：
+
+1. `npm version` は打たない。`manifest.json`（version `0.1.0`・minAppVersion `1.15.0`）・`package.json`（version `0.1.0`）・`versions.json`（`{"0.1.0": "1.15.0"}`）がすでにそろっている。`npm version patch` を打つと、未リリースの 0.1.0 が 0.1.1 になる。
+2. main の最新のコミットでタグ `0.1.0` を作って push する（`git tag 0.1.0 && git push origin 0.1.0`）。
+3. Release ができたら、コミュニティプラグインへの提出は本人が行う。
+
+2 回目から：
+
+1. ブランチで `npm version patch` か `npm version minor`（`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げる）。PR にして main に入れる。
+2. main に入ったら、`manifest.json` の version と同じタグを push する。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。
