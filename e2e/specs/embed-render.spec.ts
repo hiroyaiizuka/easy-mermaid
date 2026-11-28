@@ -19,8 +19,9 @@ const CANVAS = {
   path: "Board.canvas",
   body: JSON.stringify({
     nodes: [
-      { id: "file", type: "file", file: PART, x: 0, y: 0, width: 500, height: 300 },
-      { id: "text", type: "text", text: DIAGRAM, x: 600, y: 0, width: 400, height: 300 },
+      // Small and side by side, so zoom-to-fit keeps both nodes on screen and rendered.
+      { id: "file", type: "file", file: PART, x: 0, y: 0, width: 360, height: 200 },
+      { id: "text", type: "text", text: DIAGRAM, x: 380, y: 0, width: 360, height: 200 },
     ],
     edges: [],
   }),
@@ -50,6 +51,12 @@ async function expectDiagrams(
   scope: string,
   expected: string[],
 ): Promise<void> {
+  // Drawing Mermaid must not reach the network (the engine ships inside Obsidian).
+  const outbound: string[] = []
+  const onRequest = (request: { url(): string }) => {
+    if (/^(https?|wss?):/.test(request.url())) outbound.push(request.url())
+  }
+  page.on("request", onRequest)
   await page.evaluate(
     async ({ file, state }) => {
       const leaf = window.app.workspace.getLeaf("tab")
@@ -71,6 +78,8 @@ async function expectDiagrams(
       ),
     )
     .toEqual(expected)
+  page.off("request", onRequest)
+  expect(outbound, "requests that left the machine while drawing").toEqual([])
 }
 
 for (const [name, host] of Object.entries(HOSTS)) {
