@@ -417,6 +417,9 @@ for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, 
     const insert = modal.getByRole("button", { name: "Insert", exact: true })
 
     const form = modal.locator(".easy-mermaid-form")
+    const [previewBox, formBox] = [await box(modal.locator(".easy-mermaid-preview")), await box(form)]
+    if (size.width >= 900) expect(previewBox.x, "two columns: the diagram is right of the fields").toBeGreaterThan(formBox.x)
+    else expect(previewBox.y, "one column: the diagram is above the fields").toBeLessThan(formBox.y)
     for (const end of ["top", "bottom"] as const) {
       const scrolled = await form.evaluate((el, end) => {
         el.scrollTop = end === "top" ? 0 : el.scrollHeight

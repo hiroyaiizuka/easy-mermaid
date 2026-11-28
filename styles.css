@@ -22,7 +22,8 @@ body:not(.is-phone) .easy-mermaid-modal {
 	min-height: 0;
 	display: grid;
 	grid-template-columns: minmax(380px, 2fr) 3fr;
-	grid-template-rows: minmax(0, 1fr) auto;
+	/* 低い画面でも、入力欄は 1 行ぶんを下回らない。 */
+	grid-template-rows: minmax(64px, 1fr) auto;
 	grid-template-areas:
 		"form preview"
 		"actions preview";
@@ -97,14 +98,7 @@ body:not(.is-phone) .easy-mermaid-modal {
 	}
 }
 
-/* 低い画面でも図とボタンは動かさず、入力欄だけをスクロールさせる。入力欄は 1 行ぶんを下回らない。 */
-@media (width >= 900px) and (height < 560px) {
-	.easy-mermaid-modal .easy-mermaid-layout {
-		grid-template-rows: minmax(64px, 1fr) auto;
-	}
-}
-
-/* 狭くて低い画面では、図と入力欄で残りの高さを半分ずつ分ける。 */
+/* 低い画面でも図とボタンは動かさず、入力欄だけをスクロールさせる。2 列なら基本の規則のまま。1 列なら図と入力欄で残りの高さを半分ずつ分ける。 */
 @media (width < 900px) and (height < 560px) {
 	.easy-mermaid-modal .easy-mermaid-layout {
 		grid-template-rows: minmax(160px, 1fr) minmax(64px, 1fr) auto;
