@@ -157,6 +157,20 @@ for (const { name, body, cursor, check } of BLOCKS) {
   })
 }
 
+test("goes after a code block inside a callout and stays in the callout", async ({ obsidian }) => {
+  const { page } = obsidian
+  // The editor leaves the inside of a quote unparsed, so this runs the parser again on it.
+  await openNote(page, "> [!note] Title\n> ```js\n> code\n> ```\n\nAfter\n", { line: 2, ch: 4 })
+  await insertOneNode(page, await openModal(page))
+  expect(await editorText(page)).toBe(
+    ["> [!note] Title", "> ```js", "> code", "> ```", "> ", ...NODE_BLOCK.map((line) => `> ${line}`), "", "After", ""].join("\n"),
+  )
+
+  await showReadingView(page)
+  await expect(page.locator(".markdown-reading-view .callout pre code")).toHaveText("code\n")
+  await expect.poll(() => drawnDiagramKinds(page, ".markdown-reading-view .callout")).toEqual(["flowchart"])
+})
+
 test("inserts after the same paragraph when the note changes while the modal is open", async ({ obsidian }) => {
   const { page } = obsidian
   await openNote(page, "Intro\n\nTarget paragraph\n\nOutro\n", { line: 2, ch: 16 })
