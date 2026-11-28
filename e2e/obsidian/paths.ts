@@ -7,7 +7,7 @@ import path from "node:path"
  * reproducible; bump it deliberately. Only releases that ship an AppImage
  * qualify — some tags (v1.13.8) are Android-only.
  */
-export const OBSIDIAN_VERSION = "1.13.7"
+export const OBSIDIAN_VERSION = "1.15.1"
 
 export const REPO_ROOT = path.resolve(__dirname, "../..")
 

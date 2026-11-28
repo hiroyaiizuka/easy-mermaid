@@ -77,6 +77,7 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
 
 ### Obsidian 側の事実
 
+- **1.15 系は一般公開版。** [obsidian-releases](https://github.com/obsidianmd/obsidian-releases/releases) で v1.15.0 は 2026-11-02、v1.15.1 は 2026-11-12 に prerelease ではない版として公開された。自動更新が読む [`desktop-releases.json`](https://github.com/obsidianmd/obsidian-releases/blob/master/desktop-releases.json) も、一般公開側（`beta` ではない方）の `latestVersion` が `1.15.1`（2026-11-28 に確認）。これを根拠に `minAppVersion` を `1.15.0` にした。
 - Obsidian では、言語を `mermaid` にしたコードブロックが標準で図になる。出典：[Advanced formatting syntax](https://obsidian.md/help/Editing+and+formatting/Advanced+formatting+syntax)
 - API に `loadMermaid(): Promise<any>` がある（Mermaid の global を返す）。出典：[loadMermaid](https://docs.obsidian.md/Reference/TypeScript+API/loadMermaid)。読み込み元はドキュメントに書かれていないが、本体のコードで分かった（下）。
 - **描画エンジンは版で違う。** Obsidian の配布物（`obsidian-<版>.asar`。Mac は `/Applications/Obsidian.app/Contents/Resources/obsidian.asar`、ほかの版は [obsidian-releases](https://github.com/obsidianmd/obsidian-releases/releases)）を `npx @electron/asar` で展開し、`lib/` と `app.js` を読んだ（2026-11-28）：
@@ -116,13 +117,13 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
 
 MVP に「書く」と「貯めて使い回す」の両方を入れるのは、差別化が「貯めて使い回す」にあり、書くだけでは obsidian-mermaid-gui と同じになるから。
 
-### Pele は「同梱の物をそのまま使う」（推奨。`minAppVersion` の答え待ち）
+### Pele は「同梱の物をそのまま使う」（2026-11-28 の開発マスター決定）
 
-Obsidian 1.15 から標準の描画が Pele になった（「Obsidian 側の事実」）。そのため、前の版の計画にあった「Pele をプラグインに足して、標準を置き換えるか、プレビューだけに使うか」は、`minAppVersion` を `1.15.0` に上げるなら要らなくなる。上げない答えになったら、この節と「範囲（推奨）」を見直す。
+Obsidian 1.15 から標準の描画が Pele になった（「Obsidian 側の事実」）。`minAppVersion` を `1.15.0` に上げたので、前の版の計画にあった「Pele をプラグインに足して、標準を置き換えるか、プレビューだけに使うか」は要らなくなった。`minAppVersion` を下げるときは、この節と「範囲（推奨）」を見直す。
 
 - プラグインは Pele を同梱しない。プレビューもノートも Obsidian 標準（`MarkdownRenderer` か `loadMermaid`）で描けば、1.15 以降は両方とも同じ Pele の見た目になる。描画が二重になったり、プレビューとノートで見た目がずれたりしない。
 - Pele の表現は、1.15 以降ならノートの中でそのまま描ける（Mermaid 11.13.0 では描けないワードリーマップ・ユースケース・レールロードで確認）。
-- 残る問題は、1.13〜1.14 の利用者。標準が Mermaid 11.13.0 なので、Pele にしかない種類（ワードリーマップ、ユースケース、レールロードなど）は描けず、見た目も違う。さらに Vault ごとに描画の許可が要る。今の `manifest.json` の `minAppVersion` は `1.13.0`。`1.15.0` に上げるかはオーナーに聞く（下の「オーナーに聞きたいこと」）。推奨は上げる方で、上げるのは最初のコマンドを入れる実装の PR にする。そのとき実機 E2E の固定版（`e2e/obsidian/paths.ts` の `OBSIDIAN_VERSION`、今は 1.13.7）も 1.15 以降に上げる（上げないと、E2E が対応しない版で回る）。1.15.1 のリリースには AppImage がある。
+- 1.13〜1.14 の利用者は、`minAppVersion` が `1.15.0` なので対象外。
 - AGENTS.md の約束（標準の描画を既定で置き換えない。別のレンダラでノートの描画を変えるのは opt-in のときだけ）は、そのまま守れる。標準そのものが Pele なので、置き換える必要が無い。
 
 後で図の種類を広げるときに作り直しにならないよう、次の節の設計を MVP から守る。
@@ -177,7 +178,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram` だ�
 
 | 版 | 中身 | 出す前の条件 |
 | --- | --- | --- |
-| 0.1.0（版番号は「未確認」の「版の上げ方」で確定） | GUI でフローチャートを挿入、ブロックを部品ノートに切り出す、部品ノートを埋め込む | オーナーが部品ノートの保存形式を決めている。部品ノートの埋め込みで Mermaid が描かれることを、実装の前に実機で確かめてある（切り出しと埋め込みの前提。確認済み（PR #3）。`e2e/specs/embed-render.spec.ts` が CI の実機 E2E で回る。CI の Obsidian は 1.13.7 に固定なので、1.15 以降の Pele の描画は CI では見ていない）。`npm run check` と実機 E2E が PASS |
+| 0.1.0（版番号は「未確認」の「版の上げ方」で確定） | GUI でフローチャートを挿入、ブロックを部品ノートに切り出す、部品ノートを埋め込む。Obsidian 1.15.0 以上 | オーナーが部品ノートの保存形式を決めている。部品ノートの埋め込みで Mermaid が描かれることを、実装の前に実機で確かめてある（切り出しと埋め込みの前提。確認済み（PR #3）。`e2e/specs/embed-render.spec.ts` が CI の実機 E2E で回る。CI の Obsidian は 1.15.1 に固定）。`npm run check` と実機 E2E が PASS |
 | 0.2.0 | Canvas への移植、既存ブロックの GUI 編集、図の種類を増やす | `npm run check` と実機 E2E が PASS |
 | 後回し | Excalidraw への移植、図の一部の切り取り、AI ファースト | 着手する前に範囲を決め直す |
 
@@ -196,7 +197,6 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram` だ�
 
 - Pele の図の種類のうち、上の 7 種類とフローチャート・シーケンス図以外が 1.15 以降のノートで描けるか。残りは Pele の対応表を出典にした見込み。図の種類の定義を足すチケットで、その種類を実機で描いて確かめる。
 - Excalidraw の `addMermaid` のうち、状態遷移図・クラス図・ER 図・ガント・象限チャート・タイムラインが図形になるか。ソース（`@excalidraw/mermaid-to-excalidraw` 3.6.0 の README と `parsePele.js`）では図形になるが、実機で試したのはフローチャート・シーケンス図（図形）と、円グラフ・マインドマップ（画像）だけ。Excalidraw への移植に着手するときに確かめる。
-- 1.13〜1.14 の Mermaid 11.13.0 で、Cynefin・Agentflow・イベントモデリング・スイムレーン・ツリー表示が本当に描けないか。本体の文字列で見ただけ（`minAppVersion` を `1.15.0` に上げるなら確かめなくてよい）。
 - 版の上げ方：`manifest.json` はまだ一度もリリースしていない 0.1.0。`docs/harness.md` のリリース手順（`npm version patch`）のままだと最初のリリースが 0.1.1 になる。最初のリリースの PR で、harness.md と合わせて決める。
 
 オーナーに聞きたいこと（⭐ は推奨の強さ）：
@@ -208,10 +208,6 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram` だ�
   - ⭐⭐⭐⭐ 設定で決めたフォルダ（既定 `Mermaid/`）に置き、名前は利用者が切り出すときに入力（既定は図の最初のノード名）。そのフォルダにあるノートを部品とみなす。理由：フォルダを見れば部品が一覧でき、プラグインを外しても分かる。
   - ⭐⭐⭐ 置き場は自由、frontmatter（例：`mermaid-part: true`）で見分ける。理由：好きな所に置けるが、ノートに独自の印が残る。
   - ⭐⭐ 元のノートの隣に置く。理由：元との関係は分かりやすいが、部品が Vault 中に散らばり「貯める」感じが出にくい。
-- **対応する Obsidian の版（`minAppVersion`）**（Obsidian 1.15 から標準の描画が Pele になったことを確かめた。前の版の問い「Pele をどう使うか」は、この問いに置き換えた）
-  - ⭐⭐⭐⭐ `1.15.0` に上げる。理由：プレビューもノートも標準（Pele）で描け、Pele の表現をそのまま使える。1.13〜1.14 の描画の許可や、描ける種類の違いを気にしなくてよい。1.15.0 は 2026-11-02 の公開なので、まだ上げていない利用者は対象から外れる。
-  - ⭐⭐ `1.13.0` のまま。理由：古い版の利用者も使えるが、1.13〜1.14 では図が Mermaid 11.13.0 で描かれ、Pele にしかない種類（ワードリーマップなど）は描けず、見た目も違う。GUI で Pele の種類を選べても、その版では描けないことになる。
-  - ⭐ `1.13.0` のまま、プラグインに Pele を同梱して 1.13〜1.14 でも Pele で描く。理由：版をそろえられるが、標準の描画との二重持ちになり、ノートの描画を変えるには設定の opt-in が要る（AGENTS.md の約束）。
 - **MVP の図の種類**
   - ⭐⭐⭐⭐ フローチャートだけ。理由：定義データの形を 1 種類で固め、2 種類目は定義を足すだけで済むか確かめられる。
   - ⭐⭐⭐ フローチャートとシーケンス図。理由：よく使う 2 種類が揃うが、MVP が遅れる。
