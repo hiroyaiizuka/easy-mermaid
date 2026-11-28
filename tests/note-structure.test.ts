@@ -195,7 +195,7 @@ describe('readStructure', () => {
 	it('reads the first line of a list item as the head of the quote the editor marks from the next line', () => {
 		expect(read('- > ```mermaid\n  > A\n  > ```')).toEqual({
 			regions: [region([0, 4], [2, 7])],
-			containers: [c('  > ', 0, 4), c('  > ', 0, 4), c('  > ', 0, 4)],
+			containers: [c('', 2, 2), c('  > ', 0, 4), c('  > ', 0, 4)],
 		});
 	});
 

@@ -73,15 +73,14 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
 	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストと構文木で同期で確かめ直す。
 	// 文書が同じ物のままなら、構造も同じなので読み直さない（解析の時間切れで、変わっていないノートを断らない）。
-	const note = view.file === source ? (cm.state.doc === picked.note.doc ? picked.note : readNote(cm)) : null;
-	if (!note || !isSameBlock(note.lines, note.structure, block)) {
+	const keepNote = async (why: string) => {
 		await app.fileManager.trashFile(part);
-		const why = view.file === source && !note
-			? 'Easy Mermaid could not read the structure of the note again after saving the part.'
-			: 'The note changed while the part was being saved.';
 		new Notice(`${why} The block was left as it was, and the part note was removed.`);
-		return;
-	}
+	};
+	if (view.file !== source) return keepNote('The note changed while the part was being saved.');
+	const note = cm.state.doc === picked.note.doc ? picked.note : readNote(cm);
+	if (!note) return keepNote('Easy Mermaid could not read the structure of the note again after saving the part.');
+	if (!isSameBlock(note.lines, note.structure, block)) return keepNote('The note changed while the part was being saved.');
 	const { from, to, text } = embedReplacement(note.lines, block, `!${app.fileManager.generateMarkdownLink(part, source.path)}`);
 	editor.replaceRange(text, from, to);
 	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.trimEnd().length));

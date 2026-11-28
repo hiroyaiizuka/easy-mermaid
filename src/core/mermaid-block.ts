@@ -51,8 +51,10 @@ export function findMermaidBlock(lines: readonly string[], structure: NoteStruct
 			|| ((region.kind === 'math' || region.kind === 'html') && spansLines(region) && (startsBlock(region) || !region.closed)));
 		return missing(inOther ? 'other-block' : 'outside');
 	}
-	if (!isTopLevel(structure, code.start.line)) return missing('container');
-	if (code.kind !== 'code' || !isMermaidFence((lines[code.start.line] ?? '').slice(code.start.ch))) return missing('code');
+	const mermaid = code.kind === 'code' && isMermaidFence((lines[code.start.line] ?? '').slice(code.start.ch));
+	// 入れ物の中では、閉じていないフェンスの info 文字列は当てにならない（引用の中の解析し直しで、別の行がフェンスに見えることがある）。
+	if (!isTopLevel(structure, code.start.line) && (mermaid || !code.closed)) return missing('container');
+	if (!mermaid) return missing('code');
 	if (!code.closed) return missing('unclosed');
 	const blockLines = lines.slice(code.start.line, code.end.line + 1);
 	return {

@@ -74,6 +74,7 @@ describe('findMermaidBlock', () => {
 		expect(find('> ```mermaid\n> A\n> ```', 1)).toEqual(missing('container'));
 		expect(find('> [!note]\n> ```mermaid\n> A\n> ```', 2)).toEqual(missing('container'));
 		expect(find('> > ```mermaid\n> > A\n> > ```', 0)).toEqual(missing('container'));
+		expect(find('> [!note]\n> ```js\n> x\n> ```', 2), 'another language in a callout').toEqual(missing('code'));
 		expect(find('> quoted text\n> more', 0)).toEqual(missing('outside'));
 		expect(find('> ---\n> ```mermaid\n> A\n> ```\n> ---', 2), 'a rule in a quote is not frontmatter').toEqual(missing('container'));
 	});
@@ -95,6 +96,7 @@ describe('findMermaidBlock', () => {
 		for (const line of [0, 1, 2]) expect(find(note, line)).toEqual(missing('container'));
 		expect(find('- > a\n  > b\n\n  ```mermaid\n  A\n  ```', 4), 'a block later in the same item').toEqual(missing('container'));
 		expect(find('> callout text\n- > ```mermaid\n  > A\n  > ```', 2), 'right after another quote').toEqual(missing('container'));
+		expect(find('%%\n- > ```mermaid\n  > A\n  > ```\n%%', 2), 'inside a comment').toEqual(missing('comment'));
 		// 入れ子のリストの記号にも、エディタは印を付けない。1 行目は文字のまま（中のブロックは閉じていない引用の中）。
 		expect(find('- - > ```mermaid\n    > A\n    > ```', 2), 'in a nested list item').toEqual(missing('container'));
 		expect(find('- - > ```mermaid\n    > A\n    > ```', 0), 'in a nested list item').toEqual(missing('outside'));
@@ -102,7 +104,7 @@ describe('findMermaidBlock', () => {
 
 	it('follows the editor where a list item\'s code block runs on past its item', () => {
 		// 閲覧モードは `Para` で項目を閉じて下の ```mermaid を描くが、エディタは `- ```js` のブロックを最後の ``` まで続け、図を描かない。
-		expect(find('- ```js\n  code\nPara\n```mermaid\nB\n```', 4)).toEqual(missing('container'));
+		expect(find('- ```js\n  code\nPara\n```mermaid\nB\n```', 4)).toEqual(missing('code'));
 	});
 
 	it('takes a top-level block after a list ends', () => {
@@ -112,7 +114,7 @@ describe('findMermaidBlock', () => {
 
 	it('does not let a list item hide a top-level fence that starts at column 0 inside its code', () => {
 		const note = '- item\n  ```\n  ```mermaid\n  ```\n\n```mermaid\nB\n```';
-		expect(find(note, 2)).toEqual(missing('container'));
+		expect(find(note, 2), 'an example in the item\'s plain code block').toEqual(missing('code'));
 		expect(find(note, 6)).toMatchObject(found(5, 7, 'B'));
 	});
 
@@ -141,6 +143,7 @@ describe('findMermaidBlock', () => {
 		const note = '    %% x\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
 		expect(find(note, 7)).toMatchObject(found(6, 8, 'B'));
 		expect(find(note, 3)).toEqual(missing('comment'));
+		expect(find('    %% x\n\nUse `%%` here\n\n```mermaid\nB\n```', 5), 'then %% in inline code').toMatchObject(found(4, 6, 'B'));
 		const twice = '    %% a\n\n    %% b\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
 		expect(find(twice, 9), 'two of them').toMatchObject(found(8, 10, 'B'));
 		expect(find(twice, 5), 'two of them').toEqual(missing('comment'));

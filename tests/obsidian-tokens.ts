@@ -2588,5 +2588,168 @@ export const RECORDING: Recording = {
 				],
 			],
 		},
+		{
+			text: '    %% x\n\nUse `%%` here\n\n```mermaid\nB\n```',
+			tokens: [
+				[
+					'comment_comment-start_formatting_hmd-indented-code_inline-code@4-6',
+					'hmd-indented-code_inline-code@6-8',
+				],
+				[],
+				[
+					'comment@0-4',
+					'comment_formatting_formatting-code_inline-code@4-5',
+					'inline-code@5-7',
+					'formatting_formatting-code_formatting-code-end_inline-code@7-8',
+					'comment@8-13',
+				],
+				[],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-10',
+					'comment_formatting_formatting-code-block_hmd-codeblock@0-10',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-1',
+					'hmd-codeblock@0-1',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+			],
+		},
+		{
+			text: '%%\n- > a\n  > b\n%%',
+			tokens: [
+				[
+					'comment_comment-start_formatting@0-2',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-5',
+					'comment_formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'comment_list-1@2-5',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet_HyperMD-quote_HyperMD-quote-1@0-5',
+					'comment_hmd-list-indent_hmd-list-indent-1@0-2',
+					'comment_formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'comment_list-1_quote_quote-1@4-5',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1_HyperMD-quote-lazy@0-2',
+					'comment_comment-end_formatting_quote_quote-1@0-2',
+				],
+			],
+		},
+		{
+			text: 'para\n- > quote text\n  > more',
+			tokens: [
+				[],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-14',
+					'formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'list-1@2-14',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet_HyperMD-quote_HyperMD-quote-1@0-8',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'list-1_quote_quote-1@4-8',
+				],
+			],
+		},
+		{
+			text: '> [!note]\n> ```js\n> x\n> ```',
+			tokens: [
+				[
+					'HyperMD-callout_HyperMD-quote_HyperMD-quote-1@0-9',
+					'formatting_formatting-quote_formatting-quote-1_hmd-callout_quote_quote-1@0-9',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-7',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'inline-code_quote_quote-1@2-7',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-3',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'inline-code_quote_quote-1@2-3',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-5',
+					'formatting_formatting-quote_formatting-quote-1_quote_quote-1@0-2',
+					'inline-code_quote_quote-1@2-5',
+				],
+			],
+		},
+		{
+			text: '%%\n- > ```mermaid\n  > A\n  > ```\n%%',
+			tokens: [
+				[
+					'comment_comment-start_formatting@0-2',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1@0-14',
+					'comment_formatting_formatting-list_formatting-list-ul_list-1@0-2',
+					'comment_list-1@2-4',
+					'comment_formatting_formatting-code_inline-code_list-1@4-7',
+					'inline-code_list-1@7-14',
+				],
+				[
+					'HyperMD-list-line_HyperMD-list-line-1_HyperMD-list-line-nobullet_HyperMD-quote_HyperMD-quote-1@0-5',
+					'hmd-list-indent_hmd-list-indent-1@0-2',
+					'formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'inline-code_list-1_quote_quote-1@4-5',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1@0-7',
+					'hmd-indent-in-quote@0-2',
+					'formatting_formatting-quote_formatting-quote-1_list-1_quote_quote-1@2-4',
+					'inline-code_list-1_quote_quote-1@4-7',
+				],
+				[
+					'HyperMD-quote_HyperMD-quote-1_HyperMD-quote-lazy@0-2',
+					'comment_comment-end_formatting_quote_quote-1@0-2',
+				],
+			],
+		},
+		{
+			text: '\n[!note]\n```js\nx\n```',
+			tokens: [
+				[],
+				[
+					'formatting_formatting-link_hmd-barelink_link@0-1',
+					'hmd-barelink_link@1-6',
+					'formatting_formatting-link_hmd-barelink_link@6-7',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-5',
+					'formatting_formatting-code-block_hmd-codeblock@0-5',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-1',
+					'hmd-codeblock@0-1',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg_HyperMD-codeblock-end_HyperMD-codeblock-end-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+			],
+		},
+		{
+			text: '\nA\n```\n%%',
+			tokens: [
+				[],
+				[],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-begin_HyperMD-codeblock-begin-bg_HyperMD-codeblock-bg@0-3',
+					'formatting_formatting-code-block_hmd-codeblock@0-3',
+				],
+				[
+					'HyperMD-codeblock_HyperMD-codeblock-bg@0-2',
+					'hmd-codeblock@0-2',
+				],
+			],
+		},
 	],
 };

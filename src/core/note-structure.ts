@@ -46,9 +46,9 @@ const isBlank = (text: string | undefined) => (text ?? '').trim() === '';
 export function readStructure(lines: readonly string[], tokens: readonly LineTokens[], parse: ParseMarkdown): NoteStructure {
 	const isMarkedQuote = (line: number) => lineHas(tokens[line], 'HyperMD-quote');
 	// エディタは、リスト項目の 1 行目から始まる引用に印を付けない（2 行目からは付ける）。
-	// 次の行の引用の印が、この項目の中身の桁から始まっていれば、この行も同じ引用の頭として読む。
+	// 次の行の引用の印が、この項目の中身の桁から始まっていれば、この行も同じ引用の頭として読む（コメントの中の項目は除く）。
 	const quoteHeads = lines.map((text, line) => {
-		const item = tokens[line]?.find((token) => has(token, 'formatting-list'));
+		const item = tokens[line]?.find((token) => has(token, 'formatting-list') && !has(token, 'comment'));
 		const next = tokens[line + 1]?.find((token) => has(token, 'formatting-quote'));
 		return item !== undefined && next?.from === item.to && isMarkedQuote(line + 1) && text[item.to] === '>';
 	});
@@ -87,7 +87,7 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 			for (const token of tokens[line] ?? []) {
 				// 字下げのコードやインラインコードの中の `%%` にも、エディタはコメントの開きの印を付ける。描かれ方はコードなので、開きと読まない。
 				// 開いたコメントの中では字下げはコードにならないので、同じ印の `%%` も閉じとして読む。
-				if (!start && has(token, 'inline-code')) continue;
+				if (kind === 'comment' && !start && has(token, 'inline-code')) continue;
 				// そのせいでエディタの開きと閉じの印は 1 つずれる。コメントは、コードの外の `%%` の印を順に開き・閉じとして読む。
 				const closes = kind === 'comment' ? has(token, begin) || has(token, end) : has(token, end);
 				const opens = kind === 'comment' ? closes : has(token, begin);
@@ -185,6 +185,8 @@ function readQuote(
 ): void {
 	const strips: number[] = [];
 	const quotes: string[] = [];
+	// 項目の 1 行目から始まる引用の行。入れ物は、エディタの読み方どおりリスト項目のままにする。
+	const heads: boolean[] = [];
 	for (const [k, text] of lines.entries()) {
 		const marker = tokens[k]?.find((token) => has(token, 'formatting-quote'));
 		// 印の無い `>` が項目の記号の後ろにあれば、項目の 1 行目から始まる引用（readStructure の opensQuoteInItem）。
@@ -194,6 +196,7 @@ function readQuote(
 		// 印の無い行（引用の続きとして読まれる怠惰な行）は外す物が無い。新しい行には、前の行と同じ印を付ける。
 		const strip = at === -1 ? 0 : at + 1 + (/[ \t]/.test(text[at + 1] ?? '') ? 1 : 0);
 		strips.push(strip);
+		heads.push(item !== undefined);
 		// 新しい行に項目の記号は付けず、その桁を空白にして項目の中に残す（2 行目からの印と同じ形）。
 		const head = item ? ' '.repeat(item.to) + text.slice(item.to, strip) : text.slice(0, strip);
 		quotes.push(at === -1 ? (quotes[k - 1] ?? '') : head);
@@ -206,6 +209,7 @@ function readQuote(
 		regions.push({ ...region, start: shift(region.start), end: shift(region.end) });
 	}
 	for (const [k, strip] of strips.entries()) {
+		if (heads[k]) continue;
 		const container = structure.containers[k];
 		containers[first + k] = {
 			quote: (quotes[k] ?? '') + (container?.quote ?? ''),
