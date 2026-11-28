@@ -47,6 +47,21 @@ describe('movedAwayMessage', () => {
 		);
 	});
 
+	it('names the region the cursor was in when leaving it runs into another closed one', () => {
+		const lines = ['| a |', '| - |', '| b %% c |', 'd %%', '', 'e', '', 'f'];
+		const structure: NoteStructure = {
+			regions: [
+				{ kind: 'table', start: { line: 0, ch: 0 }, end: { line: 2, ch: 9 }, closed: true },
+				{ kind: 'comment', start: { line: 2, ch: 4 }, end: { line: 3, ch: 4 }, closed: true },
+			],
+			containers: [],
+		};
+		const cursor = { line: 0, ch: 2 };
+		const insertion = planInsertion(lines, cursor, structure, BLOCK);
+		expect(insertion.from).toEqual({ line: 3, ch: 4 });
+		expect(movedAwayMessage(lines, cursor, structure, insertion, BLOCK, 'diagram')).toBe('Inserted the diagram below the table the cursor was in.');
+	});
+
 	it('counts the blank lines put in before the block', () => {
 		// 閉じの `$$` の後ろで行を分けて空行を 2 つ足すので、図はカーソルの 4 行下に入る（置き換える所は 2 行下）。
 		expect(message('$$\nx\n\ny\n$$\n\n%%\nc\n\nd\n%%\nafter', 2)).toBe('Inserted the diagram below the math block the cursor was in.');

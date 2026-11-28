@@ -128,12 +128,12 @@ describe('findMermaidBlock', () => {
 	});
 
 	it('refuses a block the editor reads as part of a math or HTML block', () => {
-		expect(find('$$\n```mermaid\nA\n```\n$$', 2)).toEqual(missing('math-or-html'));
+		expect(find('$$\n```mermaid\nA\n```\n$$', 2)).toEqual(missing('other-block'));
 		// 閲覧モードは描くが、Live Preview は HTML として読み、描かない。
-		expect(find('<details>\n\n```mermaid\nA\n```\n\n</details>', 3)).toEqual(missing('math-or-html'));
-		expect(find('  <details>\n\n```mermaid\nA\n```\n\n  </details>', 3), 'an indented HTML block').toEqual(missing('math-or-html'));
-		// 段落の中で閉じない要素の後ろも、エディタは HTML として読む。ブロックではないので、外と知らせる。
-		expect(find('text <div>open\n\n```mermaid\nA\n```', 3)).toEqual(missing('outside'));
+		expect(find('<details>\n\n```mermaid\nA\n```\n\n</details>', 3)).toEqual(missing('other-block'));
+		expect(find('  <details>\n\n```mermaid\nA\n```\n\n  </details>', 3), 'an indented HTML block').toEqual(missing('other-block'));
+		// 段落の中で閉じない要素の後ろも、エディタはノートの終わりまで HTML として読む。
+		expect(find('text <div>open\n\n```mermaid\nA\n```', 3)).toEqual(missing('other-block'));
 		expect(find('Some <b>bold\ntext</b> here', 1), 'an element wrapped across a paragraph').toEqual(missing('outside'));
 	});
 
@@ -144,17 +144,19 @@ describe('findMermaidBlock', () => {
 		const twice = '    %% a\n\n    %% b\n\n%%\nhidden\n%%\n\n```mermaid\nB\n```';
 		expect(find(twice, 9), 'two of them').toMatchObject(found(8, 10, 'B'));
 		expect(find(twice, 5), 'two of them').toEqual(missing('comment'));
+		// 開いたコメントの中では、字下げした `%%` もコメントを閉じる。
+		expect(find('%%\ndraft\n\n    %%\n\n```mermaid\nA\n```', 6), 'closed by an indented %%').toMatchObject(found(5, 7, 'A'));
 	});
 
 	it('skips frontmatter', () => {
 		const note = '---\ntitle: x\n---\n```mermaid\nA\n```';
-		expect(find(note, 1)).toEqual(missing('outside'));
+		expect(find(note, 1)).toEqual(missing('other-block'));
 		expect(find(note, 4)).toMatchObject(found(3, 5, 'A'));
 	});
 
 	it('ends frontmatter only at ---, as Obsidian does', () => {
 		const note = '---\ntitle: x\n...\n```mermaid\nA\n```\n---\nBody';
-		expect(find(note, 4)).toEqual(missing('outside'));
+		expect(find(note, 4)).toEqual(missing('other-block'));
 	});
 
 	it('returns the exact lines of the block, for checking it again later', () => {

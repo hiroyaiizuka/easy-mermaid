@@ -86,7 +86,8 @@ function pairedRegions(lines: readonly string[], tokens: readonly LineTokens[], 
 		for (const line of plain) {
 			for (const token of tokens[line] ?? []) {
 				// 字下げのコードやインラインコードの中の `%%` にも、エディタはコメントの開きの印を付ける。描かれ方はコードなので、開きと読まない。
-				if (has(token, 'inline-code')) continue;
+				// 開いたコメントの中では字下げはコードにならないので、同じ印の `%%` も閉じとして読む。
+				if (!start && has(token, 'inline-code')) continue;
 				// そのせいでエディタの開きと閉じの印は 1 つずれる。コメントは、コードの外の `%%` の印を順に開き・閉じとして読む。
 				const closes = kind === 'comment' ? has(token, begin) || has(token, end) : has(token, end);
 				const opens = kind === 'comment' ? closes : has(token, begin);

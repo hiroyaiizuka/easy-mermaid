@@ -19,8 +19,8 @@ const MISSING_MESSAGES: Record<MissingReason, string> = {
 	'code': 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.',
 	'container': 'Mermaid blocks inside a quote, callout, or list can\'t be extracted. Nothing was changed.',
 	'unclosed': 'This ```mermaid block has no closing fence. Close it, then extract it.',
-	'comment': 'This ```mermaid block is inside a %% comment, so it isn\'t drawn in reading view. Nothing was changed.',
-	'math-or-html': 'The cursor is in a math block or an HTML block, where the editor doesn\'t read a ```mermaid block. Nothing was changed.',
+	'comment': 'The cursor is inside a %% comment, which reading view doesn\'t draw. Nothing was changed.',
+	'other-block': 'The editor reads this part of the note as frontmatter, math, or HTML (an unclosed one runs to the end of the note), not as a ```mermaid block. Nothing was changed.',
 };
 
 /** 切り出すと決めたブロックと、そのとき読んだノート。置き換える直前の確かめ直しに使う。 */

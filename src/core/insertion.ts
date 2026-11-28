@@ -109,8 +109,8 @@ function outsideRegions(regions: readonly Region[], cursor: Position): { at: Pos
 			.filter((region) => contains(region, at))
 			.reduce<Region | null>((outer, region) => (outer && compare(outer.start, region.start) <= 0 ? outer : region), null);
 		if (!outer) break;
-		// 前に出始めたら、知らせるのはその閉じていない範囲（その後に出た範囲は、前に出る途中で通っただけ）。
-		if (!backward) left = outer;
+		// 知らせるのは、カーソルのいた範囲か、前に出始めた閉じていない範囲（その後に出た範囲は、途中で通っただけ）。
+		if (!backward && (left === null || !outer.closed)) left = outer;
 		containerLine = outer.start.line;
 		backward ||= !outer.closed;
 		at = backward ? outer.start : outer.end;

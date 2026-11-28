@@ -19,9 +19,9 @@ export interface MermaidBlock {
  * - `container`：引用・コールアウト・リスト項目の中のブロック。
  * - `unclosed`：閉じるフェンスの無い ```mermaid ブロック。
  * - `comment`：Obsidian のコメント（`%%`〜`%%`）の中。閲覧モードでは描かれないので切り出さない（Live Preview は描く）。
- * - `math-or-html`：数式か HTML のブロックの中。エディタはその中をコードブロックと読まない。
+ * - `other-block`：frontmatter・数式のブロック・HTML のブロックか、閉じていない数式・HTML の要素の後ろ。エディタはその中をコードブロックと読まない。
  */
-export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed' | 'comment' | 'math-or-html';
+export type MissingReason = 'outside' | 'code' | 'container' | 'unclosed' | 'comment' | 'other-block';
 
 export interface Replacement {
 	from: { line: number; ch: number };
@@ -45,10 +45,11 @@ export function findMermaidBlock(lines: readonly string[], structure: NoteStruct
 	if (around.some((region) => region.kind === 'comment' && spansLines(region))) return missing('comment');
 	const code = around.find((region) => region.kind === 'code' || region.kind === 'indented-code');
 	if (!code) {
-		// 段落の中の数式や HTML の要素が行をまたいでも、ブロックではない。行の中身の頭（字下げの空白の後ろ）から始まる物だけを見る。
+		// 段落の中で閉じる数式や HTML の要素は、行をまたいでもブロックではない。行の中身の頭（字下げの空白の後ろ）から始まる物と、閉じない物を見る。
 		const startsBlock = ({ start }: Region) => (lines[start.line] ?? '').slice(structure.containers[start.line]?.contentStart ?? 0, start.ch).trim() === '';
-		const inRaw = around.some((region) => (region.kind === 'math' || region.kind === 'html') && spansLines(region) && startsBlock(region));
-		return missing(inRaw ? 'math-or-html' : 'outside');
+		const inOther = around.some((region) => region.kind === 'frontmatter'
+			|| ((region.kind === 'math' || region.kind === 'html') && spansLines(region) && (startsBlock(region) || !region.closed)));
+		return missing(inOther ? 'other-block' : 'outside');
 	}
 	if (!isTopLevel(structure, code.start.line)) return missing('container');
 	if (code.kind !== 'code' || !isMermaidFence((lines[code.start.line] ?? '').slice(code.start.ch))) return missing('code');
