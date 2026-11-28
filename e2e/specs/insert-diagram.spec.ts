@@ -403,7 +403,7 @@ test("keeps the preview and the Insert button in view without scrolling", async 
   await expectNoModalScroll(modal)
 })
 
-// Short windows: a small laptop, the size from the two-column modal's observation, and a narrow split screen.
+// Short windows: two columns (a small laptop, the size from the two-column modal's observation) and one column (a narrow split screen).
 for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, { width: 760, height: 480 }, { width: 760, height: 420 }]) {
   test(`keeps the diagram and the Insert button in view while the fields scroll at ${size.width}x${size.height}`, async ({ obsidian }) => {
     const { page } = obsidian
@@ -434,7 +434,6 @@ for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, 
     await expectInView("diagram with the code open", diagram, size)
     await expectInView("Insert button with the code open", insert, size)
     const frame = await box(modal.locator(".easy-mermaid-preview"))
-    console.log(`layout ${size.width}x${size.height}: frame ${frame.height}, fields ${fieldsHeight}, row ${rowHeight}`)
     expect(frame.height, "the diagram frame stays tall enough to read with the code open").toBeGreaterThanOrEqual(120)
     await expectNoModalScroll(modal)
   })
