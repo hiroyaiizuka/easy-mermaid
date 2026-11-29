@@ -80,17 +80,34 @@ export function planLaunch(input: LaunchInput, host: LaunchHost): LaunchPlan {
   if (!home || !paths.isAbsolute(home)) {
     throw new Error(`Obsidian needs a home folder of its own (an absolute path), got ${JSON.stringify(home)}.`)
   }
-  const realHome = key(host.realHome)
-  const ownHome = key(home)
+  /** Whether `inner` is `outer` or a folder somewhere below it. */
+  const within = (inner: string, outer: string) => {
+    const fromOuter = paths.relative(key(outer), key(inner))
+    const leaves = fromOuter === ".." || fromOuter.startsWith(`..${paths.sep}`)
+    return !leaves && !paths.isAbsolute(fromOuter)
+  }
   // Refuse the real home and every folder above it: either would let
   // Obsidian put ~/.obsidian-cli.sock (and its config) next to the user's.
-  const fromOwnHome = paths.relative(ownHome, realHome)
-  const leavesOwnHome = fromOwnHome === ".." || fromOwnHome.startsWith(`..${paths.sep}`)
-  const containsRealHome = !leavesOwnHome && !paths.isAbsolute(fromOwnHome)
-  if (containsRealHome) {
+  if (within(host.realHome, home)) {
     throw new Error(
       `Refusing to start Obsidian with ${home} as its home: that is (or contains) the real home ` +
         `${host.realHome}, whose ~/.obsidian-cli.sock, settings and vaults belong to the owner.`,
+    )
+  }
+  // The owner's own Obsidian keeps its vault list and localStorage here.
+  const realConfigDirs = [
+    [".config", "obsidian"],
+    ["Library", "Application Support", "obsidian"],
+    ["AppData", "Roaming", "obsidian"],
+  ].map((parts) => paths.join(host.realHome, ...parts))
+  if (
+    !paths.isAbsolute(input.configDir) ||
+    within(host.realHome, input.configDir) ||
+    realConfigDirs.some((dir) => within(input.configDir, dir))
+  ) {
+    throw new Error(
+      `Refusing to start Obsidian with ${input.configDir} as its user-data-dir: it must be an absolute ` +
+        "folder of this run, not the owner's Obsidian config.",
     )
   }
 
@@ -112,15 +129,21 @@ export function planLaunch(input: LaunchInput, host: LaunchHost): LaunchPlan {
 
 /**
  * Only these runner variables reach Obsidian: what it needs to find programs,
- * the display and the locale. Anything else (D-Bus and runtime sockets,
- * CLAUDE_CONFIG_DIR, SSH_AUTH_SOCK, npm_config_*…) could lead it back to the
- * owner's things, so it is left out rather than listed.
+ * the display, system data and the locale, plus ELECTRON_* and LIBGL_* for
+ * debugging. Anything else (the D-Bus session, CLAUDE_CONFIG_DIR,
+ * SSH_AUTH_SOCK, npm_config_*…) could lead it back to the owner's things, so
+ * it is left out rather than listed.
  */
 const INHERITED = new Set([
   "PATH",
   "DISPLAY",
   "WAYLAND_DISPLAY",
   "XAUTHORITY",
+  // Holds the Wayland socket that a relative WAYLAND_DISPLAY (WSLg) names.
+  "XDG_RUNTIME_DIR",
+  "XDG_SESSION_TYPE",
+  "XDG_DATA_DIRS",
+  "XDG_CONFIG_DIRS",
   "LANG",
   "LANGUAGE",
   "TZ",
@@ -143,7 +166,7 @@ function inheritedEnv(host: LaunchHost): NodeJS.ProcessEnv {
       const upper = name.toUpperCase()
       // Windows variable names ignore case; elsewhere only the exact name counts.
       const canonical = host.platform === "win32" ? upper : name
-      return INHERITED.has(canonical) || canonical.startsWith("LC_")
+      return INHERITED.has(canonical) || ["LC_", "ELECTRON_", "LIBGL_"].some((prefix) => canonical.startsWith(prefix))
     }),
   )
 }

@@ -87,11 +87,24 @@ describe('planLaunch', () => {
 		expect(planLaunch(input({ home: '/home/owner-e2e' }), host()).env.HOME).toBe('/home/owner-e2e');
 	});
 
+	it('refuses the owner\'s Obsidian config as the user-data-dir', () => {
+		for (const configDir of [
+			`${REAL_HOME}/.config/obsidian`,
+			`${REAL_HOME}/Library/Application Support/obsidian`,
+			`${REAL_HOME}/AppData/Roaming/obsidian/sub`,
+			REAL_HOME,
+			'/home',
+			'relative/config',
+		]) {
+			expect(() => planLaunch(input({ configDir }), host()), configDir).toThrow(/user-data-dir/);
+		}
+	});
+
 	it('passes on only the runner variables Obsidian needs', () => {
 		const { env } = planLaunch(input(), host());
 
-		expect(env).toMatchObject({ PATH: `${REAL_HOME}/.local/bin:/usr/bin`, DISPLAY: ':99', LANG: 'ja_JP.UTF-8', LC_ALL: 'ja_JP.UTF-8' });
-		for (const name of ['CLAUDE_CONFIG_DIR', 'SSH_AUTH_SOCK', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS']) {
+		expect(env).toMatchObject({ PATH: `${REAL_HOME}/.local/bin:/usr/bin`, DISPLAY: ':99', XDG_RUNTIME_DIR: '/run/user/1000', LANG: 'ja_JP.UTF-8', LC_ALL: 'ja_JP.UTF-8' });
+		for (const name of ['CLAUDE_CONFIG_DIR', 'SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS']) {
 			expect(env).not.toHaveProperty(name);
 		}
 	});

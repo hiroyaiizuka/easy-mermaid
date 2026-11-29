@@ -1,4 +1,6 @@
 import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { test as base, expect } from "@playwright/test"
 import { type ObsidianLanguage, type ObsidianSession, launchObsidian } from "./obsidian/launch"
 
@@ -19,11 +21,16 @@ interface Fixtures {
 
 export const test = base.extend<Fixtures>({
   language: ["en", { option: true }],
-  home: async ({}, use, testInfo) => {
-    const dir = testInfo.outputPath("home")
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    await use(dir)
+  // Under the system temp folder rather than the test's output folder: a UNIX
+  // socket path is capped at 104–108 bytes, and <home>/.obsidian-cli.sock
+  // under e2e-results/output/<test>/ would pass that on CI.
+  home: async ({}, use) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "em-e2e-home-"))
+    try {
+      await use(dir)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   },
 
   obsidian: async ({ language, home }, use, testInfo) => {

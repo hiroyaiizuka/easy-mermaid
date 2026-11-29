@@ -42,7 +42,7 @@ for a run that failed or was skipped; say which tests failed and why.
   still needs the pinned Linux x64 AppImage. A Linux desktop or WSLg is not
   refused, so wrap a local run there in `xvfb-run -a` to keep it off screen.
 - **Every run gets a home of its own.** The `home` fixture is always a fresh
-  folder under the test's output dir; there is no option to use the real one.
+  folder under `os.tmpdir()` (`em-e2e-home-*`, short enough for the socket path limit, removed after the test); there is no option to use the real one.
   `planLaunch` points `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`,
   `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `APPDATA` and
   `LOCALAPPDATA` there, passes on only the runner variables listed in
