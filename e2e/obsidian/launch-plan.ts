@@ -14,7 +14,7 @@ export interface LaunchInput {
    * one: Obsidian writes ~/.obsidian-cli.sock there on start and deletes it
    * on quit, which cuts the owner's own Obsidian off from its CLI.
    */
-  home: string | undefined
+  home: string
   port: number
   ldLibraryPath: string
 }
@@ -43,7 +43,8 @@ export function assertLocalRunAllowed(platform: NodeJS.Platform, env: NodeJS.Pro
   throw new Error(
     `The E2E suite does not start Obsidian on ${platform}: its window would land on the screen ` +
       "of whoever is using this machine. Push the branch and read the CI (Linux) result instead. " +
-      `If you must run it here, do so only while nobody is using this machine, with ${ALLOW_LOCAL_ENV}=1.`,
+      `${ALLOW_LOCAL_ENV}=1 lifts only this guard, and only for use while nobody is using this machine; ` +
+      "the suite itself still needs the pinned Linux x64 AppImage.",
   )
 }
 
@@ -84,7 +85,8 @@ export function planLaunch(input: LaunchInput, host: LaunchHost): LaunchPlan {
   // Refuse the real home and every folder above it: either would let
   // Obsidian put ~/.obsidian-cli.sock (and its config) next to the user's.
   const fromOwnHome = paths.relative(ownHome, realHome)
-  const containsRealHome = fromOwnHome === "" || (!fromOwnHome.startsWith("..") && !paths.isAbsolute(fromOwnHome))
+  const leavesOwnHome = fromOwnHome === ".." || fromOwnHome.startsWith(`..${paths.sep}`)
+  const containsRealHome = !leavesOwnHome && !paths.isAbsolute(fromOwnHome)
   if (containsRealHome) {
     throw new Error(
       `Refusing to start Obsidian with ${home} as its home: that is (or contains) the real home ` +
@@ -101,9 +103,47 @@ export function planLaunch(input: LaunchInput, host: LaunchHost): LaunchPlan {
   return {
     args,
     env: {
-      ...host.env,
+      ...inheritedEnv(host),
       LD_LIBRARY_PATH: input.ldLibraryPath,
       ...homeEnv(home, paths.join),
     },
   }
+}
+
+/**
+ * Only these runner variables reach Obsidian: what it needs to find programs,
+ * the display and the locale. Anything else (D-Bus and runtime sockets,
+ * CLAUDE_CONFIG_DIR, SSH_AUTH_SOCK, npm_config_*…) could lead it back to the
+ * owner's things, so it is left out rather than listed.
+ */
+const INHERITED = new Set([
+  "PATH",
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XAUTHORITY",
+  "LANG",
+  "LANGUAGE",
+  "TZ",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TERM",
+  "TMPDIR",
+  // Windows cannot start a process without these.
+  "SYSTEMROOT",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+  "SYSTEMDRIVE",
+])
+
+function inheritedEnv(host: LaunchHost): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(host.env).filter(([name]) => {
+      const upper = name.toUpperCase()
+      // Windows variable names ignore case; elsewhere only the exact name counts.
+      const canonical = host.platform === "win32" ? upper : name
+      return INHERITED.has(canonical) || canonical.startsWith("LC_")
+    }),
+  )
 }

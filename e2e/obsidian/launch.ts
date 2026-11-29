@@ -54,8 +54,10 @@ function freePort(): Promise<number> {
   })
 }
 
+const configDirOf = (workDir: string) => path.join(workDir, "config")
+
 function prepareDirectories(workDir: string): { configDir: string; vaultDir: string } {
-  const configDir = path.join(workDir, "config")
+  const configDir = configDirOf(workDir)
   const vaultDir = path.join(workDir, "vault")
   fs.rmSync(workDir, { recursive: true, force: true })
   fs.mkdirSync(configDir, { recursive: true })
@@ -175,8 +177,8 @@ export async function launchObsidian(options: LaunchOptions): Promise<ObsidianSe
   // Obsidian's own or this machine needs an opt-in (planLaunch says why).
   const plan = planLaunch(
     {
-      configDir: path.join(options.workDir, "config"),
-      home: options.home && real(options.home),
+      configDir: configDirOf(options.workDir),
+      home: real(options.home),
       port,
       ldLibraryPath: options.ldLibraryPath,
     },

@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import os from "node:os"
+import path from "node:path"
 import { expect, test } from "../fixtures"
 import { PLUGIN_ID } from "../obsidian/paths"
 
@@ -29,9 +30,19 @@ test("runs Obsidian on a home folder of its own, not the runner's", async ({ obs
   const ownHome = fs.realpathSync(home)
   expect(seen).toEqual({ env: ownHome, homedir: ownHome })
   expect(ownHome).not.toBe(fs.realpathSync(os.homedir()))
+
+  // Whether Obsidian 1.15.1 opens the CLI socket with no CLI configured is not
+  // known, so report it rather than assert it.
+  const ownSocket = path.join(ownHome, ".obsidian-cli.sock")
+  test.info().annotations.push({ type: "own-home CLI socket", description: String(fs.existsSync(ownSocket)) })
+  // A CI runner has no Obsidian of its own, so a socket in its real home can
+  // only come from the test Obsidian.
+  if (process.env.CI) {
+    expect(fs.existsSync(path.join(os.homedir(), ".obsidian-cli.sock")), "socket in the runner's real home").toBe(false)
+  }
 })
 
-test("registers its commands",async ({ obsidian }) => {
+test("registers its commands", async ({ obsidian }) => {
   const registered = await obsidian.page.evaluate(
     (prefix) => Object.keys(window.app.commands.commands).filter((id) => id.startsWith(prefix)),
     `${PLUGIN_ID}:`,

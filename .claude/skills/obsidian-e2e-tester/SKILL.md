@@ -38,12 +38,15 @@ for a run that failed or was skipped; say which tests failed and why.
 - `e2e/obsidian/launch-plan.ts` (`planLaunch`) enforces this. On `darwin` and
   `win32` it refuses to start Obsidian unless `PLUGIN_E2E_ALLOW_LOCAL=1` is
   set; set it only on a machine nobody is using. `global-setup.ts` checks the
-  same thing before building.
+  same thing before building. The variable lifts only that guard: the suite
+  still needs the pinned Linux x64 AppImage. A Linux desktop or WSLg is not
+  refused, so wrap a local run there in `xvfb-run -a` to keep it off screen.
 - **Every run gets a home of its own.** The `home` fixture is always a fresh
   folder under the test's output dir; there is no option to use the real one.
   `planLaunch` points `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`,
   `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `APPDATA` and
-  `LOCALAPPDATA` there, keeps `--user-data-dir` in the run's own `config`
+  `LOCALAPPDATA` there, passes on only the runner variables listed in
+  `INHERITED` (`PATH`, display, locale…), keeps `--user-data-dir` in the run's own `config`
   folder, and throws when the home is missing, relative, the real home, or a
   folder above it.
 

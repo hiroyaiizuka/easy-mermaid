@@ -27,6 +27,13 @@ const runnerEnv = (realHome: string): LaunchHost['env'] => ({
 	XDG_STATE_HOME: `${realHome}/.local/state`,
 	APPDATA: `${realHome}/AppData/Roaming`,
 	LOCALAPPDATA: `${realHome}/AppData/Local`,
+	CLAUDE_CONFIG_DIR: `${realHome}/.claude`,
+	SSH_AUTH_SOCK: `${realHome}/.ssh/agent.sock`,
+	XDG_RUNTIME_DIR: '/run/user/1000',
+	DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
+	DISPLAY: ':99',
+	LANG: 'ja_JP.UTF-8',
+	LC_ALL: 'ja_JP.UTF-8',
 });
 
 const host = (overrides: Partial<LaunchHost> = {}): LaunchHost => ({
@@ -66,7 +73,6 @@ describe('planLaunch', () => {
 	});
 
 	it('refuses to start without a home folder of its own', () => {
-		expect(() => planLaunch(input({ home: undefined }), host())).toThrow(/home folder of its own/);
 		expect(() => planLaunch(input({ home: '' }), host())).toThrow(/home folder of its own/);
 		expect(() => planLaunch(input({ home: 'relative/home' }), host())).toThrow(/home folder of its own/);
 	});
@@ -76,6 +82,18 @@ describe('planLaunch', () => {
 		expect(() => planLaunch(input({ home: `${REAL_HOME}/` }), host())).toThrow(/real home/);
 		expect(() => planLaunch(input({ home: '/home' }), host())).toThrow(/real home/);
 		expect(() => planLaunch(input({ home: '/' }), host())).toThrow(/real home/);
+		// 「..」で始まる名前のフォルダは、上に出る道ではない。
+		expect(() => planLaunch(input({ home: '/home' }), host({ realHome: '/home/..owner' }))).toThrow(/real home/);
+		expect(planLaunch(input({ home: '/home/owner-e2e' }), host()).env.HOME).toBe('/home/owner-e2e');
+	});
+
+	it('passes on only the runner variables Obsidian needs', () => {
+		const { env } = planLaunch(input(), host());
+
+		expect(env).toMatchObject({ PATH: `${REAL_HOME}/.local/bin:/usr/bin`, DISPLAY: ':99', LANG: 'ja_JP.UTF-8', LC_ALL: 'ja_JP.UTF-8' });
+		for (const name of ['CLAUDE_CONFIG_DIR', 'SSH_AUTH_SOCK', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS']) {
+			expect(env).not.toHaveProperty(name);
+		}
 	});
 
 	it('compares homes without case on macOS and Windows', () => {
@@ -95,19 +113,16 @@ describe('planLaunch', () => {
 		expect(() => planLaunch(input(), host({ platform: 'linux' }))).not.toThrow();
 	});
 
-	it('adds no argument or variable that names the real home', () => {
-		// 総当たり：ランナーの環境から受け継いだだけの値（PATH など）を除き、
-		// 起動のために足した・変えた値に本物の HOME が現れない。専用の置き場を HOME の外にして、文字列の包含だけで見る。
-		const base = host();
-		const { args, env } = planLaunch(input({ configDir: '/tmp/e2e/run/config', home: '/tmp/e2e/home' }), base);
+	it('names the real home in no argument and no variable but PATH', () => {
+		// 総当たり：プログラムを探すために受け継ぐ PATH を除き、引数にも環境変数にも本物の HOME が現れない。
+		// 専用の置き場を HOME の外にして、文字列の包含だけで見る。
+		const { args, env } = planLaunch(input({ configDir: '/tmp/e2e/run/config', home: '/tmp/e2e/home' }), host());
 
 		const leaked = [
 			...args.filter((arg) => arg.includes(REAL_HOME)),
 			...Object.entries(env)
-				.filter(([key, value]) => value !== base.env[key] && value?.includes(REAL_HOME))
+				.filter(([key, value]) => key !== 'PATH' && value?.includes(REAL_HOME))
 				.map(([key, value]) => `${key}=${value}`),
-			// 本物の HOME を指していた変数（PATH のほか）は、どれも書き換わっている。
-			...Object.keys(base.env).filter((key) => key !== 'PATH').filter((key) => env[key] === base.env[key]).map((key) => `${key} unchanged`),
 		];
 		expect(leaked).toEqual([]);
 	});
