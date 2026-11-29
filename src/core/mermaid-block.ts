@@ -94,6 +94,12 @@ export function firstMermaidBlock(text: string): string | null {
 	return null;
 }
 
+/** 部品ノートの中身から、最初の ```mermaid ブロックのフェンスの間の Mermaid テキスト。無いか閉じていなければ null。 */
+export function firstMermaidSource(text: string): string | null {
+	const block = firstMermaidBlock(text);
+	return block === null ? null : block.split('\n').slice(1, -2).join('\n');
+}
+
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
 export function toPartNoteBody(source: string): string {
 	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
@@ -122,12 +128,13 @@ export function blockReplacement(block: MermaidBlock, source: string): Replaceme
 }
 
 /** カーソルのブロックにしようとしたこと。知らせる文の動詞になる。 */
-export type BlockAction = 'extract' | 'edit' | 'send';
+export type BlockAction = 'extract' | 'edit' | 'send' | 'send-to-excalidraw';
 
 const VERBS: Record<BlockAction, { doIt: string; done: string }> = {
-	extract: { doIt: 'extract it', done: 'extracted' },
-	edit: { doIt: 'edit it', done: 'edited' },
-	send: { doIt: 'send it to a canvas', done: 'sent to a canvas' },
+	'extract': { doIt: 'extract it', done: 'extracted' },
+	'edit': { doIt: 'edit it', done: 'edited' },
+	'send': { doIt: 'send it to a canvas', done: 'sent to a canvas' },
+	'send-to-excalidraw': { doIt: 'send it to Excalidraw', done: 'sent to Excalidraw' },
 };
 
 /** カーソルの所にブロックが無いときに知らせる文。 */

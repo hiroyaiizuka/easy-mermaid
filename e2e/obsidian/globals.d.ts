@@ -34,11 +34,15 @@ interface E2EObsidianApp {
     getLeaf(newLeaf?: boolean | "tab"): E2ELeaf
     getLeavesOfType(type: string): unknown[]
     detachLeavesOfType(type: string): void
+    leftSplit?: { collapse(): void }
+    rightSplit?: { collapse(): void }
   }
   plugins: {
     isEnabled(): boolean
     plugins: Record<string, unknown>
     disablePlugin(id: string): Promise<void>
+    loadManifests(): Promise<void>
+    enablePluginAndSave(id: string): Promise<boolean>
   }
   commands: {
     commands: Record<string, E2ECommand>
@@ -58,6 +62,8 @@ interface Window {
   e2eLeaf?: E2ELeaf
   /** The canvas leaf a spec opened last (send-to-canvas.spec.ts), kept while other leaves open. */
   e2eCanvasLeaf?: E2ELeaf
+  /** Excalidraw's automation API, there once the Excalidraw plugin is on (send-to-excalidraw.spec.ts). */
+  ExcalidrawAutomate?: E2EExcalidrawAutomate
   /** Electron's require in the renderer; only @electron/remote is used, to size the window. */
   require(id: "@electron/remote"): { getCurrentWindow(): { setContentSize(width: number, height: number): void } }
 }
@@ -77,4 +83,34 @@ interface E2EParseContext {
   tree: { iterate(spec: { enter(node: { name: string; from: number; to: number; type: { isTop: boolean } }): void }): void }
   updateViewport(viewport: { from: number; to: number }): void
   work(time: number, upto: number): boolean
+}
+
+/** An element of an Excalidraw scene, as far as send-to-excalidraw.spec.ts reads it. */
+interface E2EExcalidrawElement {
+  id: string
+  type: string
+  x: number
+  y: number
+  width: number
+  height: number
+  isDeleted?: boolean
+  text?: string
+  link?: string | null
+}
+
+/** The calls of ExcalidrawAutomate the specs use to make a drawing to send to. */
+interface E2EExcalidrawAutomate {
+  getAPI(): E2EExcalidrawAutomate
+  reset(): void
+  addRect(topX: number, topY: number, width: number, height: number): string
+  addText(topX: number, topY: number, text: string): string
+  create(params: { filename: string; foldername: string; exactPath: string; silent: boolean }): Promise<string>
+}
+
+/** The Excalidraw view of an open drawing. */
+interface E2EExcalidrawView {
+  file: { path: string } | null
+  isLoaded?: boolean
+  containerEl: HTMLElement
+  excalidrawAPI?: { getSceneElements(): readonly E2EExcalidrawElement[] }
 }

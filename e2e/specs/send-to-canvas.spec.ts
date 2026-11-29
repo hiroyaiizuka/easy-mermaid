@@ -5,7 +5,7 @@ import { expect, test } from "../fixtures"
 import { drawnDiagramKinds } from "../obsidian/diagrams"
 import { PLUGIN_ID } from "../obsidian/paths"
 
-// "Send Mermaid block to canvas" and Shift+Enter in the parts library.
+// "Send Mermaid block to canvas", and "Send to canvas" after choosing a part in the parts library.
 // Screenshots of a canvas right after a part lands on it go to
 // e2e-results/screenshots/ (CI uploads them even when green).
 
@@ -29,6 +29,7 @@ const BOARD_DATA = {
 }
 const PICKER = ".easy-mermaid-canvas-picker"
 const KIND = ".easy-mermaid-node-kind"
+const ACTION = ".easy-mermaid-library-action"
 const SCREENSHOTS = path.join(process.cwd(), "e2e-results", "screenshots")
 const WINDOW = { width: 1280, height: 800 }
 
@@ -179,7 +180,7 @@ test("sends a part note's own block without asking for a name, to an existing ca
   expect(await readVault(page, PART), "the part note is not changed").toBe(PART_BODY)
 })
 
-test("Shift+Enter in the library adds a file node to the right of the existing nodes and keeps the rest", async ({
+test("Send to canvas from the library adds a file node to the right of the existing nodes and keeps the rest", async ({
   obsidian,
 }) => {
   const { page } = obsidian
@@ -189,9 +190,9 @@ test("Shift+Enter in the library adds a file node to the right of the existing n
 
   const library = page.locator(".easy-mermaid-library-modal")
   await expect(library.locator(".suggestion-item", { hasText: "Login flow" })).toHaveCount(1)
-  await expect(library.locator(".prompt-instructions")).toContainText("send to a canvas")
-  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.press("Enter")
   await expect(library).toHaveCount(0)
+  await pick(page, ACTION, "Send to canvas")
   await pick(page, PICKER, "Board")
   await pick(page, KIND, "File node")
 
@@ -214,7 +215,8 @@ test("a text node is a copy that keeps the old diagram, while a file node follow
     await openNote(page, HOST, { line: 0, ch: 0 })
     await run(page, LIBRARY)
     await expect(page.locator(".easy-mermaid-library-modal .suggestion-item")).toHaveCount(1)
-    await page.keyboard.press("Shift+Enter")
+    await page.keyboard.press("Enter")
+    await pick(page, ACTION, "Send to canvas")
     await pick(page, PICKER, "Copies")
     await pick(page, KIND, kind)
     await expect(page.locator(".notice", { hasText: "Added to Copies.canvas." }).first()).toBeVisible()

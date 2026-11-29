@@ -1,12 +1,14 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
+import { isDrawingName } from './core/excalidraw';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
 import { type PartNameLabels, PartNameModal } from './ui/part-name-modal';
+import { type PickItem, PickModal } from './ui/pick-modal';
 
 /** モーダルを開く口。プラグインを止めたときに閉じられるよう、main.ts が開いているモーダルを覚えておく。 */
 export type OpenModal = (create: (onClosed: () => void) => Modal) => void;
@@ -100,11 +102,20 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 	return part;
 }
 
+/** 部品一覧で部品を選んだ後の行き先のうち、ノートに入れる以外の物（Canvas・Excalidraw に送る）。 */
+export interface LibrarySend {
+	title: string;
+	note: string;
+	send: (part: TFile) => void;
+}
+
+type LibraryAction = { kind: 'insert' } | { kind: 'send'; send: (part: TFile) => void };
+
 /**
- * 部品ノートの一覧を出し、選んだ物の埋め込みをカーソル位置に独立した段落として入れる。
- * Shift を押しながら選んだ物は、ノートに入れずに `send` に渡す（Canvas に送る）。
+ * 部品ノートの一覧を出し、選んだ部品で何をするかを続けて選ばせる（2026-11-29 の開発マスター決定。Shift の操作は見つけにくいのでやめた）。
+ * 「Insert here」は埋め込みをカーソル位置に独立した段落として入れ、ほかは `sends` の口に渡す。
  */
-export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal, send: (part: TFile) => void): void {
+export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal, sends: readonly LibrarySend[]): void {
 	const folder = resolveFolder(app, setting);
 	const source = view.file;
 	const sourcePath = source?.path ?? '';
@@ -113,9 +124,9 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a part can go.');
 		return;
 	}
-	// 一覧を開いている間にノートが変わっても、開いたときのカーソルの位置を写し続ける。
+	// 一覧と行き先の選択を開いている間にノートが変わっても、開いたときのカーソルの位置を写し続ける。
 	const tracker = trackPosition(cm, editor.getCursor('to'));
-	openModal((onClosed) => new PartLibraryModal(app, partsIn(app, folder), folder, (part) => {
+	const insert = (part: TFile) => {
 		if (view.file !== source) {
 			new Notice('The note was switched while the list was open. Nothing was inserted.');
 			return;
@@ -136,21 +147,73 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		const moved = movedAwayMessage(note.lines, cursor, note.structure, { from, to, text }, embed, 'embed');
 		if (moved) new Notice(moved);
-	}, send, () => {
-		tracker.stop();
+	};
+	const actions: PickItem<LibraryAction>[] = [
+		{ title: 'Insert here', note: source ? `Embed it at the cursor in ${source.basename}` : 'Embed it at the cursor', value: { kind: 'insert' } },
+		...sends.map(({ title, note, send }): PickItem<LibraryAction> => ({ title, note, value: { kind: 'send', send } })),
+	];
+	openModal((onClosed) => new PartLibraryModal(app, partsIn(app, folder), folder, (part) => {
+		const look = { cls: 'easy-mermaid-library-action', placeholder: `What to do with ${part.basename}`, empty: 'No matching choice.' };
+		openModal((onActionClosed) => new PickModal<LibraryAction>(app, look, actions, (action) => {
+			if (action.kind === 'insert') insert(part);
+			else action.send(part);
+		}, () => {
+			tracker.stop();
+			onActionClosed();
+		}));
+	}, (chosen) => {
+		// 部品を選んだときは、行き先の選択を閉じるまで追い続ける。
+		if (!chosen) tracker.stop();
 		onClosed();
 	}));
 }
 
-/** 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。 */
+/**
+ * カーソルの ```mermaid ブロックを部品として `send` に渡す。ノートが部品フォルダの中なら、そのノートを部品とみなす
+ * （2026-11-28 の本人決定。部品の中で切り出し直して入れ子にしない）。部品でなければ、先に切り出し（名前を聞いて部品ノートを作り、
+ * 元の場所を埋め込みに置き換える）てから渡す。送り先の選択を閉じても、済んだ切り出しは戻さない（部品が貯まる側に倒す）。
+ * `send` の `source` はブロックのフェンスの間の Mermaid テキスト、`note` はブロックのあったノート。
+ */
+export function withPartAtCursor(
+	app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal, action: BlockAction, labels: PartNameLabels,
+	send: (part: TFile, source: string, note: TFile) => void,
+): void {
+	const note = view.file;
+	if (!note) {
+		new Notice('Save the note before sending a block from it.');
+		return;
+	}
+	const picked = pickBlockAtCursor(editor, action);
+	if (!picked) return;
+	const folder = resolveFolder(app, setting);
+	const { source } = picked.block;
+	if (note.path.startsWith(`${folder}/`)) {
+		send(note, source, note);
+		return;
+	}
+	askNameAndExtract(app, editor, view, note, picked, folder, openModal, (part) => send(part, source, note), labels);
+}
+
+/**
+ * 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。
+ * Excalidraw の図面（frontmatter に `excalidraw-plugin` を持つノート。部品ノートの隣に「New drawing next to this note」で作られる）は部品にしない。
+ */
 function partsIn(app: App, folder: string): TFile[] {
 	const root = app.vault.getAbstractFileByPath(folder);
 	if (!(root instanceof TFolder)) return [];
 	const parts: TFile[] = [];
 	Vault.recurseChildren(root, (file) => {
-		if (file instanceof TFile && file.extension === 'md') parts.push(file);
+		if (file instanceof TFile && file.extension === 'md' && !isDrawing(app, file)) parts.push(file);
 	});
 	return parts.sort((a, b) => b.stat.mtime - a.stat.mtime);
+}
+
+/** Excalidraw の図面か。Excalidraw がノートを図面と見分けるのと同じく、frontmatter の `excalidraw-plugin` を見る（名前が `.excalidraw.md` の物も）。 */
+function isDrawing(app: App, file: TFile): boolean {
+	const frontmatter: unknown = app.metadataCache.getFileCache(file)?.frontmatter;
+	// 作った直後は frontmatter がまだ読まれていないことがあるので、Excalidraw の既定の拡張子も見る。
+	if (isDrawingName(file.name)) return true;
+	return typeof frontmatter === 'object' && frontmatter !== null && 'excalidraw-plugin' in frontmatter;
 }
 
 function namesIn(app: App, folder: string): string[] {

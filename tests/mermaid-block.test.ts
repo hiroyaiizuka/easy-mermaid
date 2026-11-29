@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockReplacement, embedReplacement, findMermaidBlock, firstMermaidBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
+import { blockReplacement, embedReplacement, findMermaidBlock, firstMermaidBlock, firstMermaidSource, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
 import { recordedStructure } from './recorded-structure';
 
 // 構造の事実は、Obsidian 1.15.1 のエディタの構文木から記録した印で読む（tests/obsidian-tokens.ts）。
@@ -269,5 +269,18 @@ describe('firstMermaidBlock', () => {
 		expect(firstMermaidBlock('    ```mermaid\nA\n```\n'), 'four spaces is indented code, not a fence').toBeNull();
 		expect(firstMermaidBlock('```mermaid\nA\n\t```\n　```\n```\n'), 'a tab or a wide space before ``` is not a closing fence')
 			.toBe('```mermaid\nA\n\t```\n　```\n```\n');
+	});
+});
+
+describe('firstMermaidSource', () => {
+	it('is the text between the fences of the first mermaid block', () => {
+		expect(firstMermaidSource('---\ntags: [x]\n---\n```mermaid\nflowchart LR\n  A --> B\n```\nBelow\n')).toBe('flowchart LR\n  A --> B');
+		expect(firstMermaidSource('````mermaid\nA\n```\n````\n')).toBe('A\n```');
+		expect(firstMermaidSource('```mermaid\n```\n')).toBe('');
+	});
+
+	it('is null without a closed mermaid block', () => {
+		expect(firstMermaidSource('```mermaid\nA\n')).toBeNull();
+		expect(firstMermaidSource('Text\n')).toBeNull();
 	});
 });

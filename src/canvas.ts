@@ -1,5 +1,7 @@
 import { App, normalizePath, TFile } from 'obsidian';
-import { addNode, EMPTY_CANVAS, freeCanvasName, NODE_SIZE, type NodeContent, nextPosition, parseCanvas, rectsOf, serializeCanvas } from './core/canvas-json';
+import { freeFileName } from './core/file-name';
+import { fileOfLeaf } from './leaf-file';
+import { addNode, EMPTY_CANVAS, NODE_SIZE, type NodeContent, nextPosition, parseCanvas, rectsOf, serializeCanvas } from './core/canvas-json';
 
 /**
  * 開いている Canvas の view が持つ `canvas`（型の無い内部 API）のうち、使う分。
@@ -18,7 +20,7 @@ type Destination = { via: 'view'; canvas: CanvasApi } | { via: 'file' } | { via:
 export function canvasFiles(app: App): { open: TFile[]; others: TFile[] } {
 	const open: TFile[] = [];
 	for (const leaf of app.workspace.getLeavesOfType('canvas')) {
-		const file = fileOfLeaf(app, leaf.getViewState().state?.file);
+		const file = fileOfLeaf(app, leaf);
 		if (file && !open.includes(file)) open.push(file);
 	}
 	const others = app.vault.getFiles()
@@ -30,7 +32,7 @@ export function canvasFiles(app: App): { open: TFile[]; others: TFile[] } {
 /** `note` と同じフォルダに `<ノート名>.canvas`（あれば番号を付けて）を空の Canvas で作る。 */
 export async function createCanvasNextTo(app: App, note: TFile): Promise<TFile> {
 	const folder = note.parent ?? app.vault.getRoot();
-	const name = freeCanvasName(note.basename, folder.children.map((child) => child.name));
+	const name = freeFileName(note.basename, '.canvas', folder.children.map((child) => child.name));
 	return app.vault.create(normalizePath(folder.isRoot() ? name : `${folder.path}/${name}`), EMPTY_CANVAS);
 }
 
@@ -70,7 +72,7 @@ export async function placeOnCanvas(app: App, target: TFile, content: CanvasCont
  */
 function destinationOf(app: App, target: TFile): Destination {
 	for (const leaf of app.workspace.getLeavesOfType('canvas')) {
-		if (leaf.isDeferred || fileOfLeaf(app, leaf.getViewState().state?.file) !== target) continue;
+		if (leaf.isDeferred || fileOfLeaf(app, leaf) !== target) continue;
 		const { canvas } = leaf.view as { canvas?: unknown };
 		return isCanvasApi(canvas) ? { via: 'view', canvas } : { via: 'unsupported' };
 	}
@@ -81,8 +83,4 @@ function isCanvasApi(value: unknown): value is CanvasApi {
 	if (typeof value !== 'object' || value === null) return false;
 	const api = value as Record<string, unknown>;
 	return ['getData', 'createFileNode', 'createTextNode'].every((name) => typeof api[name] === 'function');
-}
-
-function fileOfLeaf(app: App, path: unknown): TFile | null {
-	return typeof path === 'string' ? app.vault.getFileByPath(path) : null;
 }

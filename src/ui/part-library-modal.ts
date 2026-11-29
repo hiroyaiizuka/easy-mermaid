@@ -1,31 +1,25 @@
 import { App, FuzzyMatch, FuzzySuggestModal, TFile } from 'obsidian';
 
 /**
- * 部品ノートを選ぶ一覧。`parts` は見せたい順に並べて渡す。
- * 選ぶ（Enter・クリック）と `choose`、Shift を押しながら選ぶと `send`（Canvas に送る）を呼ぶ。
+ * 部品ノートを選ぶ一覧。`parts` は見せたい順に並べて渡す。選ぶ（Enter・クリック）と `choose` を呼ぶ。
+ * 閉じたら `onClosed(chosen)`。`chosen` は部品を選んで閉じたか（Obsidian は選んだときも `choose` の前に閉じる）。
+ * 呼ぶ側（`insertFromLibrary`）は、選ばずに閉じたらここでカーソルの追跡を止め、選んだら続けて開く行き先の選択が閉じたときに止める。
+ * 行き先の選択は `choose` の中で同期で開くので、2 つの間で追跡が残る経路は無い。
  */
 export class PartLibraryModal extends FuzzySuggestModal<TFile> {
+	private chosen = false;
+
 	constructor(
 		app: App,
 		private readonly parts: readonly TFile[],
 		private readonly folder: string,
 		private readonly choose: (file: TFile) => void,
-		private readonly send: (file: TFile) => void,
-		private readonly onClosed: () => void,
+		private readonly onClosed: (chosen: boolean) => void,
 	) {
 		super(app);
 		this.modalEl.addClass('easy-mermaid-library-modal');
-		this.setPlaceholder('Insert a Mermaid part');
-		this.setInstructions([
-			{ command: '↵', purpose: 'to insert here' },
-			{ command: 'shift ↵', purpose: 'to send to a canvas' },
-		]);
-		// 一覧の Enter は修飾キーなしにだけ反応するので、Shift+Enter は自分で受ける。
-		this.scope.register(['Shift'], 'Enter', (event) => {
-			if (event.isComposing) return;
-			this.selectActiveSuggestion(event);
-			return false;
-		});
+		this.setPlaceholder('Choose a Mermaid part');
+		this.setInstructions([{ command: '↵', purpose: 'to choose what to do with it' }]);
 		this.emptyStateText = parts.length === 0
 			? `No parts in ${folder}/ yet. Extract a Mermaid block to add one.`
 			: 'No matching parts.';
@@ -46,14 +40,18 @@ export class PartLibraryModal extends FuzzySuggestModal<TFile> {
 		content.createDiv({ cls: 'suggestion-note', text: this.relativePath(match.item) });
 	}
 
-	onChooseItem(file: TFile, event: MouseEvent | KeyboardEvent): void {
-		if (event.shiftKey) this.send(file);
-		else this.choose(file);
+	selectSuggestion(value: FuzzyMatch<TFile>, event: MouseEvent | KeyboardEvent): void {
+		this.chosen = true;
+		super.selectSuggestion(value, event);
+	}
+
+	onChooseItem(file: TFile): void {
+		this.choose(file);
 	}
 
 	onClose(): void {
 		super.onClose();
-		this.onClosed();
+		this.onClosed(this.chosen);
 	}
 
 	private relativePath(file: TFile): string {

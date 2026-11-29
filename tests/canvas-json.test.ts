@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addNode, EMPTY_CANVAS, freeCanvasName, makeNode, MAX_CANVAS_NAME_BYTES, newNodeId, NODE_GAP, NODE_SIZE, nextPosition, parseCanvas, rectsOf, serializeCanvas } from '../src/core/canvas-json';
+import { addNode, EMPTY_CANVAS, makeNode, newNodeId, NODE_GAP, NODE_SIZE, nextPosition, parseCanvas, rectsOf, serializeCanvas } from '../src/core/canvas-json';
 
 const node = (id: string, x: number, y: number, width = 100, height = 50) => ({ id, type: 'text', text: id, x, y, width, height });
 
@@ -109,22 +109,5 @@ describe('addNode', () => {
 	it('puts the first node of an empty canvas at the origin', () => {
 		const { node: added } = addNode({ nodes: [] }, { kind: 'text', text: 'x' });
 		expect(added).toMatchObject({ x: 0, y: 0, type: 'text' });
-	});
-});
-
-describe('freeCanvasName', () => {
-	it('uses the note name when no canvas has it', () => {
-		expect(freeCanvasName('Host', ['Host.md'])).toBe('Host.canvas');
-	});
-
-	it('numbers the name when it is taken, ignoring case', () => {
-		expect(freeCanvasName('Host', ['Host.md', 'host.canvas'])).toBe('Host 2.canvas');
-		expect(freeCanvasName('Host', ['Host.canvas', 'Host 2.canvas', 'HOST 3.CANVAS'])).toBe('Host 4.canvas');
-	});
-
-	it('shortens a long note name at a character boundary so the file name fits', () => {
-		const name = freeCanvasName('あ'.repeat(84), []);
-		expect(name).toBe(`${'あ'.repeat(66)}.canvas`);
-		expect(new TextEncoder().encode(name.replace(/\.canvas$/, '')).length).toBeLessThanOrEqual(MAX_CANVAS_NAME_BYTES);
 	});
 });
