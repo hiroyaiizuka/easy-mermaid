@@ -214,7 +214,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 ## 受入条件（0.2.0）
 
-- **Send Mermaid block to canvas**（ID `send-to-canvas`。PR #N）。部品一覧（`Insert Mermaid block from library`）で Shift+Enter（Shift+クリック）でも送れる（2026-11-29 の開発マスター決定：Canvas の既定は file ノード）
+- **Send Mermaid block to canvas**（ID `send-to-canvas`。PR #21）。部品一覧（`Insert Mermaid block from library`）で Shift+Enter（Shift+クリック）でも送れる（2026-11-29 の開発マスター決定：Canvas の既定は file ノード）
   1. ノートの GUI 製ブロック（部品でない）にカーソルを置いて実行すると、名前を聞かれる（切り出しと同じモーダル）。送り先で「New canvas next to this note」、形で「File node」を選ぶと、ノートと同じフォルダに `<ノート名>.canvas`（あれば番号を付ける）ができ、部品ノートを指す file ノードが 1 つ入り、元のノートのブロックは `![[部品]]` に置き換わる。Canvas を開くと図が描かれる。
   2. 部品フォルダの中のノートのブロックにカーソルを置いて実行すると、名前は聞かれず、送り先の選択から始まる。
   3. 部品一覧から Shift+Enter で送り、既存の `.canvas` を選ぶと、file ノードが既存のノード全体を囲む矩形の右隣（`maxX + 40`、上の辺をそろえる。ノードが無ければ原点。大きさ 400×300）に足され、既存のノード・辺・知らないキーは変わらない。
@@ -234,7 +234,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 | 分け | 中身 |
 | --- | --- |
-| 移植 | Canvas への移植（`.canvas` にノードとして置く）。Canvas（PR #N） |
+| 移植 | Canvas への移植（`.canvas` にノードとして置く）。Canvas（PR #21） |
 | 図の種類の追加 | ER 図・クラス図・ガント・タイムライン・円グラフ・象限チャート |
 | シーケンス図の記法 | activation、`Note`、`loop`／`alt`／`opt`／`par` の囲み |
 | 状態遷移図の記法 | 複合状態（`state X { … }`） |
