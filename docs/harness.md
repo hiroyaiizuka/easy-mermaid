@@ -37,7 +37,7 @@
 
 ## 手で試すとき
 
-この節と次の「0.1.0 の確認」は、オーナーが自分の Obsidian で、自分の手で行う物。エージェントはこの手順で Obsidian を起動・操作せず、オーナーの Obsidian・HOME・CLI のソケットに触れない（AGENTS.md の「このプラグインで絶対に守ること」）。エージェントの確かめは、上の実機 E2E（CI）で行う。手で試した結果は、実機 E2E の PASS には数えない。
+この節と次の「0.1.0 の確認」は、オーナーが自分の Obsidian で、自分の手で行う物。エージェントはこの手順で Obsidian を起動・操作せず、オーナーの Obsidian・HOME・CLI のソケットに触れない（AGENTS.md の「このプラグインで絶対に守ること」の「オーナーの Obsidian（CLI のソケット・画面・Vault・設定・HOME）に触れない」）。エージェントの確かめは、上の実機 E2E（CI）で行う。手で試した結果は、実機 E2E の PASS には数えない。
 
 1. `test-vault/` を Obsidian で開く（git 管理外。本番の Vault は使わない）。
 2. `mkdir -p <test-vault>/.obsidian/plugins/easy-mermaid` でフォルダを作り、`.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/easy-mermaid` を書く（フォルダが無いと `npm run dev` が止まる）。
@@ -52,12 +52,13 @@
 1. `npm run dev` を回していたら先に止める（回したままだと、開発用のビルドが `main.js` や `test-vault/` に書き戻される）。そのうえで、main を開いている作業コピー（チケットの worktree ではない方。`git worktree list` で `[main]` の付いた所）で、main を最新にしてビルドする。
    ```sh
    git pull --ff-only
-   git rev-parse HEAD origin/main   # 2 行が同じ SHA であること（違えば手元の main に push していないコミットがある）。この SHA を控える。リリースでタグを付けるのはこのコミット
+   git rev-parse HEAD origin/main
    npm ci && npm run build
    ```
+   `git rev-parse` の 2 行が同じ SHA であること（違えば手元の main に push していないコミットがある）。この SHA を控える。リリースでタグを付けるのはこのコミット。
 2. 空の `test-vault/` を作り、プラグインを置く。前に Obsidian で `test-vault` を開いたことがあれば、先にその窓を閉じ、保管庫の一覧（「保管庫を管理」）からも外しておく（開いたまま消すと、Obsidian が古い設定を書き戻す）。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
    ```sh
-   rm -rf test-vault   # 前の test-vault を消す（残したい物は先に移しておく）
+   rm -rf test-vault
    mkdir -p test-vault/.obsidian/plugins/easy-mermaid
    cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/
    ```
