@@ -294,6 +294,33 @@ for (const { name, body, cursor, notice } of [
   })
 }
 
+test("leaves a canvas it cannot read as it was and says why", async ({ obsidian }) => {
+  const { page } = obsidian
+  const broken = '{"nodes": {"not": "a list"}}'
+  await seed(page, { [PART]: PART_BODY, "Broken.canvas": broken })
+  await openNote(page, PART, { line: 2, ch: 0 })
+  await run(page, SEND)
+  await pick(page, PICKER, "Broken")
+  await pick(page, KIND, "File node")
+
+  await expect(page.locator(".notice", { hasText: 'Broken.canvas has "nodes" that is not a list' })).toBeVisible()
+  expect(await readVault(page, "Broken.canvas")).toBe(broken)
+})
+
+test("closing the node kind picker places nothing", async ({ obsidian }) => {
+  const { page } = obsidian
+  const board = JSON.stringify(BOARD_DATA)
+  await seed(page, { [PART]: PART_BODY, [BOARD]: board })
+  await openNote(page, PART, { line: 2, ch: 0 })
+  await run(page, SEND)
+  await pick(page, PICKER, "Board")
+  await expect(page.locator(KIND)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(KIND)).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(await readVault(page, BOARD)).toBe(board)
+})
+
 test("closing the canvas picker keeps the extracted part and makes no canvas", async ({ obsidian }) => {
   const { page, vaultDir } = obsidian
   await seed(page, { [HOST]: HOST_BODY })

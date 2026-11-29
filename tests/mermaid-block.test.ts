@@ -256,5 +256,16 @@ describe('firstMermaidBlock', () => {
 		expect(firstMermaidBlock('```mermaid\nA\n')).toBeNull();
 		expect(firstMermaidBlock('Just text\n')).toBeNull();
 		expect(firstMermaidBlock('```mermaidx\nA\n```\n')).toBeNull();
+		expect(firstMermaidBlock('```js\nx\n')).toBeNull();
+	});
+
+	it('does not take a ```mermaid example written inside a longer fence', () => {
+		expect(firstMermaidBlock('````md\n```mermaid\nA\n```\n````\n```mermaid\nB\n```\n')).toBe('```mermaid\nB\n```\n');
+	});
+
+	it('reads CRLF line endings and fences indented up to three spaces', () => {
+		expect(firstMermaidBlock('```mermaid\r\nflowchart LR\r\n```\r\n')).toBe('```mermaid\nflowchart LR\n```\n');
+		expect(firstMermaidBlock('   ```mermaid\nA\n  ```\n')).toBe('   ```mermaid\nA\n  ```\n');
+		expect(firstMermaidBlock('    ```mermaid\nA\n```\n'), 'four spaces is indented code, not a fence').toBeNull();
 	});
 });

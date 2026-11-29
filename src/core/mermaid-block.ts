@@ -72,20 +72,26 @@ export function isSameBlock(lines: readonly string[], structure: NoteStructure, 
 
 /**
  * 部品ノートの中身から、最初の ```mermaid ブロック（フェンスを含み、末尾に改行）。無いか閉じていなければ null。
- * 部品ノートはこのプラグインが書く形（行頭のフェンス、`toPartNoteBody`）なので、エディタの構文木を使わずに行で読む。
- * 閉じるフェンスは、開きと同じ記号で同じ長さ以上の、それだけの行（後ろの空白は許す）。
+ * 部品ノートはこのプラグインが書く形（最上位のフェンス、`toPartNoteBody`）なので、エディタの構文木を使わずに行で読む。
+ * フェンスは字下げ 3 つまで。閉じるフェンスは、開きと同じ記号で同じ長さ以上の、それだけの行。ほかのコードブロックの中は飛ばす。
  */
 export function firstMermaidBlock(text: string): string | null {
-	const lines = text.split('\n');
-	const start = lines.findIndex((line) => /^(?:`{3,}|~{3,})/.test(line) && isMermaidFence(line));
-	const open = (lines[start] ?? '').match(/^(`{3,}|~{3,})/)?.[1];
-	if (start === -1 || !open) return null;
-	const closes = (line: string) => {
-		const bare = line.trimEnd();
-		return bare.length >= open.length && [...bare].every((char) => char === open[0]);
-	};
-	const end = lines.findIndex((line, i) => i > start && closes(line));
-	return end === -1 ? null : `${lines.slice(start, end + 1).join('\n')}\n`;
+	const lines = text.replace(/\r\n?/g, '\n').split('\n');
+	const fenceOf = (line: string) => line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+	for (let start = 0; start < lines.length; start++) {
+		const line = lines[start] ?? '';
+		const open = fenceOf(line);
+		if (!open) continue;
+		const closes = (candidate: string) => {
+			const bare = candidate.trim();
+			return candidate.length - candidate.trimStart().length <= 3 && bare.length >= open.length && [...bare].every((char) => char === open[0]);
+		};
+		const end = lines.findIndex((candidate, i) => i > start && closes(candidate));
+		if (isMermaidFence(line.trimStart())) return end === -1 ? null : `${lines.slice(start, end + 1).join('\n')}\n`;
+		if (end === -1) return null;
+		start = end;
+	}
+	return null;
 }
 
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */

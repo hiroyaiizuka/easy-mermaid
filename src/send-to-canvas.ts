@@ -41,14 +41,18 @@ export function sendBlockToCanvas(app: App, editor: Editor, view: NoteView, sett
 	}, { title: 'Send Mermaid block to canvas', desc: 'The block is saved as a part note with this name first, then placed on a canvas.', button: 'Next' });
 }
 
-/** 部品一覧で Shift を押しながら選んだ部品を Canvas に送る口。写しは部品ノートの最初の ```mermaid ブロック。 */
+/**
+ * 部品一覧で Shift を押しながら選んだ部品を Canvas に送る口。写しは部品ノートの最初の ```mermaid ブロック。
+ * 「New canvas next to this note」は、一覧を開いたときのノートの隣（開いている間にタブが別のノートに移っても）。
+ */
 export function libraryPartSender(app: App, view: NoteView, openModal: OpenModal): (part: TFile) => void {
+	const note = view.file;
 	const copy = (part: TFile) => async () => {
 		const block = firstMermaidBlock(await app.vault.read(part));
 		if (block === null) throw new Error(`${part.path} has no closed \`\`\`mermaid block to copy.`);
 		return block;
 	};
-	return (part) => sendPartToCanvas(app, { part, copy: copy(part) }, view.file, openModal);
+	return (part) => sendPartToCanvas(app, { part, copy: copy(part) }, note, openModal);
 }
 
 /**
@@ -71,16 +75,16 @@ export function sendPartToCanvas(app: App, { part, copy }: PartToSend, note: TFi
 			{ title: 'File node', note: 'Stays in sync with the part note', value: 'file' },
 			{ title: 'Text node', note: 'A copy of the Mermaid block', value: 'text' },
 		], (kind) => {
-			place(app, part, kind === 'file' ? null : copy, target).catch((error: unknown) => {
+			place(app, { part, copy }, kind, target).catch((error: unknown) => {
 				new Notice(`Could not send the part to a canvas: ${messageOf(error)}`);
 			});
 		}, onKindClosed));
 	}, onClosed));
 }
 
-async function place(app: App, part: TFile, copy: (() => Promise<string>) | null, target: Target): Promise<void> {
+async function place(app: App, { part, copy }: PartToSend, kind: NodeKind, target: Target): Promise<void> {
 	// 写しは選んだ時点の部品から作る。新しい Canvas は、中身が用意できてから作る（読めずに空の Canvas だけが残らないように）。
-	const content: CanvasContent = copy ? { kind: 'text', text: await copy() } : { kind: 'file', file: part };
+	const content: CanvasContent = kind === 'text' ? { kind, text: await copy() } : { kind, file: part };
 	// 選んでいる間に部品ノートが消えていたら、指す先の無い file ノードを置かない。
 	if (content.kind === 'file' && app.vault.getFileByPath(part.path) !== part) throw new Error(`${part.path} no longer exists.`);
 	const canvas = target.kind === 'existing' ? target.file : await createCanvasNextTo(app, target.note);
