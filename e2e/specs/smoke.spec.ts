@@ -1,3 +1,5 @@
+import fs from "node:fs"
+import os from "node:os"
 import { expect, test } from "../fixtures"
 import { PLUGIN_ID } from "../obsidian/paths"
 
@@ -16,7 +18,20 @@ test("loads the plugin outside restricted mode", async ({ obsidian }) => {
   await expect(obsidian.page.locator(".modal-container")).toHaveCount(0)
 })
 
-test("registers its commands", async ({ obsidian }) => {
+// Obsidian creates ~/.obsidian-cli.sock in its home on start and deletes it on
+// quit. Run with the real home, that cut the owner's Obsidian off from its CLI.
+test("runs Obsidian on a home folder of its own, not the runner's", async ({ obsidian, home }) => {
+  const seen = await obsidian.page.evaluate(() => {
+    const nodeRequire = (window as unknown as { require: (id: string) => { homedir(): string } }).require
+    return { env: process.env.HOME, homedir: nodeRequire("os").homedir() }
+  })
+
+  const ownHome = fs.realpathSync(home)
+  expect(seen).toEqual({ env: ownHome, homedir: ownHome })
+  expect(ownHome).not.toBe(fs.realpathSync(os.homedir()))
+})
+
+test("registers its commands",async ({ obsidian }) => {
   const registered = await obsidian.page.evaluate(
     (prefix) => Object.keys(window.app.commands.commands).filter((id) => id.startsWith(prefix)),
     `${PLUGIN_ID}:`,

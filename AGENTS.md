@@ -25,7 +25,7 @@ AGENTS.md は地図。詳しい手順は docs/ に、過去の経緯は開発メ
 ## 完了の条件（全部通るまで完了と言わない）
 
 1. `npm run check`（lint → typecheck → 単体テスト → build → `review:obsidian`）。lint の無効化や広い抑制で逃げない。
-2. 実機 E2E：`obsidian-e2e-tester` スキル（`npm run test:e2e`）。Mac では動かないので、クラウドのセッションか CI の結果で確かめる。モックの成功を実機の成功と呼ばない。
+2. 実機 E2E：`obsidian-e2e-tester` スキル（`npm run test:e2e`）。Mac では動かさない。CI の結果で確かめる。モックの成功を実機の成功と呼ばない。
 3. PR を作る前に `/code-review high origin/main...HEAD`。範囲を省いた素の `/code-review` は打たない（push 済みのブランチでは対象が空のまま 0 件で通る）。指摘は同じブランチで直し、直したら 1 からやり直す。
 4. PR 本文は `visual-pr` スキルで書く。
 
@@ -57,4 +57,5 @@ AGENTS.md は地図。詳しい手順は docs/ に、過去の経緯は開発メ
 - 部品として切り出した Mermaid は、普通の Markdown ノート（```mermaid ブロック入り）として保存する。独自形式のファイルや隠しデータベースに閉じ込めない（プラグインを外しても読める）。
 - GUI で図を組む間は、図そのものがいつも見えていて、変えるたびに描き直される。コードは見られるが、主役は図。入力欄を動かしても図が隠れない配置にする。
 - Obsidian 標準の Mermaid 描画（1.15 以降は Pele）を壊さない。既定では置き換えない。別のレンダラでノートの描画を変えるのは、設定で明示の opt-in をしたときだけ。
+- オーナーの Obsidian（CLI のソケット `~/.obsidian-cli.sock`・画面・Vault・設定・HOME）に触れない。実機 E2E と手元の実機起動は、専用の HOME と専用の user-data-dir を持つ Obsidian だけ。手元の Mac では既定で回さず、CI（Linux）で確かめる。
 - 部品の保存は Vault の中だけで済ませる。通信（後回しの柱「AI ファースト」の AI サービスへの送信も含む）は、「コードの約束」のとおり、利用者に見える理由と明示の opt-in があるときだけ。

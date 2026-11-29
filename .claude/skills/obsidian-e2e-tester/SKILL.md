@@ -28,11 +28,29 @@ npx playwright test -c e2e -g "settings"          # one test by name
 Report the pass/fail counts from the `list` reporter output. Never report PASS
 for a run that failed or was skipped; say which tests failed and why.
 
+## Never on the owner's Mac
+
+- **Do not run the suite on a Mac (or Windows) someone uses.** Push the branch
+  and read the CI (`e2e` job) result. On 2026-11-29 a run on the owner's Mac
+  started Obsidian with the real home: it recreated `~/.obsidian-cli.sock` and
+  deleted it on quit, which cut the owner's own Obsidian off from its CLI (and
+  the bot that uses it), and the test window covered the owner's screen.
+- `e2e/obsidian/launch-plan.ts` (`planLaunch`) enforces this. On `darwin` and
+  `win32` it refuses to start Obsidian unless `PLUGIN_E2E_ALLOW_LOCAL=1` is
+  set; set it only on a machine nobody is using. `global-setup.ts` checks the
+  same thing before building.
+- **Every run gets a home of its own.** The `home` fixture is always a fresh
+  folder under the test's output dir; there is no option to use the real one.
+  `planLaunch` points `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`,
+  `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `APPDATA` and
+  `LOCALAPPDATA` there, keeps `--user-data-dir` in the run's own `config`
+  folder, and throws when the home is missing, relative, the real home, or a
+  folder above it.
+
 ## Requirements
 
 - **Linux x64 only.** That covers Claude Code cloud sessions, GitHub Actions
-  (the `e2e` job in `.github/workflows/check.yml`) and WSL2. On a Mac, push the
-  branch and read the CI result, or run it in a cloud session. Never report a
+  (the `e2e` job in `.github/workflows/check.yml`) and WSL2. Never report a
   Mac-only manual check as an E2E PASS.
 - **A display.** Desktop sessions and WSLg have one; elsewhere wrap the command
   in `xvfb-run -a`.
@@ -73,8 +91,9 @@ for a run that failed or was skipped; say which tests failed and why.
 - `e2e/obsidian/install.ts` downloads and extracts the pinned AppImage.
   `OBSIDIAN_VERSION` in `e2e/obsidian/paths.ts` is the pin; only tags that ship
   an AppImage qualify (v1.13.8 is Android-only).
-- `e2e/obsidian/launch.ts` spawns Obsidian with `--user-data-dir` and
-  `--remote-debugging-port`, then attaches with `chromium.connectOverCDP`.
+- `e2e/obsidian/launch.ts` spawns Obsidian with the arguments and
+  environment `planLaunch` builds (`--user-data-dir`,
+  `--remote-debugging-port`, the home variables above), then attaches with `chromium.connectOverCDP`.
   Playwright's `_electron.launch()` does not work: Obsidian's Electron disables
   Node's `--inspect`.
 - The vault is trusted and the language set through localStorage

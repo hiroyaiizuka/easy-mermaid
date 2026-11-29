@@ -4,6 +4,7 @@ import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { type Browser, type Page, chromium } from "@playwright/test"
+import { planLaunch } from "./launch-plan"
 import { PLUGIN_ID, REPO_ROOT, pluginArtifactsDir } from "./paths"
 
 export type ObsidianLanguage = "en" | "ja"
@@ -16,9 +17,10 @@ export interface LaunchOptions {
   ldLibraryPath: string
   /**
    * A home folder for Obsidian (and every CLI it spawns) other than the
-   * user's, so a test never reads or writes the real ~/.claude and the like.
+   * user's, so a test never touches the real ~/.obsidian-cli.sock, ~/.claude
+   * and the like. Required: planLaunch() refuses to start without one.
    */
-  home?: string
+  home: string
 }
 
 export interface ObsidianSession {
@@ -166,29 +168,28 @@ function linkUserFonts(home: string): void {
 }
 
 export async function launchObsidian(options: LaunchOptions): Promise<ObsidianSession> {
-  const { configDir, vaultDir } = prepareDirectories(options.workDir)
-  if (options.home) linkUserFonts(options.home)
   const port = await freePort()
-
-  const args = ["--no-sandbox", `--user-data-dir=${configDir}`, `--remote-debugging-port=${port}`]
-  // On macOS, a home of Obsidian's own has no login keychain, so Chromium asks
-  // for one through a system dialog and Obsidian stops starting until someone
-  // answers it. A mock keychain keeps the run unattended and off the owner's screen.
-  if (process.platform === "darwin" && options.home) args.push("--use-mock-keychain")
-
-  const child = spawn(
-    options.obsidianExecutable,
-    args,
+  // Resolve symlinks first, so /tmp vs /private/tmp cannot hide the real home.
+  const real = (p: string) => (fs.existsSync(p) ? fs.realpathSync(p) : p)
+  // Throws before anything is created or spawned when the home is not
+  // Obsidian's own or this machine needs an opt-in (planLaunch says why).
+  const plan = planLaunch(
     {
-      detached: true,
-      stdio: "ignore",
-      env: {
-        ...process.env,
-        LD_LIBRARY_PATH: options.ldLibraryPath,
-        ...(options.home ? { HOME: options.home, USERPROFILE: options.home } : {}),
-      },
+      configDir: path.join(options.workDir, "config"),
+      home: options.home && real(options.home),
+      port,
+      ldLibraryPath: options.ldLibraryPath,
     },
+    { realHome: real(os.homedir()), platform: process.platform, env: process.env },
   )
+  const { vaultDir } = prepareDirectories(options.workDir)
+  linkUserFonts(options.home)
+
+  const child = spawn(options.obsidianExecutable, plan.args, {
+    detached: true,
+    stdio: "ignore",
+    env: plan.env,
+  })
   const onExit = () => killGroup(child)
   process.once("exit", onExit)
 

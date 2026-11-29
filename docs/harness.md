@@ -15,13 +15,18 @@
 
 ## 実機 E2E
 
-手順は `.claude/skills/obsidian-e2e-tester/SKILL.md`。Linux x64 だけで動く（Mac では CI かクラウドで回す）。
+手順は `.claude/skills/obsidian-e2e-tester/SKILL.md`。Linux x64 だけで動く。手元の Mac では回さず、ブランチを push して CI（e2e ジョブ）の結果で確かめる。
+
+- 起動する Obsidian は、いつも専用の HOME（テストの出力の下の `home/`）と専用の `--user-data-dir`（`run/config`）を持つ。本物の HOME を使う選択肢は無い。`e2e/obsidian/launch-plan.ts` の `planLaunch` が、`HOME`・`USERPROFILE`・`XDG_CONFIG_HOME`・`XDG_DATA_HOME`・`XDG_CACHE_HOME`・`XDG_STATE_HOME`・`APPDATA`・`LOCALAPPDATA` を専用の HOME の下に向け、HOME が無い・相対パス・本物の HOME・その上のフォルダなら、起動せずに理由を投げる（`tests/launch-plan.test.ts`）。`smoke.spec.ts` は、起動した Obsidian の中から見た HOME が専用の HOME で、ランナーの HOME と違うことを確かめる。
+- macOS と Windows では、`PLUGIN_E2E_ALLOW_LOCAL=1` が無ければ起動を拒む（`global-setup.ts` と `planLaunch` の両方）。付けるのは、誰もその機械を使っていないときだけ。
+- なぜ：2026-11-29、E2E が起動した Obsidian が本物の HOME を使い、起動のたびに `~/.obsidian-cli.sock` を作り直し、終わるときに消していた。オーナーの Obsidian はソケットを起動時にしか作らないので、オーナーの Obsidian CLI が切れ、それを使うビジネス側の bot が 11/28 23:30 と 11/29 8:40 の 2 回止まった。テストの Obsidian のウィンドウもオーナーの画面に出て、作業の邪魔をしていた。開発よりビジネスが優先なので、手元の実機起動そのものを既定で止めた。
+- 今後の選択肢（未確認・この形では作っていない）：Mac でも Linux と同じに回すなら、Docker の中で xvfb を立てて Linux の AppImage を動かす（画面にもオーナーの HOME にも届かない）。許可して Mac で回すときにウィンドウを前に出さないよう `--window-position=-32000,-32000` と `--window-size=1280,800` を渡す案は、Obsidian（Electron）が Chromium のこの引数でウィンドウの位置を変えるかを確かめていない（Electron の `BrowserWindow` はアプリが位置を決めるので、効かない見込みが高い）。
 
 ### E2E ケース一覧
 
 | spec | 確かめること |
 | --- | --- |
-| `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く |
+| `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く。起動した Obsidian の中から見た HOME（`process.env.HOME` と `os.homedir()`）が専用の HOME で、ランナーの HOME と違う |
 | `insert-diagram.spec.ts` | `Insert Mermaid diagram` のモーダルでノード 2 つと矢印 1 つを作ると、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。ノードが 0 個なら挿入できない。キャンセル・Esc・× で閉じるとノートは変わらない。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。高さ 560px 未満（1000×480・1000×420・760×480・760×420）では、入力欄を上から下までスクロールしても、コードを開いても、図と Insert が画面の中で隠れず、図の枠は 120px 以上、入力欄は 1 行以上見え、モーダルとその中身ははみ出さない。10 ノードの縦の図も、枠の中でスクロールせずに収まる。エディタが無いとコマンドは動かない |
 | `edit-block.spec.ts` | `Edit Mermaid block in GUI`：GUI で挿入したフローチャートと、GUI が書く形の 4 種のブロックを開き直すと、モーダルが同じ中身（種類・ラベル・畳んだコード）で開き、プレビューに同じ図が出る。ラベルを変えて「Save」すると、そのブロックだけが置き換わり（前後の文は不変）、閲覧モードで描かれる。キャンセル・Esc・× ではノートは変わらない。手書きのブロック・手で 1 行足したブロック・ブロックの外・引用の中・閉じていないブロックでは、ノートを変えずに理由を知らせる。開いている間にブロックが変わったら、置き換えずに知らせる |
 | `parts.spec.ts` | `Extract Mermaid block to note`：カーソルのある ```mermaid ブロックが、入力した名前の `Mermaid/<名前>.md`（本文はブロックだけ）になり、元の場所が `![[<名前>]]` に置き換わって、閲覧モードの埋め込みの中に図が描かれる。既定の名前は最初のノードのラベル。ブロックの外・コールアウトの中のブロック・`%%` コメントの中の例では、理由の Notice を出してノートを変えない。同じ名前（大文字と小文字は区別しない）の部品ノートがあれば上書きせずに聞き直す。`Insert Mermaid block from library`：一覧から選ぶとカーソル位置に埋め込みが独立した段落として入り、描かれる。部品ノートを直すと埋め込み先の図が変わる。閉じない HTML の要素の中から離れた所に入れたら、どこに入れたかを Notice で知らせる。部品が 0 件なら空の一覧を出し、何も入れない |

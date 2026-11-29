@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { ALLOW_LOCAL_ENV, type LaunchHost, type LaunchInput, planLaunch } from '../e2e/obsidian/launch-plan';
+
+// 実機 E2E が起動する Obsidian の引数と環境変数。本物の HOME で起動すると、
+// Obsidian が ~/.obsidian-cli.sock を作り直して終わるときに消し、オーナーの Obsidian の CLI が切れた（2026-11-29）。
+
+const REAL_HOME = '/home/owner';
+const WORK_DIR = '/home/owner/repo/e2e-results/output/t/run';
+const OWN_HOME = '/home/owner/repo/e2e-results/output/t/home';
+
+const input = (overrides: Partial<LaunchInput> = {}): LaunchInput => ({
+	configDir: `${WORK_DIR}/config`,
+	home: OWN_HOME,
+	port: 9222,
+	ldLibraryPath: '/opt/obsidian-libs',
+	...overrides,
+});
+
+// ランナーの環境は、本物の HOME を指す変数を一通り持っている。
+const runnerEnv = (realHome: string): LaunchHost['env'] => ({
+	PATH: `${realHome}/.local/bin:/usr/bin`,
+	HOME: realHome,
+	USERPROFILE: realHome,
+	XDG_CONFIG_HOME: `${realHome}/.config`,
+	XDG_DATA_HOME: `${realHome}/.local/share`,
+	XDG_CACHE_HOME: `${realHome}/.cache`,
+	XDG_STATE_HOME: `${realHome}/.local/state`,
+	APPDATA: `${realHome}/AppData/Roaming`,
+	LOCALAPPDATA: `${realHome}/AppData/Local`,
+});
+
+const host = (overrides: Partial<LaunchHost> = {}): LaunchHost => ({
+	realHome: REAL_HOME,
+	platform: 'linux',
+	env: runnerEnv(REAL_HOME),
+	...overrides,
+});
+
+describe('planLaunch', () => {
+	it('points HOME and every other home variable at the folder of its own', () => {
+		const { env } = planLaunch(input(), host());
+
+		expect(env.HOME).toBe(OWN_HOME);
+		expect(env.HOME).not.toBe(REAL_HOME);
+		expect(env.USERPROFILE).toBe(OWN_HOME);
+		expect(env.XDG_CONFIG_HOME).toBe(`${OWN_HOME}/.config`);
+		expect(env.XDG_DATA_HOME).toBe(`${OWN_HOME}/.local/share`);
+		expect(env.XDG_CACHE_HOME).toBe(`${OWN_HOME}/.cache`);
+		expect(env.XDG_STATE_HOME).toBe(`${OWN_HOME}/.local/state`);
+		expect(env.APPDATA).toBe(`${OWN_HOME}/AppData/Roaming`);
+		expect(env.LOCALAPPDATA).toBe(`${OWN_HOME}/AppData/Local`);
+	});
+
+	it('gives Obsidian a user-data-dir of the run, not the real one', () => {
+		const { args } = planLaunch(input(), host());
+
+		expect(args).toContain(`--user-data-dir=${WORK_DIR}/config`);
+		expect(args.some((arg) => arg.includes('.config/obsidian') || arg.includes('Application Support/obsidian'))).toBe(false);
+	});
+
+	it('uses a mock keychain on macOS', () => {
+		const allowed = host({ platform: 'darwin', env: { ...runnerEnv(REAL_HOME), [ALLOW_LOCAL_ENV]: '1' } });
+
+		expect(planLaunch(input(), allowed).args).toContain('--use-mock-keychain');
+		expect(planLaunch(input(), host()).args).not.toContain('--use-mock-keychain');
+	});
+
+	it('refuses to start without a home folder of its own', () => {
+		expect(() => planLaunch(input({ home: undefined }), host())).toThrow(/home folder of its own/);
+		expect(() => planLaunch(input({ home: '' }), host())).toThrow(/home folder of its own/);
+		expect(() => planLaunch(input({ home: 'relative/home' }), host())).toThrow(/home folder of its own/);
+	});
+
+	it('refuses the real home and the folders above it', () => {
+		expect(() => planLaunch(input({ home: REAL_HOME }), host())).toThrow(/real home/);
+		expect(() => planLaunch(input({ home: `${REAL_HOME}/` }), host())).toThrow(/real home/);
+		expect(() => planLaunch(input({ home: '/home' }), host())).toThrow(/real home/);
+		expect(() => planLaunch(input({ home: '/' }), host())).toThrow(/real home/);
+	});
+
+	it('compares homes without case on macOS and Windows', () => {
+		const mac = host({ realHome: '/Users/Owner', platform: 'darwin', env: { [ALLOW_LOCAL_ENV]: '1' } });
+		expect(() => planLaunch(input({ home: '/users/owner' }), mac)).toThrow(/real home/);
+
+		const windows = host({ realHome: 'C:\\Users\\Owner', platform: 'win32', env: { [ALLOW_LOCAL_ENV]: '1' } });
+		expect(() => planLaunch(input({ home: 'c:\\users\\owner' }), windows)).toThrow(/real home/);
+		expect(planLaunch(input({ home: 'C:\\Users\\Owner\\repo\\home' }), windows).env.APPDATA).toBe('C:\\Users\\Owner\\repo\\home\\AppData\\Roaming');
+	});
+
+	it('refuses to start on macOS and Windows unless explicitly allowed', () => {
+		for (const platform of ['darwin', 'win32'] as const) {
+			expect(() => planLaunch(input(), host({ platform }))).toThrow(new RegExp(`${ALLOW_LOCAL_ENV}=1`));
+			expect(() => planLaunch(input(), host({ platform, env: { [ALLOW_LOCAL_ENV]: 'true' } }))).toThrow(/CI/);
+		}
+		expect(() => planLaunch(input(), host({ platform: 'linux' }))).not.toThrow();
+	});
+
+	it('adds no argument or variable that names the real home', () => {
+		// 総当たり：ランナーの環境から受け継いだだけの値（PATH など）を除き、
+		// 起動のために足した・変えた値に本物の HOME が現れない。専用の置き場を HOME の外にして、文字列の包含だけで見る。
+		const base = host();
+		const { args, env } = planLaunch(input({ configDir: '/tmp/e2e/run/config', home: '/tmp/e2e/home' }), base);
+
+		const leaked = [
+			...args.filter((arg) => arg.includes(REAL_HOME)),
+			...Object.entries(env)
+				.filter(([key, value]) => value !== base.env[key] && value?.includes(REAL_HOME))
+				.map(([key, value]) => `${key}=${value}`),
+			// 本物の HOME を指していた変数（PATH のほか）は、どれも書き換わっている。
+			...Object.keys(base.env).filter((key) => key !== 'PATH').filter((key) => env[key] === base.env[key]).map((key) => `${key} unchanged`),
+		];
+		expect(leaked).toEqual([]);
+	});
+});
