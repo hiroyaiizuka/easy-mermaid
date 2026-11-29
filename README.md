@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or place it on a Canvas as a file node that follows edits to the part. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or send it to a Canvas or an Excalidraw drawing (Excalidraw and Excalidraw Extras required) as a node or embed that follows edits to the part. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
 
 ---
 
@@ -11,6 +11,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 - 記法を覚えなくても、形・矢印・ラベルを選ぶだけで図ができます。
 - 図を組む間、図が入力欄と並んで見えていて、変えるたびに描き直されます（幅 900px 未満のウィンドウでは図が上に出ます）。図を見ながら調整できます。
 - 作った図は部品ノートとして切り出して貯められ、別のノートに何度でも埋め込めます。部品を直すと、埋め込んだ全部の場所の図が変わります。
+- 部品は Canvas や Excalidraw の図面にも置けます（Excalidraw に送るには Excalidraw と Excalidraw Extras が要ります）。
 
 ## 必要な物
 
@@ -48,7 +49,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 [BRAT](https://github.com/TfTHacker/obsidian42-brat) を使っているなら、`hiroyaiizuka/easy-mermaid` を足しても入れられます。
 
-## 分かっている制限（0.1.0）
+## 分かっている制限（0.2.0）
 
 - ラベルの欄は 1 行で、改行は書けません。
 - State diagram の Choice は Mermaid の記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になります。

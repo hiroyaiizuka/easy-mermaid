@@ -128,7 +128,7 @@
 19. 開発者ツール（Cmd+Opt+I）の Console に赤いエラーが無いこと。
 20. 気になった所（見づらい・分かりにくい・遅い・崩れた）を、どの手順の何かをメモして開発マスターへ。
 
-分かっている制限（ここで「おかしい」と思っても直さなくてよい物）は、README の「分かっている制限（0.1.0）」に 1 つにまとめてある。
+分かっている制限（ここで「おかしい」と思っても直さなくてよい物）は、README の「分かっている制限（0.2.0）」に 1 つにまとめてある。
 
 ## リリース手順
 
@@ -154,6 +154,14 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 2 回目から：
 
 1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`package.json` と `package-lock.json` の version が上がり、`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げる（ステージされるのは後の 2 つだけ）。4 ファイルを `git add` してコミットし、PR にして main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
-2. main に入ったら、上の確かめ方で SHA を決め、`git tag <version> <SHA>` → `git push origin <version>`。
+2. 同じ PR で `CHANGELOG.md` に版の節を足す。日付はまだ決まらないので `## [<version>] - 未リリース` と書く。
+3. main に入ったら、上の確かめ方で SHA を決める。タグの日が決まったら、`CHANGELOG.md` の `未リリース` をタグの日（`YYYY-MM-DD`）に直す PR を main に入れ、その先頭で SHA を決め直す（文書だけの変更なので、確認のやり直しは要らない）。
+4. `git tag <version> <SHA>` → `git push origin <version>`。
+
+0.2.0 のタグの前に確かめる物（上の共通の確かめ方に足す）：
+
+- オーナーが `test-vault/` で 0.2.0 の確認（Send to canvas・Send to Excalidraw・部品一覧の選んだ後の選択）を通した。
+- Excalidraw の形の既定（`src/core/excalidraw.ts` の `DEFAULT_EXCALIDRAW_PLACEMENT`。今は Shapes で仮）をオーナーが決め、変えるならその PR が main に入った。`CHANGELOG.md` の「形の既定は Shapes（仮…）」も答えに合わせて直す。
+- origin/main の先頭の、push で動いた Check（`check` と `e2e`）が success。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。
