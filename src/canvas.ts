@@ -1,5 +1,6 @@
 import { App, normalizePath, TFile } from 'obsidian';
-import { addNode, EMPTY_CANVAS, freeCanvasName, NODE_SIZE, type NodeContent, nextPosition, parseCanvas, rectsOf, serializeCanvas } from './core/canvas-json';
+import { freeFileName } from './core/file-name';
+import { addNode, EMPTY_CANVAS, NODE_SIZE, type NodeContent, nextPosition, parseCanvas, rectsOf, serializeCanvas } from './core/canvas-json';
 
 /**
  * 開いている Canvas の view が持つ `canvas`（型の無い内部 API）のうち、使う分。
@@ -30,7 +31,7 @@ export function canvasFiles(app: App): { open: TFile[]; others: TFile[] } {
 /** `note` と同じフォルダに `<ノート名>.canvas`（あれば番号を付けて）を空の Canvas で作る。 */
 export async function createCanvasNextTo(app: App, note: TFile): Promise<TFile> {
 	const folder = note.parent ?? app.vault.getRoot();
-	const name = freeCanvasName(note.basename, folder.children.map((child) => child.name));
+	const name = freeFileName(note.basename, '.canvas', folder.children.map((child) => child.name));
 	return app.vault.create(normalizePath(folder.isRoot() ? name : `${folder.path}/${name}`), EMPTY_CANVAS);
 }
 

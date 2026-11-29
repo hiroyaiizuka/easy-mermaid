@@ -3,6 +3,7 @@ import { editBlockAtCursor } from './edit-block';
 import { positionTracking } from './editor-structure';
 import { extractBlockAtCursor, insertFromLibrary, type OpenModal } from './parts';
 import { libraryPartSender, sendBlockToCanvas } from './send-to-canvas';
+import { libraryPartToExcalidraw, sendBlockToExcalidraw } from './send-to-excalidraw';
 import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, partsFolderOf } from './settings';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
@@ -46,7 +47,10 @@ export default class EasyMermaidPlugin extends Plugin {
 			name: 'Insert Mermaid block from library',
 			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
 				const open: OpenModal = (create) => this.showModal(create);
-				insertFromLibrary(this.app, editor, view, this.partsFolder, open, libraryPartSender(this.app, view, open));
+				insertFromLibrary(this.app, editor, view, this.partsFolder, open, [
+					{ title: 'Send to canvas', note: 'Place it on a canvas', send: libraryPartSender(this.app, view, open) },
+					{ title: 'Send to Excalidraw', note: 'Place it in a drawing (needs Excalidraw and Excalidraw Extras)', send: libraryPartToExcalidraw(this.app, view, open) },
+				]);
 			},
 		});
 
@@ -55,6 +59,14 @@ export default class EasyMermaidPlugin extends Plugin {
 			name: 'Send Mermaid block to canvas',
 			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
 				sendBlockToCanvas(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
+			},
+		});
+
+		this.addCommand({
+			id: 'send-to-excalidraw',
+			name: 'Send Mermaid block to Excalidraw',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				sendBlockToExcalidraw(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
 			},
 		});
 

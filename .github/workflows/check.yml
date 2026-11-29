@@ -41,7 +41,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/obsidian-plugin-e2e
-          key: obsidian-e2e-${{ hashFiles('e2e/obsidian/paths.ts') }}
+          key: obsidian-e2e-${{ hashFiles('e2e/obsidian/paths.ts', 'e2e/obsidian/community-plugins.ts') }}
       # 本物の Obsidian（固定した版の AppImage）を仮想ディスプレイで起動して確かめる
       - run: xvfb-run -a npm run test:e2e
       - if: failure()

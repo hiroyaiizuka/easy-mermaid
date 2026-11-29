@@ -1,7 +1,7 @@
 import { App, Editor, Notice, TFile } from 'obsidian';
 import { type CanvasContent, canvasFiles, createCanvasNextTo, placeOnCanvas } from './canvas';
 import { firstMermaidBlock, toPartNoteBody } from './core/mermaid-block';
-import { askNameAndExtract, messageOf, type NoteView, type OpenModal, pickBlockAtCursor, resolveFolder } from './parts';
+import { messageOf, type NoteView, type OpenModal, withPartAtCursor } from './parts';
 import { type PickItem, PickModal } from './ui/pick-modal';
 
 /** Canvas に送る部品。`copy` は text ノードに写す Markdown（```mermaid ブロック）。 */
@@ -16,33 +16,21 @@ type NodeKind = CanvasContent['kind'];
 const COPY_NOTICE = 'This is a copy. Editing the part will not update it.';
 
 /**
- * カーソルの ```mermaid ブロックを Canvas に送る。ノートが部品フォルダの中なら、そのノートを部品として送る
- * （2026-11-28 の本人決定：部品フォルダのノートを部品とみなす。部品の中で切り出し直して入れ子にしない）。
- * 部品でなければ、先に切り出し（名前を聞いて部品ノートを作り、元の場所を埋め込みに置き換える）てから送る。
- * 送り先の選択を閉じても、済んだ切り出しは戻さない（部品が貯まる側に倒す）。
+ * カーソルの ```mermaid ブロックを Canvas に送る。部品でなければ先に切り出してから送る（`withPartAtCursor`）。
  */
 export function sendBlockToCanvas(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
-	const source = view.file;
-	if (!source) {
-		new Notice('Save the note before sending a block from it.');
-		return;
-	}
-	const picked = pickBlockAtCursor(editor, 'send');
-	if (!picked) return;
-	const folder = resolveFolder(app, setting);
-	const block = toPartNoteBody(picked.block.source);
-	const copy = () => Promise.resolve(block);
-	if (source.path.startsWith(`${folder}/`)) {
-		sendPartToCanvas(app, { part: source, copy }, source, openModal);
-		return;
-	}
-	askNameAndExtract(app, editor, view, source, picked, folder, openModal, (part) => {
-		sendPartToCanvas(app, { part, copy }, source, openModal);
-	}, { title: 'Send Mermaid block to canvas', desc: 'The block is first saved as a part note with this name and replaced here with an embed of it. Then you choose a canvas.', button: 'Next' });
+	withPartAtCursor(app, editor, view, setting, openModal, 'send', {
+		title: 'Send Mermaid block to canvas',
+		desc: 'The block is first saved as a part note with this name and replaced here with an embed of it. Then you choose a canvas.',
+		button: 'Next',
+	}, (part, source, note) => {
+		const block = toPartNoteBody(source);
+		sendPartToCanvas(app, { part, copy: () => Promise.resolve(block) }, note, openModal);
+	});
 }
 
 /**
- * 部品一覧で Shift を押しながら選んだ部品を Canvas に送る口。写しは部品ノートの最初の ```mermaid ブロック。
+ * 部品一覧で選んだ部品を Canvas に送る口。写しは部品ノートの最初の ```mermaid ブロック。
  * 「New canvas next to this note」は、一覧を開いたときのノートの隣（開いている間にタブが別のノートに移っても）。
  */
 export function libraryPartSender(app: App, view: NoteView, openModal: OpenModal): (part: TFile) => void {

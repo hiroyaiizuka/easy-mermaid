@@ -11,6 +11,15 @@ const HOST = "Host.md"
 const BLOCK = "```mermaid\nflowchart LR\n  A[Start] --> B[Done]\n```"
 const HOST_BODY = `Intro\n\n${BLOCK}\n\nOutro\n`
 const EMBED = ".markdown-reading-view .internal-embed"
+const ACTION = ".easy-mermaid-library-action"
+
+/** After a part is chosen in the library, picks what to do with it. */
+async function chooseAction(page: Page, title: string): Promise<void> {
+  const prompt = page.locator(ACTION)
+  await expect(prompt).toBeVisible()
+  await prompt.locator(".suggestion-item", { has: page.locator(".suggestion-title", { hasText: title }) }).click()
+  await expect(prompt).toHaveCount(0)
+}
 
 async function openNote(page: Page, body: string, cursor: { line: number; ch: number }): Promise<void> {
   await page.evaluate(
@@ -164,6 +173,10 @@ test("inserts a part from the library as its own paragraph, and the embed follow
   await expect(suggestion).toHaveCount(1)
   await suggestion.click()
   await expect(prompt).toHaveCount(0)
+  const actions = page.locator(`${ACTION} .suggestion-title`)
+  await expect(actions, "choosing a part asks what to do with it").toHaveText(["Insert here", "Send to canvas", "Send to Excalidraw"])
+  expect(await editorText(page), "nothing is inserted before the choice").toBe("Before after\n")
+  await chooseAction(page, "Insert here")
   expect(await editorText(page)).toBe("Before\n\n![[Login flow]]\n\nafter\n")
 
   await showReadingView(page)
@@ -187,10 +200,24 @@ test("says where the embed went when it had to go above an unclosed HTML element
   const prompt = page.locator(".easy-mermaid-library-modal")
   await prompt.locator(".suggestion-item", { hasText: "Login flow" }).click()
   await expect(prompt).toHaveCount(0)
+  await page.keyboard.press("Enter")
+  await expect(page.locator(ACTION), "Enter takes the first choice, Insert here").toHaveCount(0)
   await expect(page.locator(".notice", { hasText: "Inserted the embed above the unclosed HTML element" })).toBeVisible()
   const text = (await editorText(page)) ?? ""
   expect(text.indexOf("![[Login flow]]"), "the embed is above the element").toBeLessThan(text.indexOf("<div>"))
   expect(text).toContain("\n\nc\n")
+})
+
+test("closing the choice after picking a part inserts nothing", async ({ obsidian }) => {
+  const { page } = obsidian
+  await seedPart(page, "Mermaid/Login flow.md", `${BLOCK}\n`)
+  await openNote(page, "Text\n", { line: 0, ch: 4 })
+  await run(page, LIBRARY)
+  await page.locator(".easy-mermaid-library-modal .suggestion-item", { hasText: "Login flow" }).click()
+  await expect(page.locator(ACTION)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(ACTION)).toHaveCount(0)
+  expect(await editorText(page)).toBe("Text\n")
 })
 
 test("shows an empty library and inserts nothing when there are no parts yet", async ({ obsidian }) => {
