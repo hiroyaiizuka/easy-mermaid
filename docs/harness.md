@@ -55,14 +55,14 @@
    git rev-parse HEAD origin/main   # 2 行が同じ SHA であること（違えば手元の main に push していないコミットがある）。この SHA を控える。リリースでタグを付けるのはこのコミット
    npm ci && npm run build
    ```
-2. 空の `test-vault/` を作り、プラグインを置く。前に Obsidian で `test-vault` を開いたことがあれば、先にその窓を閉じ、保管庫の一覧（「保管庫を管理」）からも外しておく（開いたまま消すと、Obsidian が古い設定を書き戻す）。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
+2. 空の `test-vault/` を作り、プラグインを置く。`npm run dev` を回していたら先に止める（回したままだと、消したあとに開発用のビルドを書き戻す）。前に Obsidian で `test-vault` を開いたことがあれば、先にその窓を閉じ、保管庫の一覧（「保管庫を管理」）からも外しておく（開いたまま消すと、Obsidian が古い設定を書き戻す）。前の `test-vault/` が残っていると（`Mermaid/` の部品や、設定を変えた `data.json`）、手順どおりに見えないので、残したい物があれば Vault の外に移してから空にする。
    ```sh
    rm -rf test-vault   # 前の test-vault を消す（残したい物は先に移しておく）
    mkdir -p test-vault/.obsidian/plugins/easy-mermaid
    cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/
    ```
 3. Obsidian で「別の保管庫を開く」→「保管庫としてフォルダを開く」→ `test-vault` を選ぶ。
-4. 設定 → コミュニティプラグイン →「制限モードをオフ」→ Easy Mermaid を有効にする（インストール済みの一覧に出なければ、再読み込みのボタンを押す）。
+4. 設定 → コミュニティプラグイン → 制限モードをオフにする（ボタンの名前は版で違い、「コミュニティプラグインを有効化」などと出る）→ Easy Mermaid を有効にする（インストール済みの一覧に出なければ、再読み込みのボタンを押す）。
    - 見える物：設定に Easy Mermaid の項目があり、「Default direction」（既定 Top to bottom）と「Parts folder」（既定 `Mermaid`）が並ぶ。
 
 #### GUI で図を作る（3 分）
