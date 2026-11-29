@@ -67,7 +67,7 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
 | 保存の形 | 普通の Mermaid テキスト。GUI だけの状態は保存しない | 同じ（ノートの中の Mermaid テキストが正本） |
 | 部品として切り出す・貯める | ない | **ある（MVP の柱）** |
 | 別の場所に埋め込む・使い回す | ない | **ある（MVP の柱）** |
-| Canvas / Excalidraw へ移す | ない | ある（0.2.0 / 後回し） |
+| Canvas / Excalidraw へ移す | ない | ある（0.2.0） |
 | 一部を切り取って再利用 | ない | 後回し |
 | AI で作る | ない | 後回し |
 | 描画 | Obsidian 標準（1.15 以降は Pele、1.13〜1.14 は Mermaid 11.13.0） | 同じく Obsidian 標準に任せる |
@@ -115,8 +115,8 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
   - 書く：GUI（モーダル）で図の種類と部品を選ぶと、カーソル位置に ```mermaid ブロックを挿入する。図の種類はフローチャート・シーケンス図・状態遷移図・マインドマップの 4 種（2026-11-28 の開発マスター決定）。4 種とも GUI から作れるようになった（マインドマップは 2026-11-29 の D2）。描画は Obsidian 標準に任せる（1.15 以降は標準が Pele なので、Pele を自分で同梱しない）。
   - 直す：このプラグインが GUI で作った ```mermaid ブロックを、GUI のモーダルで開き直して直せる（既存ブロックの GUI 編集。このプラグインが作ったブロックだけ。2026-11-29 の開発マスター決定）。
   - 貯めて使い回す：ノートの中の ```mermaid ブロックを、別ノート（部品ノート）に切り出し、元の場所は部品ノートへの埋め込みに置き換える。部品ノートの一覧から、カーソル位置に埋め込みを挿入できる。
-- **0.2.0（次）**：Canvas への移植、図の種類と記法を増やす。中身は「マイルストーン」の 0.2.0 の表。2026-11-29 の開発マスター決定：Canvas → Excalidraw の順。
-- **後回し（時期未定）**：Excalidraw への移植、図の一部の切り取り、AI ファースト（会話で作る）。
+- **0.2.0（次）**：Canvas と Excalidraw への移植、図の種類と記法を増やす。中身は「マイルストーン」の 0.2.0 の表。2026-11-29 の開発マスター決定：Canvas → Excalidraw の順。Excalidraw は後回しから 0.2.0 に入れた（2026-11-29 の開発マスター決定）。
+- **後回し（時期未定）**：図の一部の切り取り、AI ファースト（会話で作る）。
 
 MVP に「書く」と「貯めて使い回す」の両方を入れるのは、差別化が「貯めて使い回す」にあり、書くだけでは obsidian-mermaid-gui と同じになるから。
 
@@ -214,13 +214,21 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 ## 受入条件（0.2.0）
 
-- **Send Mermaid block to canvas**（ID `send-to-canvas`。PR #21）。部品一覧（`Insert Mermaid block from library`）で Shift+Enter（Shift+クリック）でも送れる（2026-11-29 の開発マスター決定：Canvas の既定は file ノード）
+- **Send Mermaid block to canvas**（ID `send-to-canvas`。PR #21）。部品一覧（`Insert Mermaid block from library`）で部品を選んだ後の「Send to canvas」でも送れる（2026-11-29 の開発マスター決定：Canvas の既定は file ノード。PR #21 の Shift+Enter は見つけにくいので、Excalidraw の PR で選んだ後の選択に替えた）
   1. ノートの GUI 製ブロック（部品でない）にカーソルを置いて実行すると、名前を聞かれる（切り出しと同じモーダル）。送り先で「New canvas next to this note」、形で「File node」を選ぶと、ノートと同じフォルダに `<ノート名>.canvas`（あれば番号を付ける）ができ、部品ノートを指す file ノードが 1 つ入り、元のノートのブロックは `![[部品]]` に置き換わる。Canvas を開くと図が描かれる。
   2. 部品フォルダの中のノートのブロックにカーソルを置いて実行すると、名前は聞かれず、送り先の選択から始まる。
-  3. 部品一覧から Shift+Enter で送り、既存の `.canvas` を選ぶと、file ノードが既存のノード全体を囲む矩形の右隣（`maxX + 40`、上の辺をそろえる。ノードが無ければ原点。大きさ 400×300）に足され、既存のノード・辺・知らないキーは変わらない。
+  3. 部品一覧で部品を選び「Send to canvas」で送り、既存の `.canvas` を選ぶと、file ノードが既存のノード全体を囲む矩形の右隣（`maxX + 40`、上の辺をそろえる。ノードが無ければ原点。大きさ 400×300）に足され、既存のノード・辺・知らないキーは変わらない。
   4. 形で「Text node」を選ぶと、text ノードに ```mermaid ブロックの写しが入り、「This is a copy. Editing the part will not update it.」と知らせる。部品ノートを直すと、file ノードの図は変わり、text ノードは変わらない。
   5. Canvas が開いていれば、開いている画面（view の内部 API）にノードが現れ、view が保存する。開いていなければ `.canvas` の JSON（JSON Canvas 1.0）を `vault.process` で読み・足し・書く。読めない JSON（壊れた JSON・`nodes` か `edges` が配列でない・必須のキーが欠けたノード）には何も書かずに知らせる。
   6. ブロックの外・入れ子（引用・コールアウト・リスト項目）・閉じていないブロックでは、切り出しと同じ理由を知らせ（動詞は send it to a canvas）、ノートも Canvas も変わらない。送り先や形の選択を閉じたら何も置かない。切り出しまで済んでいれば、切り出しは残る（部品が貯まる側に倒す）。
+- **Send Mermaid block to Excalidraw**（ID `send-to-excalidraw`。PR #N）。部品一覧で部品を選んだ後の「Send to Excalidraw」でも送れる。入口・切り出し・送り先の選び方・Notice は Canvas と同じ形（2026-11-29 の開発マスター決定）。Excalidraw（`obsidian-excalidraw-plugin`）と Excalidraw Extras（`excalidraw-extras`）は実行時に有無を見て、無ければインストールも通信もせずに知らせて止める。呼ぶのは ExcalidrawAutomate だけ（Extras を直接呼ばない）。形の既定は図形（仮。オーナーの答え待ち。`src/core/excalidraw.ts` の `DEFAULT_EXCALIDRAW_PLACEMENT` の 1 つで決まる）
+  1. Excalidraw か Extras が無い Vault で実行すると、足りない物を Notice で知らせて止まり、ノートと Vault は変わらない（有無を先に見るので、部品でないブロックも切り出さない）。部品一覧から送るときも同じ。
+  2. ノートの GUI 製ブロック（部品でない）で実行すると、名前を聞かれ（題は Send Mermaid block to Excalidraw）、送り先で「New drawing next to this note」、形で既定（先頭に出る）を選ぶと、ノートと同じフォルダに `<ノート名>.excalidraw.md`（あれば番号を付ける）ができて新しいタブで開き、要素が入り、元のノートのブロックは `![[部品]]` に置き換わる。
+  3. 形で「Shapes」を選ぶと、`addMermaid` の結果をそのまま置く。フローチャートは矩形・菱形・矢印・文字の要素（要素数 > 1）になり、「Added to <図面>.」と「This is a copy. Editing the part will not update it.」を知らせる。部品を直しても図面は変わらない。
+  4. 形で「Embed」を選ぶと、部品ノートを指す `embeddable` 要素が 1 つ入る（枠は 460×480。左右の向きのフローチャート・ガント・タイムラインは 640×360。図に合わせて自動では縮まない）。部品を直すと、開いたままの図面の中で描き直される。
+  5. 図形にならない種類（マインドマップ・円グラフなど。図形になるのは 8 種）を「Shapes」で置くと `image` 1 つになり、写しの文の代わりに「This kind of diagram was placed as an image, so editing the part will not update it. To keep it in sync, choose Embed instead.」を知らせる。プラグインは種類で分岐しない。
+  6. 置く位置は既存の要素全体を囲む矩形の右隣（`maxX + 40`、上の辺をそろえる。要素が無ければ原点）。開いていない図面を選ぶと新しいタブで開いてから置き、既存の要素は変わらない。開いている図面を選ぶと（一覧の先頭に `(open)` で出る）そのタブを前に出し、その画面に現れる。置いた後は置いた要素が見える所まで動かす。
+  7. 送り先や形の選択を閉じたら図面は変わらない（新しい図面も作らない）。切り出しまで済んでいれば、切り出しは残る（Canvas と同じ）。
 
 ## マイルストーン
 
@@ -228,13 +236,13 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 | --- | --- | --- |
 | 0.1.0（`npm version` を打たずに 0.1.0 のまま出す。2026-11-29 の開発マスター決定。手順は `docs/harness.md` の「リリース手順」） | GUI で 4 種の図（フローチャート・シーケンス図・状態遷移図・マインドマップ）を作って挿入する（2 列のモーダル。入力欄の隣に図。幅 900px 未満では 1 列で図が上。低いウィンドウでのふるまいは「受入条件」の Insert の項と README の「分かっている制限」。PR #8・#14・#18・#19）。このプラグインが作ったブロックを GUI で開き直して直す。ブロックを部品ノートに切り出す。部品ノートの一覧から埋め込む。Obsidian 1.15.0 以上 | オーナーが部品ノートの保存形式を決めている（置き場と名前は 2026-11-28 の本人決定。普通の Markdown ノートにすることは、下の「オーナーに聞きたいこと」に残る）。部品ノートの埋め込みで Mermaid が描かれることを実機で確かめてある（PR #3。`e2e/specs/embed-render.spec.ts` が CI の実機 E2E で回る。CI の Obsidian は 1.15.1 に固定）。`npm run check` と実機 E2E が PASS。オーナーが `test-vault/` で確認手順（`docs/harness.md` の「0.1.0 の確認（10 分）」）を通した |
 | 0.2.0 | 下の表 | `npm run check` と実機 E2E が PASS |
-| 後回し | Excalidraw への移植、図の一部の切り取り、AI ファースト | 着手する前に範囲を決め直す |
+| 後回し | 図の一部の切り取り、AI ファースト | 着手する前に範囲を決め直す |
 
 0.2.0 に残す物（2026-11-29 に開発マスターが並べた候補。入れるかと順番は、それぞれのチケットで決める。記法の細部は「Pele に広げる余地を残す設計」の候補の一覧。そこにあって下の表に無い物（`autonumber`・fork／join・状態遷移図の `note`・マインドマップのクラスと Markdown 文字列）は、入れる版をまだ決めていない）：
 
 | 分け | 中身 |
 | --- | --- |
-| 移植 | Canvas への移植（`.canvas` にノードとして置く）。Canvas（PR #21） |
+| 移植 | Canvas への移植（`.canvas` にノードとして置く）。Canvas（PR #21）。Excalidraw への移植（図形か部品ノートの埋め込みとして置く）。Excalidraw（PR #N） |
 | 図の種類の追加 | ER 図・クラス図・ガント・タイムライン・円グラフ・象限チャート |
 | シーケンス図の記法 | activation、`Note`、`loop`／`alt`／`opt`／`par` の囲み |
 | 状態遷移図の記法 | 複合状態（`state X { … }`） |
@@ -252,6 +260,8 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 - obsidian-mermaid-gui と同じ「全図種の GUI 編集」を MVP で追いかけない。
 - 手書きの Mermaid の全文解析は 0.1.0 ではしない（GUI で開き直せるのは、このプラグインが作ったブロックだけ）。
 - Canvas で直した物を部品に戻す逆向きは 0.2.0 ではしない（2026-11-29 の開発マスター決定）。
+- Excalidraw で直した物（図形・埋め込み）を部品に戻す逆向きはしない（2026-11-29 の開発マスター決定）。
+- Excalidraw と Excalidraw Extras を、このプラグインから入れたり取りに行ったりしない（無ければ知らせて止めるだけ）。
 
 ## 未確認（0.1.0 の後に確かめる）
 

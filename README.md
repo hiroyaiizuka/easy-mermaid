@@ -27,8 +27,9 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | **Insert Mermaid diagram** | モーダルで図を組み、カーソル位置に ```mermaid ブロックを入れます。図の種類は Flowchart・Sequence diagram・State diagram・Mind map の 4 種。開いた直後から種類ごとの小さな見本が入っていて、それを直して作れます（見本のままなら、種類を替えると確認なしでその種類の見本に替わります）。ノードの欄の見出し（フローチャートでは Nodes、ほかの種類では Participants・States・Topics）の横の「Clear」で空から始められます（手を入れた図を消すときは確かめます）。左でノードや矢印を足すと、右の図がすぐ描き直されます（幅 900px 未満のウィンドウでは、図が入力欄の上に出ます。低いウィンドウでのふるまいは「分かっている制限」）。書かれるコードは「Mermaid code」を開くと読めます。 |
 | **Edit Mermaid block in GUI** | カーソルのある ```mermaid ブロックを、同じモーダルで開き直して直します。「Save」でそのブロックだけが置き換わります。開けるのは、このプラグインが書く形のままのブロックだけです（手で書き換えると、記号の書き方が 1 つ違うだけでも開けなくなることがあります）。手書きのブロックは開かず、そう知らせます。 |
 | **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（設定「Parts folder」のフォルダの `<名前>.md`。既定は `Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（同じ名前のノートがほかに無ければ `![[<名前>]]`。リンクの形は Obsidian の「ファイルとリンク」の設定に従います）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
-| **Insert Mermaid block from library** | 部品ノートの一覧から選んで、カーソル位置に埋め込みを入れます。一覧は新しく更新した順です。Shift+Enter（Shift+クリック）で選ぶと、ノートに入れずに Canvas に送ります（下の Send Mermaid block to canvas と同じ選択に進みます）。 |
+| **Insert Mermaid block from library** | 部品ノートの一覧（新しく更新した順）から部品を選ぶと、続けて何をするかを選べます。「Insert here」でカーソル位置に埋め込みを入れ、「Send to canvas」「Send to Excalidraw」で下の 2 つのコマンドと同じ選択に進みます。 |
 | **Send Mermaid block to canvas** | カーソルのある ```mermaid ブロックを Canvas に置きます。送り先は開いている Canvas・Vault の `.canvas`・「New canvas next to this note」（ノートの隣に `<ノート名>.canvas`）から選び、既存のノードの右隣に置きます。既定は部品ノートを指す File node で、部品を直すと Canvas の図も変わります（部品でないブロックは、先に部品ノートに切り出します）。Text node を選ぶと Mermaid の写しを置きます（部品を直しても変わりません）。 |
+| **Send Mermaid block to Excalidraw** | カーソルのある ```mermaid ブロックを Excalidraw の図面に置きます。[Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要があります（無ければ何も変えずにそう知らせます）。送り先は開いている図面・Vault の図面・「New drawing next to this note」（ノートの隣に `<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置きます。Shapes は Excalidraw の図形にして置き、手で直せますが写しです（部品を直しても変わりません。マインドマップなど一部の種類は画像 1 枚になります）。Embed は部品ノートの埋め込みで、部品を直すと図面の中の図も変わります。 |
 
 ## 設定
 

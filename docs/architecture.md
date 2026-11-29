@@ -8,16 +8,18 @@ src/
 ├─ settings.ts                設定（宣言型）
 ├─ preview.ts                 描画の口。Mermaid テキストを要素に描く（MVP は MarkdownRenderer）
 ├─ editor-structure.ts        エディタ（CodeMirror 6）の構文木から行ごとの印を取り出す。引用の中身の解析し直しと、モーダルを開いている間のカーソル位置の追跡（枠は main.ts が registerEditorExtension で入れる）
-├─ parts.ts                   部品ノートへの切り出しと、一覧からの埋め込みの挿入（Vault とエディタを触るのはここ）
+├─ parts.ts                   部品ノートへの切り出し、一覧から選んだ部品の行き先（Insert here／送る）、カーソルのブロックを部品にして送る口（`withPartAtCursor`。Vault とエディタを触るのはここ）
 ├─ edit-block.ts              カーソルのブロックを読み取ってモーダルで開き直し、「Save」で確かめ直してから置き換える
 ├─ send-to-canvas.ts          ブロックか部品を Canvas に送る流れ（部品でなければ先に切り出す → 送り先 → ノードの形 → 置く）
+├─ send-to-excalidraw.ts      ブロックか部品を Excalidraw に送る流れ（Excalidraw と Extras の有無 → 部品でなければ先に切り出す → 送り先 → 形 → 図面を開く → 置く）
+├─ excalidraw.ts              Excalidraw の境界。型の無い ExcalidrawAutomate のうち使う呼び出しだけを型にして包む（有無の判定・図面の一覧・ノートの隣の新しい図面・開いて読み込みを待つ・図形か埋め込みで置く）
 ├─ canvas.ts                  Canvas の境界。送り先の一覧、ノートの隣の新しい Canvas、開いていれば view の内部 API・無ければ JSON で置く判定（1 か所）
 ├─ ui/
 │  ├─ insert-diagram-modal.ts 図を組み立てて挿入するモーダル。定義を読んで部品を並べる。既にあるブロックを開き直す編集モード（「Save」）も持つ
 │  ├─ discard-confirm-modal.ts 触った図を消す操作（種類を替える・Clear）の前に確かめる、重ねたモーダル
 │  ├─ part-name-modal.ts      切り出す部品ノートの名前を聞くモーダル
-│  ├─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）。Shift+Enter で Canvas に送る
-│  └─ pick-modal.ts           並べた物から 1 つ選ぶ一覧（送り先の Canvas と、置くノードの形）
+│  ├─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）。選ぶと行き先（Insert here／Send to canvas／Send to Excalidraw）の選択に進む
+│  └─ pick-modal.ts           並べた物から 1 つ選ぶ一覧（部品の行き先、送り先の Canvas・図面、置く形）
 └─ core/                      Obsidian に依存しない処理（単体テストの主な対象）
    ├─ diagram.ts              定義の型（DiagramDefinition）と中間の形（Diagram）
    ├─ diagrams/               図の種類の定義（flowchart.ts・sequence.ts・state.ts・mindmap.ts）と、その一覧（index.ts）。共通の向き（directions.ts。設定の選択肢にも使う）と、形・辺の書式の組み立て（pattern.ts）
@@ -30,7 +32,9 @@ src/
    ├─ embed.ts                埋め込みを入れる場所と文字列（insertion.ts に、隣の行と空行で離す処理を足す）
    ├─ mermaid-block.ts        構造の事実とカーソルの行 → 最上位の ```mermaid ブロックの範囲か、切り出せない理由。部品ノートの本文
    ├─ part-name.ts            部品ノートの名前（使えない文字の置き換え・予約名・NFC・バイト数・同じ名前・既定の名前）
-   ├─ canvas-json.ts          `.canvas`（JSON Canvas 1.0）の読み取りと検査、置く位置（既存のノードの右隣）、16 桁の id、file / text ノード、新しい Canvas の名前
+   ├─ canvas-json.ts          `.canvas`（JSON Canvas 1.0）の読み取りと検査、置く位置（既存のノードの右隣）、16 桁の id、file / text ノード
+   ├─ excalidraw.ts           Excalidraw に置く形の既定（`DEFAULT_EXCALIDRAW_PLACEMENT`）、置く位置、埋め込みの枠の大きさ、有無の判定の文、置いた後の Notice の文
+   ├─ file-name.ts            ノートの隣に作るファイルの名前（`.canvas`・`.excalidraw.md`。番号・バイト数）
    └─ sample.ts               見本の図を作る（見本の中身は各定義の `sample()`）・今の図が見本のままか（消すときに確かめるかを決める）・次のノードの番号
 ```
 
@@ -59,3 +63,5 @@ src/
 - 2026-11-29 線（Links）の行を 2 段にした。1 段目に始点と終点（列の幅を半分ずつ）、2 段目に線の種類とラベル、右端にゴミ箱（`.setting-item-control` を grid にし、各部品に `easy-mermaid-link-from` などの class を付けて置き場を決める。部品は見た目の順（始点・終点・種類・ラベル）に足すので、Tab の順も見た目と同じ。E2E は位置でなく class で引く）。理由：1 段に 4 つ並べると、始点と終点が「Do so…」と切れて、どこからどこへの線か読めなかった（PR #18 のスクリーンショット 01、開発マスターの依頼）。「Do something」程度（12 文字）なら 2 列（1280×800・1000×480）でも 1 列（760×480）でも切れない（`sample-diagram.spec.ts`）。もっと長い名前は省略記号で切れるが、開いた選択肢は切れない。崩れる条件：左の列が今より狭くなったとき（`grid-template-columns` の `minmax(380px, 2fr)` を下げるなど）。
 - （2026-11-29 の開発マスター決定）手元で起動を許す環境変数の名前を `PLUGIN_E2E_ALLOW_LOCAL`（PR #15）から `PLUGIN_E2E_ALLOW_LOCAL_DISPLAY` に変えた。理由：先にマージされた兄弟の IssueTree（PR #7）と同じ名前にし、型（obsidian-plugin-harness）へ戻すときに 1 つの名前で済むようにする。古い名前はリリースしておらず数時間しか使っていないので、読み替えは置かない（付けても拒否されるだけで、安全な側に倒れる）。関数の名前と置き場（こちらは `planLaunch`・`assertLocalRunAllowed`、IssueTree は `buildLaunchSpec`・`assertMayOpenWindows`）はまだ違い、型へ移すときにそろえる。崩れる条件：IssueTree か型が名前をまた変えたとき（2 つのリポの名前は手でそろえていて、食い違ってもテストは落ちない）。
 - 2026-11-29（開発マスター決定）Canvas に送るときの既定は file ノード（部品ノートを指すので、元を直すと追いつく）。部品でないブロックは先に切り出してから置く（今の切り出しの関数を使う）。text ノード（```mermaid の写し）は 2 つ目の選択肢で、置いたら写しだと知らせる。Canvas が開いていて読み込まれていれば view の内部 API（`canvas.createFileNode`／`createTextNode`。1.15.1 では `pos` が左上、`save` で view が保存する）で置き、ファイルを直接書かない（未保存の状態と食い違うため）。開いていなければ `vault.process` で JSON を読み・足し・書く。開いているのに内部 API が無ければ、閉じてから、と知らせて何もしない。判定は `src/canvas.ts` の 1 か所。置く位置と大きさは両方の道で同じ純粋関数（`canvas-json.ts`）。Canvas で直した物を部品に戻す逆向きはしない。崩れる条件：Obsidian が Canvas の内部 API の名前か引数を変えたとき（`send-to-canvas.spec.ts` の開いている Canvas のケースが落ちる。そのときは JSON だけに倒す）。
+- 2026-11-29（開発マスター決定）Excalidraw への移植は、Excalidraw の ExcalidrawAutomate（`window.ExcalidrawAutomate`）経由だけで行う。図形は `addMermaid`、埋め込みは `addEmbeddable`、図面は `create`。Mermaid の変換を持つ Excalidraw Extras は呼び出し元のスタックを見る（`verifyCaller`）ので、Extras を直接呼ばない。型が無いので、使う呼び出しだけを `src/excalidraw.ts` で型にし、実行時に関数がそろっているかを見る（そろっていなければ Excalidraw が無いのと同じに知らせる）。依存は足さない。Excalidraw と Extras の有無は実行のたびに見て、無ければ何も変えずに知らせる（部品でないブロックの切り出しよりも先に見る。入れていない人に部品だけが残らないように）。インストールも通信もしない。理由：Excalidraw の図面の形式（`.excalidraw.md` の中の圧縮した JSON）を自分で書かず、Excalidraw の版の違いを Excalidraw 自身に任せる。縛り：Excalidraw 2.29.4 の `addMermaid` は Extras の Mermaid 部品の版 3.6.0 ちょうどしか受けない（`checkVersion("mermaid")`）ので、図形は Excalidraw と Extras の組み合わせの版に縛られる（CI は Excalidraw 2.29.4・Extras 0.2.1 に固定）。新しい図面は `create` の `exactPath`（2.29.4 のソースにあり、公開の `.d.ts` には無い）でノートの隣に作り、知らない版でも同じ所に作れるよう `filename` と `foldername` も渡す。要素を足すのは、view の `isLoaded`（ファイルを読み終えた印）が true になってから（読み込みの途中で足すと、読み込みが上書きする）。形の既定は図形（写し）で、オーナーの答え待ちの仮の決定。`DEFAULT_EXCALIDRAW_PLACEMENT` の 1 つで決まり、埋め込みに変えるならそれと受入条件 2 の期待値だけを直す。崩れる条件：Excalidraw が ExcalidrawAutomate の呼び出し（`addMermaid`・`addEmbeddable`・`create`）の形を変えたとき、または Extras の Mermaid 部品の版が上がって 2.29.4 が受けなくなったとき（`addMermaid` が失敗の文を返し、Notice で知らせる）。
+- 2026-11-29（開発マスター決定）部品一覧の操作を、部品を選んだ後に行き先（Insert here／Send to canvas／Send to Excalidraw）を選ぶ 2 段にした。PR #21 の Shift+Enter／Shift+クリックは見つけにくいので消した。Enter とクリックは行き先の選択を開き、その先頭が Insert here（Enter 2 回で今までの挿入と同じ）。カーソルの位置の追跡は、行き先の選択を閉じるまで続ける（`PartLibraryModal` は部品を選んで閉じたかを `onClosed` に渡す。Obsidian は選んだときも選んだ処理の前に一覧を閉じるため）。Canvas と Excalidraw の「カーソルのブロックを部品にして送る」入口は `withPartAtCursor`（`parts.ts`）の 1 つにした。
