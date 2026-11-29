@@ -4,7 +4,7 @@ import path from "node:path"
  * Setting this to "1" lets the suite start Obsidian on macOS or Windows. Off
  * by default: there the test Obsidian opens a window on someone's screen.
  */
-export const ALLOW_LOCAL_ENV = "PLUGIN_E2E_ALLOW_LOCAL"
+export const ALLOW_LOCAL_DISPLAY_ENV = "PLUGIN_E2E_ALLOW_LOCAL_DISPLAY"
 
 export interface LaunchInput {
   /** Obsidian's --user-data-dir: the config folder of this run only. */
@@ -39,11 +39,11 @@ export interface LaunchPlan {
  */
 export function assertLocalRunAllowed(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): void {
   if (platform !== "darwin" && platform !== "win32") return
-  if (env[ALLOW_LOCAL_ENV] === "1") return
+  if (env[ALLOW_LOCAL_DISPLAY_ENV] === "1") return
   throw new Error(
     `The E2E suite does not start Obsidian on ${platform}: its window would land on the screen ` +
       "of whoever is using this machine. Push the branch and read the CI (Linux) result instead. " +
-      `${ALLOW_LOCAL_ENV}=1 lifts only this guard, and only for use while nobody is using this machine; ` +
+      `${ALLOW_LOCAL_DISPLAY_ENV}=1 lifts only this guard, and only for use while nobody is using this machine; ` +
       "the suite itself still needs the pinned Linux x64 AppImage.",
   )
 }

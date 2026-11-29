@@ -36,7 +36,7 @@ for a run that failed or was skipped; say which tests failed and why.
   deleted it on quit, which cut the owner's own Obsidian off from its CLI (and
   the bot that uses it), and the test window covered the owner's screen.
 - `e2e/obsidian/launch-plan.ts` (`planLaunch`) enforces this. On `darwin` and
-  `win32` it refuses to start Obsidian unless `PLUGIN_E2E_ALLOW_LOCAL=1` is
+  `win32` it refuses to start Obsidian unless `PLUGIN_E2E_ALLOW_LOCAL_DISPLAY=1` is
   set; set it only on a machine nobody is using. `global-setup.ts` checks the
   same thing before building. The variable lifts only that guard: the suite
   still needs the pinned Linux x64 AppImage. A Linux desktop or WSLg is not
