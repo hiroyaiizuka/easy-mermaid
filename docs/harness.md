@@ -28,7 +28,7 @@
 | --- | --- |
 | `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く。起動した Obsidian の中から見た HOME（`process.env.HOME` と `os.homedir()`）が専用の HOME で、ランナーの HOME と違う |
 | `insert-diagram.spec.ts` | `Insert Mermaid diagram`：見本を「Clear」で消してから 4 種（フローチャート、「Direction」の行が無いシーケンス図、始点・終点の `[*]` がある状態遷移図、話題の木のマインドマップ）をモーダルで組むと、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。マインドマップの話題を消すと下の話題ごと消える。ノードが 0 個なら挿入できない。触った図で種類を替えると確認が出る。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。高さ 560px 未満（1000×480・1000×420・760×480・760×420）では、入力欄を上から下までスクロールしても、コードを開いても、図と Insert が画面の中で隠れず、図の枠は 120px 以上、入力欄は 1 行以上見え、モーダルとその中身ははみ出さない。10 ノードの縦の図も、枠の中でスクロールせずに収まる。挿入の位置：リスト項目の中ならリストを続け、コードブロック・frontmatter などの中ならその後ろ（コールアウトの中ならコールアウトに残す）、開いている間にノートが変わっても同じ段落の後ろ、カーソルが閉じない HTML の要素の中にあって、その上の、カーソルから離れた所に入れたら Notice で知らせる。キャンセル・Esc・× で閉じるとノートは変わらない。エディタが無いとコマンドは出ない |
-| `sample-diagram.spec.ts` | ウィンドウ 1280×800 で `Insert Mermaid diagram` を開くと、4 種（フローチャートは開いた直後、ほかは触らずに種類を替えた直後。確認は出ない）それぞれの見本がラベルの欄に入り、プレビューに見本の図（ラベルの文字）が出る。開いた直後と編集モードで、題・最初の行（Diagram type）・そのドロップダウンのフォーカスの枠（3px）がモーダルと左の列のスクロール枠の内側にあり、欠けない（`scrollTop` は 0）。見本のまま Insert すると見本のブロックが入り、閲覧モードで描かれる。向きだけ変えた見本も確認なしで替わり、向きを引き継ぐ。ラベルを 1 つ変えてから替えると確認が出て、元に戻せば出ない。見本のままの「Clear」は確認なしで空になり（触った図では確認が出て、Keep editing なら残る）、プレビューは「Add a node to see a preview.」、Insert と Clear は押せず、次のノードは `Node 1`。スクリーンショットを `e2e-results/screenshots/`（01〜07）に撮り、CI は緑のときもスクリーンショットだけを `e2e-results` の artifact に上げる（落ちたときは今までどおり `e2e-results/` 全体） |
+| `sample-diagram.spec.ts` | ウィンドウ 1280×800 で `Insert Mermaid diagram` を開くと、4 種（フローチャートは開いた直後、ほかは触らずに種類を替えた直後。確認は出ない）それぞれの見本がラベルの欄に入り、プレビューに見本の図（ラベルの文字）が出る。開いた直後と編集モードで、題・最初の行（Diagram type）・そのドロップダウンのフォーカスの枠（3px）がモーダルと左の列のスクロール枠の内側にあり、欠けない（`scrollTop` は 0）。見本のまま Insert すると見本のブロックが入り、閲覧モードで描かれる。向きだけ変えた見本も確認なしで替わり、向きを引き継ぐ。ラベルを 1 つ変えてから替えると確認が出て、元に戻せば出ない。見本のままの「Clear」は確認なしで空になり（触った図では確認が出て、Keep editing なら残る）、プレビューは「Add a node to see a preview.」、Insert と Clear は押せず、次のノードは `Node 1`。1280×800・1000×480・760×480 で、見本の線の行の始点と終点（Start・Do something・Done）が省略記号なしで収まる（表示の文字の幅 ≦ ドロップダウンの中の幅）。スクリーンショットを `e2e-results/screenshots/`（01〜08）に撮り、CI は緑のときもスクリーンショットだけを `e2e-results` の artifact に上げる（落ちたときは今までどおり `e2e-results/` 全体） |
 | `edit-block.spec.ts` | `Edit Mermaid block in GUI`：GUI で挿入したフローチャートと、GUI が書く形の 4 種のブロックを開き直すと、モーダルが同じ中身（種類・ラベル・畳んだコード）で開き、プレビューに同じ図が出る。ラベルを変えて「Save」すると、そのブロックだけが置き換わり（前後の文は不変）、閲覧モードで描かれる。キャンセル・Esc・× ではノートは変わらない。手書きのブロック・手で 1 行足したブロック・ブロックの外・引用の中・閉じていないブロックでは、ノートを変えずに理由を知らせる。開いている間にブロックが変わったら（消されたときも）、置き換えずに知らせる。上に行が足されても同じブロックに保存する。`~~~` のフェンス・空行・フェンスの行・閉じるフェンスの上のカーソルを保つ |
 | `parts.spec.ts` | `Extract Mermaid block to note`：カーソルのある ```mermaid ブロックが、入力した名前の `Mermaid/<名前>.md`（本文はブロックだけ）になり、元の場所が `![[<名前>]]` に置き換わって、閲覧モードの埋め込みの中に図が描かれる。既定の名前は最初のノードのラベル。ブロックの外・コールアウトの中のブロック・`%%` コメントの中の例では、理由の Notice を出してノートを変えない。同じ名前（大文字と小文字は区別しない）の部品ノートがあれば上書きせずに聞き直す。`Insert Mermaid block from library`：一覧から選ぶとカーソル位置に埋め込みが独立した段落として入り、描かれる。部品ノートを直すと埋め込み先の図が変わる。閉じない HTML の要素の中から離れた所に入れたら、どこに入れたかを Notice で知らせる。部品が 0 件なら空の一覧を出し、何も入れない |
 | `markdown-tokens.spec.ts` | 構造の読み取りの単体テスト（`tests/` の note-structure・insertion-notice・mermaid-block。挿入位置とブロックの検出）が使う、Obsidian の Markdown パーサーの印の記録（`tests/obsidian-tokens.ts`）が、固定した Obsidian でも同じか。落ちたらログに新しい記録が出る |
@@ -40,8 +40,8 @@
 
 この節と次の「0.1.0 の確認」は、オーナーが自分の Obsidian で、自分の手で行う物。エージェントはこの手順で Obsidian を起動・操作せず、オーナーの Obsidian・HOME・CLI のソケットに触れない（AGENTS.md の「このプラグインで絶対に守ること」の「オーナーの Obsidian（CLI のソケット `~/.obsidian-cli.sock`・画面・Vault・設定・HOME）に触れない」）。エージェントの確かめは、上の実機 E2E（CI）で行う。手で試した結果は、実機 E2E の PASS には数えない。
 
-1. `test-vault/` を Obsidian で開く（git 管理外。本番の Vault は使わない）。
-2. `mkdir -p <test-vault>/.obsidian/plugins/easy-mermaid` でフォルダを作り、`.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/easy-mermaid` を書く（フォルダが無いと `npm run dev` が止まる）。
+1. `mkdir -p <test-vault>/.obsidian/plugins/easy-mermaid` でフォルダを作り、`.env` に `OBSIDIAN_PLUGIN_DIR=<test-vault>/.obsidian/plugins/easy-mermaid` を書く（フォルダが無いと `npm run dev` が止まる）。
+2. `test-vault/` を Obsidian で開く（git 管理外。本番の Vault は使わない）。
 3. `npm run dev` を回したまま編集する。保存のたびに 3 ファイルがそこへ書き出される。
 
 ### 0.1.0 の確認（10 分）
@@ -73,7 +73,7 @@
 
 5. 新しいノートを作り、本文に 1 行だけ何か書いて、その次の行にカーソルを置く。
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
-   - 見える物：題は Insert Mermaid diagram。開いた直後から、フローチャートの見本（Start → Do something → Done）が左の入力欄に入り、右に図が描かれている。左の列のいちばん上の「Diagram type」の行が欠けずに見える。「Nodes」の見出しの横に「Clear」がある。幅が狭いウィンドウでは、図は入力欄の上に出る。
+   - 見える物：題は Insert Mermaid diagram。開いた直後から、フローチャートの見本（Start → Do something → Done）が左の入力欄に入り、右に図が描かれている。左の列のいちばん上の「Diagram type」の行が欠けずに見える。「Nodes」の見出しの横に「Clear」がある。Links の行は 2 段（1 段目に始点と終点、2 段目に線の種類とラベル）で、始点と終点のノード名（Start・Do something・Done）が「…」で切れずに読める。幅が狭いウィンドウでは、図は入力欄の上に出る。
 7. 見本を直す。「Do something」のラベルを Decide? に、形を Diamond に替える。Decide?→Done の矢印のラベルに yes と入れる。
    - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない（ふつうの大きさのウィンドウで。極端に低いときのふるまいは README の「分かっている制限」）。
 8. Direction を Left to right に替える。
@@ -125,7 +125,7 @@
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
 - 最初に `git fetch origin` で origin/main を最新にする。
-- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。この SHA を「控えた SHA」として下の手順で使う。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭に打つ。進んだ分が配布物に効く所（`src/`・`styles.css`・`manifest.json`・`package.json` と `package-lock.json` の依存・`esbuild.config.mjs`）を変えていれば、新しい先頭で確認をやり直してから打つ。文書だけの変更なら、やり直すかは本人が決める。
+- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。この SHA を「控えた SHA」として下の手順で使う。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭に打つ。進んだ分が配布物に効く所（`src/`・`styles.css`・`manifest.json`・`package.json` と `package-lock.json` の依存・`esbuild.config.mjs`・`tsconfig.json`）を変えていれば、新しい先頭で確認をやり直してから打つ。文書だけの変更なら、やり直すかは本人が決める。
 - その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、手で Check を回す（`workflow_dispatch`）と、先頭の SHA の push の実行も止まる。cancelled なら `gh run rerun <run-id>` で回し直す。
 - 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：plugin ID（`manifest.json` の `id` = `easy-mermaid`）、コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
 

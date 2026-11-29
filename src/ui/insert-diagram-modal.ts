@@ -377,6 +377,8 @@ export class InsertDiagramModal extends Modal {
 			new Setting(this.linksEl)
 				.setClass('easy-mermaid-link')
 				.addDropdown((dropdown) => dropdown
+					.then((d) => d.selectEl.addClass('easy-mermaid-link-from'))
+					.then((d) => d.selectEl.setAttribute('aria-label', 'From'))
 					.addOptions(fromOptions)
 					.setValue(link.from)
 					.onChange((from) => {
@@ -384,20 +386,25 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
-					.addOptions(choiceOptions(graph.links))
-					.setValue(link.style)
-					.onChange((style) => {
-						link.style = style;
-						this.changed();
-					}))
-				.addDropdown((dropdown) => dropdown
+					.then((d) => d.selectEl.addClass('easy-mermaid-link-to'))
+					.then((d) => d.selectEl.setAttribute('aria-label', 'To'))
 					.addOptions(toOptions)
 					.setValue(link.to)
 					.onChange((to) => {
 						link.to = to;
 						this.changed();
 					}))
+				.addDropdown((dropdown) => dropdown
+					.then((d) => d.selectEl.addClass('easy-mermaid-link-style'))
+					.then((d) => d.selectEl.setAttribute('aria-label', 'Link style'))
+					.addOptions(choiceOptions(graph.links))
+					.setValue(link.style)
+					.onChange((style) => {
+						link.style = style;
+						this.changed();
+					}))
 				.addText((text) => text
+					.then((t) => t.inputEl.addClass('easy-mermaid-link-label'))
 					.setPlaceholder('Label')
 					.setValue(link.label)
 					.onChange((label) => {
@@ -405,6 +412,7 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addExtraButton((button) => button
+					.then((b) => b.extraSettingsEl.addClass('easy-mermaid-link-remove'))
 					.setIcon('trash')
 					.setTooltip(`Remove ${graph.terms.link}`)
 					.onClick(() => {
