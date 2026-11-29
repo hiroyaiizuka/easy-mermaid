@@ -151,15 +151,63 @@ body:not(.is-phone) .easy-mermaid-modal {
 	min-width: 0;
 }
 
-.easy-mermaid-modal .easy-mermaid-node input[type="text"],
-.easy-mermaid-modal .easy-mermaid-link input[type="text"],
-.easy-mermaid-modal .easy-mermaid-link select.dropdown {
+.easy-mermaid-modal .easy-mermaid-node input[type="text"] {
 	flex: 1 1 0;
+	min-width: 0;
+}
+
+/* 線の行の欄は、格子のマスの幅に収める（中身の幅で隣のマスへはみ出さない）。 */
+.easy-mermaid-modal .easy-mermaid-link input[type="text"],
+.easy-mermaid-modal .easy-mermaid-link select.dropdown:not(.is-measuring) {
+	width: 100%;
 	min-width: 0;
 }
 
 .easy-mermaid-modal .easy-mermaid-link select.dropdown {
 	text-overflow: ellipsis;
+}
+
+/*
+ * 線の行は 2 段にする。1 段目に「始点・終点」、2 段目に「線の種類・ラベル」。
+ * 1 段に 4 つ並べると、始点と終点が「Do so…」のように切れて、どこからどこへの線か読めなかった（オーナーの確認、2026-11-29）。
+ * 始点と終点には列の幅を半分ずつ渡す。さらに長い名前は省略記号で切れるが、開いた選択肢は切れない。
+ * 部品は見た目の順（始点・終点・種類・ラベル）に DOM へ足すので、Tab の順も見た目と同じ。スマートフォンでも同じ 2 段（1 段目に名前 2 つだけなので、4 つ並べるより広い）。
+ */
+.easy-mermaid-modal .easy-mermaid-link .setting-item-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+	grid-template-areas:
+		"from to remove"
+		"style label remove";
+	gap: var(--size-4-2);
+	align-items: center;
+	/* 下の見えない複製を、この行の中に留める。 */
+	position: relative;
+}
+
+.easy-mermaid-modal .easy-mermaid-link .easy-mermaid-link-from {
+	grid-area: from;
+}
+
+.easy-mermaid-modal .easy-mermaid-link .easy-mermaid-link-to {
+	grid-area: to;
+}
+
+.easy-mermaid-modal .easy-mermaid-link .easy-mermaid-link-style {
+	grid-area: style;
+}
+
+.easy-mermaid-modal .easy-mermaid-link .easy-mermaid-link-label {
+	grid-area: label;
+}
+
+.easy-mermaid-modal .easy-mermaid-link .easy-mermaid-link-remove {
+	grid-area: remove;
+}
+
+/* Obsidian が幅を測るために置く見えない複製のドロップダウンは、格子のマスを取らないようにする。 */
+.easy-mermaid-modal .easy-mermaid-link select.dropdown.is-measuring {
+	position: absolute;
 }
 
 /* マインドマップの話題の行は、親子の深さぶん字下げして木に見せる（深くても欄が潰れないよう、列の半分まで）。 */

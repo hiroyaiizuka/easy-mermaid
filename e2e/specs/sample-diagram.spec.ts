@@ -55,9 +55,9 @@ async function openNote(page: Page, body: string, cursor: { line: number; ch: nu
   )
 }
 
-async function sizeWindow(page: Page): Promise<void> {
-  await page.evaluate(({ width, height }) => window.require("@electron/remote").getCurrentWindow().setContentSize(width, height), WINDOW)
-  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([WINDOW.width, WINDOW.height])
+async function sizeWindow(page: Page, size = WINDOW): Promise<void> {
+  await page.evaluate(({ width, height }) => window.require("@electron/remote").getCurrentWindow().setContentSize(width, height), size)
+  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([size.width, size.height])
 }
 
 async function runCommand(page: Page, id: string, title: string): Promise<Locator> {
@@ -253,3 +253,44 @@ test("asks before clearing a diagram that is no longer the sample", async ({ obs
   await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
   await expect(modal.locator(".easy-mermaid-link")).toHaveCount(0)
 })
+
+// Two columns (the owner's size and a short laptop) and one column (a narrow split screen).
+for (const size of [WINDOW, { width: 1000, height: 480 }, { width: 760, height: 480 }]) {
+  test(`shows the whole names at both ends of each link at ${size.width}x${size.height}`, async ({ obsidian }) => {
+    const { page } = obsidian
+    await sizeWindow(page, size)
+    await openNote(page, "Text\n", { line: 0, ch: 0 })
+    const modal = await runCommand(page, INSERT, "Insert Mermaid diagram")
+    await expect(modal.locator(PREVIEW_SVG)).toContainText("Do something")
+    const ends = await modal.locator(".easy-mermaid-link").evaluateAll((rows) => rows.flatMap((row) =>
+      Array.from(row.querySelectorAll<HTMLSelectElement>("select.easy-mermaid-link-from:not(.is-measuring), select.easy-mermaid-link-to:not(.is-measuring)")).map((select) => {
+        const style = getComputedStyle(select)
+        const context = document.createElement("canvas").getContext("2d")
+        if (!context) throw new Error("no canvas")
+        // The `font` shorthand reads as "" when a longhand cannot be written in it, so build it from the parts.
+        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        const text = select.options[select.selectedIndex]?.text ?? ""
+        const spacing = (parseFloat(style.letterSpacing) || 0) * text.length
+        return { text, width: context.measureText(text).width + spacing, room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) }
+      })))
+    expect(ends.map((end) => end.text), "from and to of both links").toEqual(["Start", "Do something", "Do something", "Done"])
+    for (const end of ends) expect(end.width, `"${end.text}" fits without an ellipsis ${JSON.stringify(end)}`).toBeLessThanOrEqual(end.room)
+    // From and to share the first line; the link style and the label sit on the line below.
+    const row = modal.locator(".easy-mermaid-link").first()
+    const part = async (role: string) => {
+      const rect = await row.locator(`.easy-mermaid-link-${role}:not(.is-measuring)`).boundingBox()
+      if (!rect) throw new Error(`no ${role} in the link row`)
+      return rect
+    }
+    const top = async (role: string) => (await part(role)).y
+    const [from, to, remove, rowBox] = [await part("from"), await part("to"), await part("remove"), await row.boundingBox()]
+    if (!rowBox) throw new Error("the link row is not laid out")
+    expect(from.x + from.width, "from stays left of to").toBeLessThanOrEqual(to.x)
+    expect(to.x + to.width, "to stays left of the remove button").toBeLessThanOrEqual(remove.x)
+    expect(remove.x + remove.width, "the row's parts stay inside the row").toBeLessThanOrEqual(rowBox.x + rowBox.width + 1)
+    expect(await top("to"), "to is beside from").toBeCloseTo(await top("from"), 0)
+    expect(await top("style"), "the style is below the ends").toBeGreaterThan(await top("from"))
+    expect(await top("label"), "the label is beside the style").toBeCloseTo(await top("style"), 0)
+    if (size === WINDOW) await screenshot(page, "08-link-row-after.png")
+  })
+}

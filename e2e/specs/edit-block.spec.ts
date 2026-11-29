@@ -9,6 +9,7 @@ const EDIT = `${PLUGIN_ID}:edit-block`
 const INSERT = `${PLUGIN_ID}:insert-diagram`
 const NOTE = "Note.md"
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
+const LINK_TO = "select.easy-mermaid-link-to:not(.is-measuring)"
 const PREVIEW_SVG = ".easy-mermaid-preview > :not(.easy-mermaid-preview-pending) svg[aria-roledescription]"
 const NOT_MADE_BY_GUI = "This Mermaid block was not made by the GUI (or was edited by hand), so it can't be opened here."
 
@@ -86,7 +87,7 @@ test("reopens a flowchart inserted from the GUI and saves a changed label in its
     await labels(insert).last().fill(label)
   }
   await insert.getByRole("button", { name: "Add link" }).click()
-  await insert.locator(`.easy-mermaid-link ${DROPDOWN}`).nth(2).selectOption("n2")
+  await insert.locator(`.easy-mermaid-link ${LINK_TO}`).selectOption("n2")
   await insert.getByRole("button", { name: "Insert", exact: true }).click()
   await expect(insert).toHaveCount(0)
   const inserted = await editorText(page)
