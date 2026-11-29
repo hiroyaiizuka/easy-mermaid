@@ -2,11 +2,59 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+
+---
+
 Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図をレゴブロックのように貯めて使い回せるようにするプラグインです。
 
-> 開発中です。まだ利用できる機能はありません。
+- 記法を覚えなくても、形・矢印・ラベルを選ぶだけで図ができます。
+- 図を組む間、図が入力欄と並んで見えていて、変えるたびに描き直されます（幅 900px 未満のウィンドウでは図が上に出ます）。図を見ながら調整できます。
+- 作った図は部品ノートとして切り出して貯められ、別のノートに何度でも埋め込めます。部品を直すと、埋め込んだ全部の場所の図が変わります。
 
-Obsidian 1.15.0 以上が必要です。
+## 必要な物
+
+- Obsidian 1.15.0 以上。自動の実機テストで確かめているのは Linux のデスクトップ版の 1.15.1 です（macOS・Windows・1.15.0・モバイルは、まだ自動では確かめていません）。
+- 図を描くのは Obsidian 標準の Mermaid 描画です（1.15 以降は Pele）。プラグインは描画エンジンを同梱しません。
+- このプラグインのコードは通信しません。部品ノートは Vault の中の普通の Markdown ノートとして保存します。
+
+## できること
+
+コマンドパレット（Cmd/Ctrl+P）から使います。どれもノートをエディタで開いているときに出ます。
+
+| コマンド | 何をするか |
+| --- | --- |
+| **Insert Mermaid diagram** | モーダルで図を組み、カーソル位置に ```mermaid ブロックを入れます。図の種類は Flowchart・Sequence diagram・State diagram・Mind map の 4 種。開いた直後から種類ごとの小さな見本が入っていて、それを直して作れます（見本のままなら、種類を替えると確認なしでその種類の見本に替わります）。ノードの欄の見出し（フローチャートでは Nodes、ほかの種類では Participants・States・Topics）の横の「Clear」で空から始められます（手を入れた図を消すときは確かめます）。左でノードや矢印を足すと、右の図がすぐ描き直されます（幅 900px 未満のウィンドウでは、図が入力欄の上に出ます。低いウィンドウでのふるまいは「分かっている制限」）。書かれるコードは「Mermaid code」を開くと読めます。 |
+| **Edit Mermaid block in GUI** | カーソルのある ```mermaid ブロックを、同じモーダルで開き直して直します。「Save」でそのブロックだけが置き換わります。開けるのは、このプラグインが書く形のままのブロックだけです（手で書き換えると、記号の書き方が 1 つ違うだけでも開けなくなることがあります）。手書きのブロックは開かず、そう知らせます。 |
+| **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（設定「Parts folder」のフォルダの `<名前>.md`。既定は `Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（同じ名前のノートがほかに無ければ `![[<名前>]]`。リンクの形は Obsidian の「ファイルとリンク」の設定に従います）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
+| **Insert Mermaid block from library** | 部品ノートの一覧から選んで、カーソル位置に埋め込みを入れます。一覧は新しく更新した順です。 |
+
+## 設定
+
+| 設定 | 既定 | 何に効くか |
+| --- | --- | --- |
+| Default direction | Top to bottom | 向きのある図（Flowchart・State diagram）を新しく作るときの最初の向き。 |
+| Parts folder | `Mermaid` | 部品ノートを保存するフォルダ。このフォルダ（とその下のフォルダ）のノートが一覧に出ます。 |
+
+## 入れ方
+
+コミュニティプラグインの一覧に載るまでは、手で入れます。
+
+1. [GitHub Releases](https://github.com/hiroyaiizuka/easy-mermaid/releases) の最新版から `main.js`・`manifest.json`・`styles.css` をダウンロードする。
+2. Vault の `.obsidian/plugins/easy-mermaid/` フォルダを作り、3 つのファイルを置く。
+3. Obsidian の設定 → コミュニティプラグインで、制限モードがオンならオフにし（ボタンの名前は Obsidian の版で違い、「コミュニティプラグインを有効化」などと出ます）、インストール済みの一覧で Easy Mermaid を有効にする（一覧に出なければ、再読み込みのボタンを押す）。
+
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) を使っているなら、`hiroyaiizuka/easy-mermaid` を足しても入れられます。
+
+## 分かっている制限（0.1.0）
+
+- ラベルの欄は 1 行で、改行は書けません。
+- State diagram の Choice は Mermaid の記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になります。
+- 手書きの Mermaid（ほかのツールで作った物や、GUI で作ったあと行を足すなど形を崩した物、ラベルに改行 `<br>` を手で入れた物を含む）は GUI で開けません。コードはそのまま残ります。
+- 線の行の始点・終点のドロップダウンは、長い名前を「…」で切って見せます（どこで切れるかはウィンドウの幅と文字で変わります）。開いた選択肢では全部読めます。
+- 引用・コールアウト・リストの中のブロックと、`%%` コメントの中のブロックは、切り出しと開き直しの対象外です。
+- とても大きなノートで、ノートの構造を読むのに 1 秒を超えると、元のノートを変えずに通知を出して止まります（切り出しの途中で起きたときは、作りかけの部品ノートを、Obsidian の「削除したファイル」の設定に従って消します）。「Insert」や「Save」を押したときに起きた場合は、モーダルが開いたまま残り、組んだ図は消えません。どのくらいの大きさで起こるかは、まだ測っていません。
+- 高さ 560px 未満のウィンドウでも、図とボタンは動かず入力欄だけがスクロールします（1 列のときは図と入力欄が高さを半分ずつ分けます）。図の枠・入力欄 1 行・ボタンも入りきらないほど低いとき（1 列で高さ 400px 前後より下が目安。2 列でもさらに低ければ同じ）だけは、入力欄とボタンに届くよう中身ごとスクロールし、図が画面の外に出ることがあります。
 
 ## 開発
 
