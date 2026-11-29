@@ -9,10 +9,6 @@ const EDIT = `${PLUGIN_ID}:edit-block`
 const INSERT = `${PLUGIN_ID}:insert-diagram`
 const NOTE = "Note.md"
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
-
-// The parts of a link row, by role (the row lays them out in two lines).
-const LINK_FROM = "select.easy-mermaid-link-from:not(.is-measuring)"
-const LINK_STYLE = "select.easy-mermaid-link-style:not(.is-measuring)"
 const LINK_TO = "select.easy-mermaid-link-to:not(.is-measuring)"
 const PREVIEW_SVG = ".easy-mermaid-preview > :not(.easy-mermaid-preview-pending) svg[aria-roledescription]"
 const NOT_MADE_BY_GUI = "This Mermaid block was not made by the GUI (or was edited by hand), so it can't be opened here."

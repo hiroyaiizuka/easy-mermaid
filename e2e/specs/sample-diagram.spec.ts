@@ -270,13 +270,24 @@ for (const size of [WINDOW, { width: 1000, height: 480 }, { width: 760, height: 
         // The `font` shorthand reads as "" when a longhand cannot be written in it, so build it from the parts.
         context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
         const text = select.options[select.selectedIndex]?.text ?? ""
-        return { text, width: context.measureText(text).width, room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) }
+        const spacing = (parseFloat(style.letterSpacing) || 0) * text.length
+        return { text, width: context.measureText(text).width + spacing, room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) }
       })))
     expect(ends.map((end) => end.text), "from and to of both links").toEqual(["Start", "Do something", "Do something", "Done"])
     for (const end of ends) expect(end.width, `"${end.text}" fits without an ellipsis ${JSON.stringify(end)}`).toBeLessThanOrEqual(end.room)
     // From and to share the first line; the link style and the label sit on the line below.
     const row = modal.locator(".easy-mermaid-link").first()
-    const top = async (role: string) => (await row.locator(`.easy-mermaid-link-${role}:not(.is-measuring)`).boundingBox())?.y ?? Number.NaN
+    const part = async (role: string) => {
+      const rect = await row.locator(`.easy-mermaid-link-${role}:not(.is-measuring)`).boundingBox()
+      if (!rect) throw new Error(`no ${role} in the link row`)
+      return rect
+    }
+    const top = async (role: string) => (await part(role)).y
+    const [from, to, remove, rowBox] = [await part("from"), await part("to"), await part("remove"), await row.boundingBox()]
+    if (!rowBox) throw new Error("the link row is not laid out")
+    expect(from.x + from.width, "from stays left of to").toBeLessThanOrEqual(to.x)
+    expect(to.x + to.width, "to stays left of the remove button").toBeLessThanOrEqual(remove.x)
+    expect(remove.x + remove.width, "the row's parts stay inside the row").toBeLessThanOrEqual(rowBox.x + rowBox.width + 1)
     expect(await top("to"), "to is beside from").toBeCloseTo(await top("from"), 0)
     expect(await top("style"), "the style is below the ends").toBeGreaterThan(await top("from"))
     expect(await top("label"), "the label is beside the style").toBeCloseTo(await top("style"), 0)

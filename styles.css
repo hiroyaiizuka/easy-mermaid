@@ -156,8 +156,10 @@ body:not(.is-phone) .easy-mermaid-modal {
 	min-width: 0;
 }
 
+/* 線の行の欄は、格子のマスの幅に収める（中身の幅で隣のマスへはみ出さない）。 */
 .easy-mermaid-modal .easy-mermaid-link input[type="text"],
-.easy-mermaid-modal .easy-mermaid-link select.dropdown {
+.easy-mermaid-modal .easy-mermaid-link select.dropdown:not(.is-measuring) {
+	width: 100%;
 	min-width: 0;
 }
 
