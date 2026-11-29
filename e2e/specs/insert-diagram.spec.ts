@@ -41,6 +41,11 @@ async function clearDiagram(modal: Locator): Promise<void> {
 // Obsidian can put a hidden copy of a dropdown next to it to measure its width.
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 
+// The parts of a link row, by role (the row lays them out in two lines).
+const LINK_FROM = "select.easy-mermaid-link-from:not(.is-measuring)"
+const LINK_STYLE = "select.easy-mermaid-link-style:not(.is-measuring)"
+const LINK_TO = "select.easy-mermaid-link-to:not(.is-measuring)"
+
 // The preview keeps a render in progress hidden until it replaces the shown one.
 const PREVIEW_SVG = ".easy-mermaid-preview > :not(.easy-mermaid-preview-pending) svg[aria-roledescription]"
 
@@ -56,7 +61,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   await expect(insert, "nothing to insert without a node").toBeDisabled()
 
   await buildDiagram(modal, ["Start", "Done"], [[0, 1]])
-  await modal.locator(`.easy-mermaid-link ${DROPDOWN}`).nth(1).selectOption("dotted")
+  await modal.locator(`.easy-mermaid-link ${LINK_STYLE}`).selectOption("dotted")
   await modal.locator(".easy-mermaid-link input[type=text]").fill("go")
 
   const preview = modal.locator(PREVIEW_SVG)
@@ -106,8 +111,8 @@ test("builds a sequence diagram without a direction and inserts it", async ({ ob
 
   await modal.getByRole("button", { name: "Add message" }).click()
   const message = modal.locator(".easy-mermaid-link").last()
-  expect(await message.locator(DROPDOWN).nth(1).locator("option").allTextContents()).toHaveLength(6)
-  await message.locator(DROPDOWN).nth(1).selectOption("async")
+  expect(await message.locator(LINK_STYLE).locator("option").allTextContents()).toHaveLength(6)
+  await message.locator(LINK_STYLE).selectOption("async")
   await message.locator("input[type=text]").fill("ping: #1;")
 
   const preview = modal.locator(PREVIEW_SVG)
@@ -154,13 +159,13 @@ test("builds a state diagram with start and end points and inserts it", async ({
   for (const [from, to, label] of [["[*]", "n1", ""], ["n1", "n2", "check"], ["n2", "[*]", "done: yes"]]) {
     await modal.getByRole("button", { name: "Add transition" }).click()
     const row = modal.locator(".easy-mermaid-link").last()
-    await row.locator(DROPDOWN).nth(0).selectOption(from)
-    await row.locator(DROPDOWN).nth(2).selectOption(to)
+    await row.locator(LINK_FROM).selectOption(from)
+    await row.locator(LINK_TO).selectOption(to)
     await row.locator("input[type=text]").fill(label)
   }
   const row = modal.locator(".easy-mermaid-link").first()
-  expect(await row.locator(DROPDOWN).nth(0).locator("option").allTextContents()).toEqual(["Start [*]", "Idle", "State 2"])
-  expect(await row.locator(DROPDOWN).nth(2).locator("option").allTextContents()).toEqual(["Idle", "State 2", "End [*]"])
+  expect(await row.locator(LINK_FROM).locator("option").allTextContents()).toEqual(["Start [*]", "Idle", "State 2"])
+  expect(await row.locator(LINK_TO).locator("option").allTextContents()).toEqual(["Idle", "State 2", "End [*]"])
 
   const preview = modal.locator(PREVIEW_SVG)
   await expect(preview).toContainText("done: yes")
@@ -327,8 +332,8 @@ test("asks before switching the diagram type clears the diagram", async ({ obsid
   await modal.getByRole("button", { name: "Add state" }).click()
   await modal.getByRole("button", { name: "Add transition" }).click()
   const transition = modal.locator(".easy-mermaid-link")
-  await transition.locator(DROPDOWN).nth(0).selectOption("[*]")
-  await transition.locator(DROPDOWN).nth(2).selectOption("[*]")
+  await transition.locator(LINK_FROM).selectOption("[*]")
+  await transition.locator(LINK_TO).selectOption("[*]")
   await modal.locator(".easy-mermaid-node .clickable-icon").click()
   await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
   await expect(transition).toHaveCount(1)
@@ -347,8 +352,8 @@ async function buildDiagram(modal: Locator, labels: string[], links: [from: numb
   for (const [from, to] of links) {
     await modal.getByRole("button", { name: "Add link" }).click()
     const row = modal.locator(".easy-mermaid-link").last()
-    await row.locator(DROPDOWN).nth(0).selectOption(`n${from + 1}`)
-    await row.locator(DROPDOWN).nth(2).selectOption(`n${to + 1}`)
+    await row.locator(LINK_FROM).selectOption(`n${from + 1}`)
+    await row.locator(LINK_TO).selectOption(`n${to + 1}`)
   }
 }
 

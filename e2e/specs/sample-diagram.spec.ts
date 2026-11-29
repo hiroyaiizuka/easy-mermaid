@@ -263,16 +263,23 @@ for (const size of [WINDOW, { width: 1000, height: 480 }, { width: 760, height: 
     const modal = await runCommand(page, INSERT, "Insert Mermaid diagram")
     await expect(modal.locator(PREVIEW_SVG)).toContainText("Do something")
     const ends = await modal.locator(".easy-mermaid-link").evaluateAll((rows) => rows.flatMap((row) =>
-      Array.from(row.querySelectorAll<HTMLSelectElement>("select.easy-mermaid-link-from, select.easy-mermaid-link-to")).map((select) => {
+      Array.from(row.querySelectorAll<HTMLSelectElement>("select.easy-mermaid-link-from:not(.is-measuring), select.easy-mermaid-link-to:not(.is-measuring)")).map((select) => {
         const style = getComputedStyle(select)
         const context = document.createElement("canvas").getContext("2d")
         if (!context) throw new Error("no canvas")
-        context.font = style.font
+        // The `font` shorthand reads as "" when a longhand cannot be written in it, so build it from the parts.
+        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
         const text = select.options[select.selectedIndex]?.text ?? ""
         return { text, width: context.measureText(text).width, room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) }
       })))
     expect(ends.map((end) => end.text), "from and to of both links").toEqual(["Start", "Do something", "Do something", "Done"])
     for (const end of ends) expect(end.width, `"${end.text}" fits without an ellipsis ${JSON.stringify(end)}`).toBeLessThanOrEqual(end.room)
+    // From and to share the first line; the link style and the label sit on the line below.
+    const row = modal.locator(".easy-mermaid-link").first()
+    const top = async (role: string) => (await row.locator(`.easy-mermaid-link-${role}:not(.is-measuring)`).boundingBox())?.y ?? Number.NaN
+    expect(await top("to"), "to is beside from").toBeCloseTo(await top("from"), 0)
+    expect(await top("style"), "the style is below the ends").toBeGreaterThan(await top("from"))
+    expect(await top("label"), "the label is beside the style").toBeCloseTo(await top("style"), 0)
     if (size === WINDOW) await screenshot(page, "08-link-row-after.png")
   })
 }

@@ -385,19 +385,19 @@ export class InsertDiagramModal extends Modal {
 						this.changed();
 					}))
 				.addDropdown((dropdown) => dropdown
-					.then((d) => d.selectEl.addClass('easy-mermaid-link-style'))
-					.addOptions(choiceOptions(graph.links))
-					.setValue(link.style)
-					.onChange((style) => {
-						link.style = style;
-						this.changed();
-					}))
-				.addDropdown((dropdown) => dropdown
 					.then((d) => d.selectEl.addClass('easy-mermaid-link-to'))
 					.addOptions(toOptions)
 					.setValue(link.to)
 					.onChange((to) => {
 						link.to = to;
+						this.changed();
+					}))
+				.addDropdown((dropdown) => dropdown
+					.then((d) => d.selectEl.addClass('easy-mermaid-link-style'))
+					.addOptions(choiceOptions(graph.links))
+					.setValue(link.style)
+					.onChange((style) => {
+						link.style = style;
 						this.changed();
 					}))
 				.addText((text) => text
