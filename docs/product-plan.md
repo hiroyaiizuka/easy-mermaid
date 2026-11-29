@@ -210,7 +210,7 @@ MVP のマインドマップに入れなかった記法（同じ定義に足す�
   - 埋め込みは `planEmbedInsertion`（`src/core/embed.ts`。`planInsertion` に隣の行と空行で離す処理を足した物）で独立した段落として入れる（行の途中なら空行で挟む。埋め込みは、それだけの行にあるときに図として描かれる）。今のノートそのものは埋め込まない。
   - 部品ノートを直すと、埋め込んだ全部の場所の図が変わる。
 
-smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`extract-block`・`edit-block`・`insert-from-library`・`send-to-canvas`（0.2.0。テンプレートのサンプルのコマンドは PR #4 で消した）。コマンドを足す PR で書き足す。
+smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`extract-block`・`edit-block`・`insert-from-library`・`send-to-canvas`・`send-to-excalidraw`（この 2 つは 0.2.0。テンプレートのサンプルのコマンドは PR #4 で消した）。コマンドを足す PR で書き足す。
 
 ## 受入条件（0.2.0）
 

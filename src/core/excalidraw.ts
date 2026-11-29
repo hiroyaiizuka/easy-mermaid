@@ -15,17 +15,12 @@ export type ExcalidrawPlacement = 'shapes' | 'embed';
 export const DEFAULT_EXCALIDRAW_PLACEMENT: ExcalidrawPlacement = 'shapes';
 
 /** 形を選ぶ一覧の並び。既定を先頭に。 */
-export function placementOrder(preferred: ExcalidrawPlacement = DEFAULT_EXCALIDRAW_PLACEMENT): ExcalidrawPlacement[] {
-	return preferred === 'shapes' ? ['shapes', 'embed'] : ['embed', 'shapes'];
+export function placementOrder(): ExcalidrawPlacement[] {
+	return DEFAULT_EXCALIDRAW_PLACEMENT === 'shapes' ? ['shapes', 'embed'] : ['embed', 'shapes'];
 }
 
 /** 新しく作る図面の拡張子。Excalidraw は `.excalidraw.md`（Markdown の中に図面を持つ形）を既定にしている。 */
 export const DRAWING_EXTENSION = '.excalidraw.md';
-
-/** Excalidraw の図面のファイル名か（`.excalidraw.md`）。大文字と小文字は区別しない。 */
-export function isDrawingName(fileName: string): boolean {
-	return fileName.toLowerCase().endsWith(DRAWING_EXTENSION);
-}
 
 /** 図面のファイル名から、一覧に出す題（`Board.excalidraw.md` → `Board`）。 */
 export function drawingTitle(fileName: string): string {

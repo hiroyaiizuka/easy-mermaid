@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	DEFAULT_EXCALIDRAW_PLACEMENT, drawingTitle, isDrawingName, EMBED_SIZE, embedSize, IMAGE_NOTICE, missingExcalidrawMessage,
+	DEFAULT_EXCALIDRAW_PLACEMENT, drawingTitle, EMBED_SIZE, embedSize, IMAGE_NOTICE, missingExcalidrawMessage,
 	placedNotices, placementOrder, placementOrigin, shiftTo, WIDE_EMBED_SIZE,
 } from '../src/core/excalidraw';
 import { COPY_NOTICE } from '../src/core/notices';
@@ -9,7 +9,6 @@ describe('placementOrder', () => {
 	it('puts the default first (shapes until the owner decides)', () => {
 		expect(DEFAULT_EXCALIDRAW_PLACEMENT).toBe('shapes');
 		expect(placementOrder()).toEqual(['shapes', 'embed']);
-		expect(placementOrder('embed')).toEqual(['embed', 'shapes']);
 	});
 });
 
@@ -27,15 +26,6 @@ describe('shiftTo', () => {
 	it('moves the converted shapes so their top-left corner lands on the origin', () => {
 		expect(shiftTo({ x: 12, y: -8, width: 200, height: 100 }, { x: 240, y: 0 })).toEqual({ dx: 228, dy: 8 });
 		expect(shiftTo({ x: 0, y: 0, width: 1, height: 1 }, { x: 0, y: 0 })).toEqual({ dx: 0, dy: 0 });
-	});
-});
-
-describe('isDrawingName', () => {
-	it('tells drawings from part notes', () => {
-		expect(isDrawingName('Flow.excalidraw.md')).toBe(true);
-		expect(isDrawingName('Flow.Excalidraw.MD')).toBe(true);
-		expect(isDrawingName('Flow.md')).toBe(false);
-		expect(isDrawingName('excalidraw.md')).toBe(false);
 	});
 });
 

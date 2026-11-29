@@ -1,4 +1,4 @@
-import { App, FuzzyMatch, FuzzySuggestModal, Modal } from 'obsidian';
+import { App, FuzzyMatch, FuzzySuggestModal, Modal, TFile } from 'obsidian';
 
 export interface PickItem<T> {
 	title: string;
@@ -71,4 +71,20 @@ export function pickTargetThenKind<Target, Kind>(
 	openModal((onClosed) => new PickModal(app, target.look, target.items, (chosen) => {
 		openModal((onKindClosed) => new PickModal(app, kind.look, kind.items, (form) => done(chosen, form), onKindClosed));
 	}, onClosed));
+}
+
+/** 送り先。既にあるファイルか、ノートの隣に新しく作る物。 */
+export type Destination = { kind: 'existing'; file: TFile } | { kind: 'new'; note: TFile };
+
+/**
+ * 送り先の一覧の並び：開いている物（`(open)` を添える）、ほかの物、最後に「New … next to this note」（`note` があるときだけ）。
+ * Canvas と Excalidraw の図面で同じ形にする。
+ */
+export function destinationItems(
+	open: readonly TFile[], others: readonly TFile[], note: TFile | null, newTitle: string, titleOf: (file: TFile) => string,
+): PickItem<Destination>[] {
+	const existing = (file: TFile, where: string): PickItem<Destination> => ({ title: titleOf(file), note: where, value: { kind: 'existing', file } });
+	const items = [...open.map((file) => existing(file, `${file.path} (open)`)), ...others.map((file) => existing(file, file.path))];
+	if (note) items.push({ title: newTitle, note: note.parent && !note.parent.isRoot() ? `${note.parent.path}/` : undefined, value: { kind: 'new', note } });
+	return items;
 }

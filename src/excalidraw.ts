@@ -116,7 +116,7 @@ const OPEN_TIMEOUT_MS = 20_000;
 /**
  * `file` の図面の view。開いていればそのタブを前に出し、開いていなければ新しいタブで開く。
  * 要素を足す前に、ファイルの中身を読み終えるのを待つ（読み込みの途中で足すと、読み込みが上書きする）。
- * 読み込めなければ、ここで開いたタブを閉じて投げる。
+ * 読み込めないか、保存を頼めない版なら、ここで開いたタブを閉じて投げる。
  */
 export async function openDrawing(app: App, file: TFile): Promise<DrawingView> {
 	const open = app.workspace.getLeavesOfType(VIEW_TYPE).find((candidate) => fileOfLeaf(app, candidate) === file);
@@ -126,14 +126,15 @@ export async function openDrawing(app: App, file: TFile): Promise<DrawingView> {
 	const deadline = Date.now() + OPEN_TIMEOUT_MS;
 	for (;;) {
 		const view = leaf.view as unknown;
+		const fail = (message: string) => {
+			if (!open) leaf.detach();
+			return new Error(message);
+		};
 		if (isReadyView(view, file)) {
-			if (typeof view.forceSave !== 'function') throw new Error('This version of Excalidraw cannot be asked to save the drawing. Update Excalidraw.');
+			if (typeof view.forceSave !== 'function') throw fail('This version of Excalidraw cannot be asked to save the drawing. Update Excalidraw.');
 			return view;
 		}
-		if (Date.now() > deadline) {
-			if (!open) leaf.detach();
-			throw new Error(`${file.path} did not open as an Excalidraw drawing.`);
-		}
+		if (Date.now() > deadline) throw fail(`${file.path} did not open as an Excalidraw drawing.`);
 		await sleep(100);
 	}
 }

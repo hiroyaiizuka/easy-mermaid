@@ -1,7 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
-import { isDrawingName } from './core/excalidraw';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
@@ -196,16 +195,22 @@ export function withPartAtCursor(
 
 /**
  * 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。
- * Excalidraw の図面（`.excalidraw.md`。部品ノートの隣に「New drawing next to this note」で作られる）は部品にしない。
+ * Excalidraw の図面（frontmatter に `excalidraw-plugin` を持つノート。部品ノートの隣に「New drawing next to this note」で作られる）は部品にしない。
  */
 function partsIn(app: App, folder: string): TFile[] {
 	const root = app.vault.getAbstractFileByPath(folder);
 	if (!(root instanceof TFolder)) return [];
 	const parts: TFile[] = [];
 	Vault.recurseChildren(root, (file) => {
-		if (file instanceof TFile && file.extension === 'md' && !isDrawingName(file.name)) parts.push(file);
+		if (file instanceof TFile && file.extension === 'md' && !isDrawing(app, file)) parts.push(file);
 	});
 	return parts.sort((a, b) => b.stat.mtime - a.stat.mtime);
+}
+
+/** Excalidraw の図面か。Excalidraw がノートを図面と見分けるのと同じく、frontmatter の `excalidraw-plugin` を見る。 */
+function isDrawing(app: App, file: TFile): boolean {
+	const frontmatter: unknown = app.metadataCache.getFileCache(file)?.frontmatter;
+	return typeof frontmatter === 'object' && frontmatter !== null && 'excalidraw-plugin' in frontmatter;
 }
 
 function namesIn(app: App, folder: string): string[] {
