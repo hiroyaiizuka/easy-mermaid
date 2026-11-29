@@ -34,7 +34,9 @@ body:not(.is-phone) .easy-mermaid-modal {
 	grid-area: form;
 	min-height: 0;
 	overflow-y: auto;
-	padding-inline-end: var(--size-4-2);
+	/* スクロール枠は中身を枠の内側で切る。開いた直後にフォーカスの付く「Diagram type」の枠（外側に 3px ほど）や、端の行の入力欄の枠が欠けないよう、四方に余白を取る。 */
+	padding-block: var(--size-4-1);
+	padding-inline: var(--size-4-1) var(--size-4-2);
 }
 
 .easy-mermaid-modal .easy-mermaid-actions {

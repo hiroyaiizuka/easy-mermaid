@@ -36,4 +36,15 @@ export const FLOWCHART: GraphDefinition = {
 		link('thick', 'Thick arrow', '==>'),
 		link('line', 'Line', '---'),
 	],
+	sample: () => ({
+		nodes: [
+			{ id: 'n1', label: 'Start', shape: 'stadium' },
+			{ id: 'n2', label: 'Do something', shape: 'rectangle' },
+			{ id: 'n3', label: 'Done', shape: 'stadium' },
+		],
+		links: [
+			{ from: 'n1', to: 'n2', style: 'arrow', label: '' },
+			{ from: 'n2', to: 'n3', style: 'arrow', label: '' },
+		],
+	}),
 };

@@ -35,6 +35,11 @@ interface BaseDefinition {
 	/** ノードの行より前に書く行。2 行目からは字下げされる。 */
 	header(direction: string): NonEmpty<string>;
 	readonly shapes: NonEmpty<NodeShape>;
+	/**
+	 * モーダルを新しく開いたときに入れておく小さな見本。呼ぶたびに新しい物を返す（GUI が書き換えるため）。
+	 * 言葉を替えるときは、ここを差し替えるだけで済む。
+	 */
+	sample(): DiagramContent;
 }
 
 /** ノードと、ノードをつなぐ辺で組む図（フローチャート・シーケンス図・状態遷移図）。 */
@@ -78,6 +83,9 @@ export interface Diagram {
 	/** 木では空。 */
 	links: DiagramLink[];
 }
+
+/** 図の中身。種類と向きは、開いた場所（モーダル）が決める。 */
+export type DiagramContent = Pick<Diagram, 'nodes' | 'links'>;
 
 export interface TreeEntry {
 	node: DiagramNode;
