@@ -32,6 +32,8 @@ const runnerEnv = (realHome: string): LaunchHost['env'] => ({
 	XDG_RUNTIME_DIR: '/run/user/1000',
 	DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus',
 	DISPLAY: ':99',
+	ELECTRON_ENABLE_LOGGING: '1',
+	ELECTRON_RUN_AS_NODE: '1',
 	LANG: 'ja_JP.UTF-8',
 	LC_ALL: 'ja_JP.UTF-8',
 });
@@ -103,8 +105,8 @@ describe('planLaunch', () => {
 	it('passes on only the runner variables Obsidian needs', () => {
 		const { env } = planLaunch(input(), host());
 
-		expect(env).toMatchObject({ PATH: `${REAL_HOME}/.local/bin:/usr/bin`, DISPLAY: ':99', XDG_RUNTIME_DIR: '/run/user/1000', LANG: 'ja_JP.UTF-8', LC_ALL: 'ja_JP.UTF-8' });
-		for (const name of ['CLAUDE_CONFIG_DIR', 'SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS']) {
+		expect(env).toMatchObject({ PATH: `${REAL_HOME}/.local/bin:/usr/bin`, DISPLAY: ':99', ELECTRON_ENABLE_LOGGING: '1', XDG_RUNTIME_DIR: '/run/user/1000', LANG: 'ja_JP.UTF-8', LC_ALL: 'ja_JP.UTF-8' });
+		for (const name of ['CLAUDE_CONFIG_DIR', 'SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'ELECTRON_RUN_AS_NODE']) {
 			expect(env).not.toHaveProperty(name);
 		}
 	});
