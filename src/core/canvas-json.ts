@@ -90,14 +90,33 @@ export function addNode(canvas: CanvasDoc, content: NodeContent, random?: () => 
 	return { canvas: { ...canvas, nodes: [...canvas.nodes, node] }, node };
 }
 
-/** `existing`（同じフォルダのファイル名）に無い `<base>.canvas`。あれば ` 2` から番号を付ける。大文字と小文字は区別しない。 */
+/** Canvas の名前（`.canvas` と番号の前）の UTF-8 のバイト数の上限。部品ノートの名前と同じく、ファイル名の上限 255 バイトに余裕を残す。 */
+export const MAX_CANVAS_NAME_BYTES = 200;
+
+/**
+ * `existing`（同じフォルダのファイル名）に無い `<base>.canvas`。あれば ` 2` から番号を付ける。大文字と小文字は区別しない。
+ * ノートの名前が長いときは、`.canvas` を足してもファイル名に収まるよう、文字の切れ目で縮める。
+ */
 export function freeCanvasName(base: string, existing: readonly string[]): string {
-	const taken = new Set(existing.map((name) => name.normalize('NFC').toLowerCase()));
-	const isFree = (name: string) => !taken.has(`${name}.canvas`.normalize('NFC').toLowerCase());
-	if (isFree(base)) return `${base}.canvas`;
+	const name = cutToBytes(base, MAX_CANVAS_NAME_BYTES);
+	const taken = new Set(existing.map((file) => file.normalize('NFC').toLowerCase()));
+	const isFree = (candidate: string) => !taken.has(`${candidate}.canvas`.normalize('NFC').toLowerCase());
+	if (isFree(name)) return `${name}.canvas`;
 	for (let n = 2; ; n++) {
-		if (isFree(`${base} ${n}`)) return `${base} ${n}.canvas`;
+		if (isFree(`${name} ${n}`)) return `${name} ${n}.canvas`;
 	}
+}
+
+function cutToBytes(text: string, limit: number): string {
+	const encoder = new TextEncoder();
+	let cut = '';
+	let size = 0;
+	for (const char of text) {
+		size += encoder.encode(char).length;
+		if (size > limit) break;
+		cut += char;
+	}
+	return cut;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

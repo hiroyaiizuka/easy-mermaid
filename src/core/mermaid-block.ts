@@ -83,8 +83,8 @@ export function firstMermaidBlock(text: string): string | null {
 		const open = fenceOf(line);
 		if (!open) continue;
 		const closes = (candidate: string) => {
-			const bare = candidate.trim();
-			return candidate.length - candidate.trimStart().length <= 3 && bare.length >= open.length && [...bare].every((char) => char === open[0]);
+			const bare = candidate.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)?.[1];
+			return bare !== undefined && bare.length >= open.length && bare[0] === open[0];
 		};
 		const end = lines.findIndex((candidate, i) => i > start && closes(candidate));
 		if (isMermaidFence(line.trimStart())) return end === -1 ? null : `${lines.slice(start, end + 1).join('\n')}\n`;

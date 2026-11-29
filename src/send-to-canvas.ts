@@ -38,7 +38,7 @@ export function sendBlockToCanvas(app: App, editor: Editor, view: NoteView, sett
 	}
 	askNameAndExtract(app, editor, view, source, picked, folder, openModal, (part) => {
 		sendPartToCanvas(app, { part, copy }, source, openModal);
-	}, { title: 'Send Mermaid block to canvas', desc: 'The block is saved as a part note with this name first, then placed on a canvas.', button: 'Next' });
+	}, { title: 'Send Mermaid block to canvas', desc: 'The block is first saved as a part note with this name and replaced here with an embed of it. Then you choose a canvas.', button: 'Next' });
 }
 
 /**
@@ -85,8 +85,11 @@ export function sendPartToCanvas(app: App, { part, copy }: PartToSend, note: TFi
 async function place(app: App, { part, copy }: PartToSend, kind: NodeKind, target: Target): Promise<void> {
 	// 写しは選んだ時点の部品から作る。新しい Canvas は、中身が用意できてから作る（読めずに空の Canvas だけが残らないように）。
 	const content: CanvasContent = kind === 'text' ? { kind, text: await copy() } : { kind, file: part };
-	// 選んでいる間に部品ノートが消えていたら、指す先の無い file ノードを置かない。
-	if (content.kind === 'file' && app.vault.getFileByPath(part.path) !== part) throw new Error(`${part.path} no longer exists.`);
+	// 選んでいる間に部品ノート・送り先の Canvas・隣に置くノートが消えたか動いたら、置かずに知らせる。
+	const gone = (file: TFile) => app.vault.getFileByPath(file.path) !== file;
+	if (content.kind === 'file' && gone(part)) throw new Error(`${part.path} no longer exists.`);
+	const anchor = target.kind === 'existing' ? target.file : target.note;
+	if (gone(anchor)) throw new Error(`${anchor.path} was moved or deleted while choosing.`);
 	const canvas = target.kind === 'existing' ? target.file : await createCanvasNextTo(app, target.note);
 	await placeOnCanvas(app, canvas, content);
 	new Notice(`Added to ${canvas.path}.`);

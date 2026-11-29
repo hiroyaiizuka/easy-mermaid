@@ -267,5 +267,7 @@ describe('firstMermaidBlock', () => {
 		expect(firstMermaidBlock('```mermaid\r\nflowchart LR\r\n```\r\n')).toBe('```mermaid\nflowchart LR\n```\n');
 		expect(firstMermaidBlock('   ```mermaid\nA\n  ```\n')).toBe('   ```mermaid\nA\n  ```\n');
 		expect(firstMermaidBlock('    ```mermaid\nA\n```\n'), 'four spaces is indented code, not a fence').toBeNull();
+		expect(firstMermaidBlock('```mermaid\nA\n\t```\n　```\n```\n'), 'a tab or a wide space before ``` is not a closing fence')
+			.toBe('```mermaid\nA\n\t```\n　```\n```\n');
 	});
 });
