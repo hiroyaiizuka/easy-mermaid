@@ -122,7 +122,7 @@ for (const [type, sample] of Object.entries(SAMPLES) as [keyof typeof SAMPLES, (
     await expect(typeDropdown, "a new modal starts on the flowchart").toHaveValue("flowchart")
     if (type !== "flowchart") {
       await typeDropdown.selectOption(type)
-      await expect(page.locator(".easy-mermaid-switch-confirm"), "an untouched sample switches without asking").toHaveCount(0)
+      await expect(page.locator(".easy-mermaid-discard-confirm"), "an untouched sample switches without asking").toHaveCount(0)
       await expect(typeDropdown).toHaveValue(type)
     }
 
@@ -162,7 +162,7 @@ test("switches an untouched sample to the new type's sample without asking, keep
   const direction = modal.locator(".setting-item", { hasText: "Direction" }).locator(DROPDOWN)
   await direction.selectOption("LR")
   await modal.locator(DROPDOWN).first().selectOption("state")
-  await expect(page.locator(".easy-mermaid-switch-confirm"), "the direction moves to the new type, so nothing is lost").toHaveCount(0)
+  await expect(page.locator(".easy-mermaid-discard-confirm"), "the direction moves to the new type, so nothing is lost").toHaveCount(0)
   await expect(labels(modal)).toHaveValues(["Idle", "Running"])
   await expect(direction).toHaveValue("LR")
   await expect(modal.locator(PREVIEW_SVG)).toContainText("Running")
@@ -175,11 +175,11 @@ test("asks before switching once the sample has been changed", async ({ obsidian
   await openNote(page, "Text\n", { line: 0, ch: 0 })
   const modal = await runCommand(page, INSERT, "Insert Mermaid diagram")
   const type = modal.locator(DROPDOWN).first()
-  const confirm = page.locator(".easy-mermaid-switch-confirm")
+  const confirm = page.locator(".easy-mermaid-discard-confirm")
   await labels(modal).nth(1).fill("Check the order")
 
   await type.selectOption("mindmap")
-  await expect(confirm).toContainText("Switching the diagram type clears the current diagram.")
+  await expect(confirm).toContainText("Switching the diagram type replaces the current diagram with a sample of the new type.")
   await confirm.getByRole("button", { name: "Keep editing" }).click()
   await expect(type).toHaveValue("flowchart")
   await expect(labels(modal)).toHaveValues(["Start", "Check the order", "Done"])
@@ -212,4 +212,24 @@ test("clears the sample to start from an empty diagram", async ({ obsidian }) =>
   await modal.getByRole("button", { name: "Add node" }).click()
   await expect(labels(modal), "numbering starts over").toHaveValues(["Node 1"])
   await expect(clear).toBeEnabled()
+})
+
+test("asks before clearing a diagram that is no longer the sample", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, "Text\n", { line: 0, ch: 0 })
+  const modal = await runCommand(page, INSERT, "Insert Mermaid diagram")
+  const confirm = page.locator(".easy-mermaid-discard-confirm")
+  await labels(modal).nth(0).fill("Begin")
+  const clear = modal.getByRole("button", { name: "Clear", exact: true })
+
+  await clear.click()
+  await expect(confirm).toContainText("Clearing removes every node and link from the current diagram.")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(labels(modal)).toHaveValues(["Begin", "Do something", "Done"])
+
+  await clear.click()
+  await confirm.getByRole("button", { name: "Clear", exact: true }).click()
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
+  await expect(modal.locator(".easy-mermaid-link")).toHaveCount(0)
 })

@@ -61,6 +61,15 @@ describe('isUntouchedSample', () => {
 		expect(isUntouchedSample(mindmap, tree)).toBe(false);
 	});
 
+	it('ignores an order of topics that the written tree does not show', () => {
+		const mindmap = diagramDefinition('mindmap');
+		const tree = sampleDiagram(mindmap, '');
+		// The modal moves a topic to the end when its parent is picked again.
+		const [detail] = tree.nodes.splice(2, 1);
+		if (detail) tree.nodes.push(detail);
+		expect(isUntouchedSample(mindmap, tree)).toBe(true);
+	});
+
 	it('is touched when cleared', () => {
 		const flowchart = diagramDefinition('flowchart');
 		expect(isUntouchedSample(flowchart, { type: 'flowchart', direction: 'TB', nodes: [], links: [] })).toBe(false);

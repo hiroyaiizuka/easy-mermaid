@@ -8,7 +8,7 @@ import { movedAwayMessage } from '../core/insertion-notice';
 import { isUntouchedSample, nextNodeNumber, sampleDiagram } from '../core/sample';
 import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
-import { SwitchTypeModal } from './switch-type-modal';
+import { CLEAR, DiscardConfirmModal, type DiscardPrompt, SWITCH_TYPE } from './discard-confirm-modal';
 
 const PREVIEW_DELAY_MS = 300;
 const ROOT_OPTION = '(root)';
@@ -30,8 +30,8 @@ export class InsertDiagramModal extends Modal {
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
 	private typeDropdown!: DropdownComponent;
-	/** 種類を替えるかを聞いている間の確認。閉じたらその答えは捨てる。 */
-	private switchConfirm: SwitchTypeModal | null = null;
+	/** 図を消すか（種類を替える・Clear）を聞いている間の確認。閉じたらその答えは捨てる。 */
+	private discardConfirm: DiscardConfirmModal | null = null;
 	private nodesEl!: HTMLElement;
 	/** 木の行。選んだ行の印を、行を作り直さずに付け替える。 */
 	private readonly nodeRows = new Map<string, HTMLElement>();
@@ -124,7 +124,7 @@ export class InsertDiagramModal extends Modal {
 				this.clearButton = button
 					.setButtonText('Clear')
 					.setTooltip('Remove everything and start from an empty diagram')
-					.onClick(() => this.clear());
+					.onClick(() => this.requestClear());
 			})
 			.addButton((button) => {
 				this.addNodeButton = button.onClick(() => this.addNode());
@@ -145,13 +145,12 @@ export class InsertDiagramModal extends Modal {
 
 		this.refresh();
 		// 見本や開き直した図は、待たずに描く。
-		this.schedulePreview.cancel();
-		if (this.source) this.renderPreview();
+		this.schedulePreview.run();
 	}
 
 	onClose(): void {
-		const confirm = this.switchConfirm;
-		this.switchConfirm = null;
+		const confirm = this.discardConfirm;
+		this.discardConfirm = null;
 		confirm?.close();
 		this.schedulePreview.cancel();
 		this.tracker?.stop();
@@ -160,23 +159,12 @@ export class InsertDiagramModal extends Modal {
 		this.onClosed();
 	}
 
-	/**
-	 * 中身（状態遷移図ではノードの無い `[*] --> [*]` も）があるときは、消す前に確かめる。
-	 * 触っていない見本は、替えても失う物が無いので確かめない。
-	 */
+	/** 種類を替えると、今の図は新しい種類の見本に置き換わる。失う物があれば先に確かめる。 */
 	private requestType(type: string): void {
-		if (this.isEmpty() || isUntouchedSample(this.definition, this.diagram)) {
-			this.switchType(type);
-			return;
-		}
-		const confirm = new SwitchTypeModal(this.app, (switched) => {
-			if (this.switchConfirm !== confirm) return;
-			this.switchConfirm = null;
-			if (switched) this.switchType(type);
+		this.confirmDiscard(SWITCH_TYPE, (confirmed) => {
+			if (confirmed) this.switchType(type);
 			else this.typeDropdown.setValue(this.diagram.type);
 		});
-		this.switchConfirm = confirm;
-		confirm.open();
 	}
 
 	/** 新しい種類の見本に替える。向きは引き継ぐ。 */
@@ -189,12 +177,33 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	/** 空から始めたいとき。種類と向きはそのまま、ノードと辺を全部消す。 */
-	private clear(): void {
-		this.diagram.nodes = [];
-		this.diagram.links = [];
-		this.nextNodeNumber = 1;
-		this.selectedId = null;
-		this.refresh();
+	private requestClear(): void {
+		this.confirmDiscard(CLEAR, (confirmed) => {
+			if (!confirmed) return;
+			this.diagram.nodes = [];
+			this.diagram.links = [];
+			this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
+			this.selectedId = null;
+			this.refresh();
+		});
+	}
+
+	/**
+	 * 中身（状態遷移図ではノードの無い `[*] --> [*]` も）を消す前に確かめる。
+	 * 空のときと、触っていない見本のときは、失う物が無いので確かめずに進める。
+	 */
+	private confirmDiscard(prompt: DiscardPrompt, decided: (confirmed: boolean) => void): void {
+		if (this.isEmpty() || isUntouchedSample(this.definition, this.diagram)) {
+			decided(true);
+			return;
+		}
+		const confirm = new DiscardConfirmModal(this.app, prompt, (confirmed) => {
+			if (this.discardConfirm !== confirm) return;
+			this.discardConfirm = null;
+			decided(confirmed);
+		});
+		this.discardConfirm = confirm;
+		confirm.open();
 	}
 
 	private isEmpty(): boolean {
