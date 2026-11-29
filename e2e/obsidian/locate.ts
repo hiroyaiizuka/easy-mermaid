@@ -25,7 +25,7 @@ function firstExisting(candidates: string[]): string | undefined {
  * PLUGIN_E2E_OBSIDIAN_PATH overrides the lookup on every platform.
  *
  * Finding one is not permission to start it: on macOS and Windows, planLaunch()
- * refuses unless PLUGIN_E2E_ALLOW_LOCAL=1 (see e2e/obsidian/launch-plan.ts).
+ * refuses unless PLUGIN_E2E_ALLOW_LOCAL_DISPLAY=1 (see e2e/obsidian/launch-plan.ts).
  */
 export async function locateObsidian(): Promise<ObsidianLocation> {
   const override = process.env.PLUGIN_E2E_OBSIDIAN_PATH
