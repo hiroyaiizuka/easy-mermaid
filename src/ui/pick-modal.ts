@@ -1,4 +1,4 @@
-import { App, FuzzyMatch, FuzzySuggestModal } from 'obsidian';
+import { App, FuzzyMatch, FuzzySuggestModal, Modal } from 'obsidian';
 
 export interface PickItem<T> {
 	title: string;
@@ -52,4 +52,23 @@ export class PickModal<T> extends FuzzySuggestModal<PickItem<T>> {
 		super.onClose();
 		this.onClosed();
 	}
+}
+
+/** 1 つの選択の中身。`items` から 1 つ選ばせる。 */
+export interface PickStep<T> {
+	look: PickLook;
+	items: readonly PickItem<T>[];
+}
+
+/**
+ * 送り先を選ばせ、続けて置く形を選ばせ、両方そろったら `done` を呼ぶ（Canvas と Excalidraw に送るときの 2 段の選択）。
+ * どちらかを閉じたら何もしない。`openModal` は main.ts が開いているモーダルを覚えておく口。
+ */
+export function pickTargetThenKind<Target, Kind>(
+	app: App, openModal: (create: (onClosed: () => void) => Modal) => void,
+	target: PickStep<Target>, kind: PickStep<Kind>, done: (target: Target, kind: Kind) => void,
+): void {
+	openModal((onClosed) => new PickModal(app, target.look, target.items, (chosen) => {
+		openModal((onKindClosed) => new PickModal(app, kind.look, kind.items, (form) => done(chosen, form), onKindClosed));
+	}, onClosed));
 }

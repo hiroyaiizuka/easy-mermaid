@@ -1,8 +1,9 @@
 import { App, Editor, Notice, TFile } from 'obsidian';
 import { type CanvasContent, canvasFiles, createCanvasNextTo, placeOnCanvas } from './canvas';
 import { firstMermaidBlock, toPartNoteBody } from './core/mermaid-block';
+import { COPY_NOTICE } from './core/notices';
 import { messageOf, type NoteView, type OpenModal, withPartAtCursor } from './parts';
-import { type PickItem, PickModal } from './ui/pick-modal';
+import { type PickItem, pickTargetThenKind } from './ui/pick-modal';
 
 /** Canvas に送る部品。`copy` は text ノードに写す Markdown（```mermaid ブロック）。 */
 export interface PartToSend {
@@ -12,8 +13,6 @@ export interface PartToSend {
 
 type Target = { kind: 'existing'; file: TFile } | { kind: 'new'; note: TFile };
 type NodeKind = CanvasContent['kind'];
-
-const COPY_NOTICE = 'This is a copy. Editing the part will not update it.';
 
 /**
  * カーソルの ```mermaid ブロックを Canvas に送る。部品でなければ先に切り出してから送る（`withPartAtCursor`）。
@@ -57,18 +56,18 @@ export function sendPartToCanvas(app: App, { part, copy }: PartToSend, note: TFi
 	];
 	if (note) targets.push({ title: 'New canvas next to this note', note: note.parent && !note.parent.isRoot() ? `${note.parent.path}/` : undefined, value: { kind: 'new', note } });
 	const picker = { cls: 'easy-mermaid-canvas-picker', placeholder: `Send ${part.basename} to a canvas`, empty: 'No canvases in this vault yet.' };
-	openModal((onClosed) => new PickModal(app, picker, targets, (target) => {
-		const kinds = { cls: 'easy-mermaid-node-kind', placeholder: 'Place it as', empty: 'No matching choice.' };
-		openModal((onKindClosed) => new PickModal<NodeKind>(app, kinds, [
-			{ title: 'File node', note: 'Stays in sync with the part note', value: 'file' },
-			{ title: 'Text node', note: 'A copy of the Mermaid block', value: 'text' },
-		], (kind) => {
-			place(app, { part, copy }, kind, target).catch((error: unknown) => {
-				new Notice(`Could not send the part to a canvas: ${messageOf(error)}`);
-			});
-		}, onKindClosed));
-	}, onClosed));
+	const kinds: PickItem<NodeKind>[] = [
+		{ title: 'File node', note: 'Stays in sync with the part note', value: 'file' },
+		{ title: 'Text node', note: 'A copy of the Mermaid block', value: 'text' },
+	];
+	pickTargetThenKind(app, openModal, { look: picker, items: targets }, { look: KIND_LOOK, items: kinds }, (target, kind) => {
+		place(app, { part, copy }, kind, target).catch((error: unknown) => {
+			new Notice(`Could not send the part to a canvas: ${messageOf(error)}`);
+		});
+	});
 }
+
+const KIND_LOOK = { cls: 'easy-mermaid-node-kind', placeholder: 'Place it as', empty: 'No matching choice.' };
 
 async function place(app: App, { part, copy }: PartToSend, kind: NodeKind, target: Target): Promise<void> {
 	// 写しは選んだ時点の部品から作る。新しい Canvas は、中身が用意できてから作る（読めずに空の Canvas だけが残らないように）。

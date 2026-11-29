@@ -1,6 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
+import { isDrawingName } from './core/excalidraw';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
@@ -193,13 +194,16 @@ export function withPartAtCursor(
 	askNameAndExtract(app, editor, view, note, picked, folder, openModal, (part) => send(part, source, note), labels);
 }
 
-/** 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。 */
+/**
+ * 部品フォルダ（とその下のフォルダ）の Markdown ノート。新しく直した物から並べる。
+ * Excalidraw の図面（`.excalidraw.md`。部品ノートの隣に「New drawing next to this note」で作られる）は部品にしない。
+ */
 function partsIn(app: App, folder: string): TFile[] {
 	const root = app.vault.getAbstractFileByPath(folder);
 	if (!(root instanceof TFolder)) return [];
 	const parts: TFile[] = [];
 	Vault.recurseChildren(root, (file) => {
-		if (file instanceof TFile && file.extension === 'md') parts.push(file);
+		if (file instanceof TFile && file.extension === 'md' && !isDrawingName(file.name)) parts.push(file);
 	});
 	return parts.sort((a, b) => b.stat.mtime - a.stat.mtime);
 }

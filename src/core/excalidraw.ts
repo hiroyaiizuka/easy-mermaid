@@ -1,4 +1,5 @@
 import { nextPosition, type Rect } from './canvas-json';
+import { COPY_NOTICE } from './notices';
 
 /**
  * 部品を Excalidraw の図面にどう置くか。
@@ -20,6 +21,11 @@ export function placementOrder(preferred: ExcalidrawPlacement = DEFAULT_EXCALIDR
 
 /** 新しく作る図面の拡張子。Excalidraw は `.excalidraw.md`（Markdown の中に図面を持つ形）を既定にしている。 */
 export const DRAWING_EXTENSION = '.excalidraw.md';
+
+/** Excalidraw の図面のファイル名か（`.excalidraw.md`）。大文字と小文字は区別しない。 */
+export function isDrawingName(fileName: string): boolean {
+	return fileName.toLowerCase().endsWith(DRAWING_EXTENSION);
+}
 
 /** 図面のファイル名から、一覧に出す題（`Board.excalidraw.md` → `Board`）。 */
 export function drawingTitle(fileName: string): string {
@@ -77,13 +83,15 @@ export interface ExcalidrawPresence {
 
 /** 足りない物があれば知らせる文。そろっていれば null。インストールも通信もしない。 */
 export function missingExcalidrawMessage({ automate, excalidraw, extras }: ExcalidrawPresence): string | null {
+	if (excalidraw && !automate) {
+		return 'This version of Excalidraw lacks calls Easy Mermaid needs (it is tested with Excalidraw 2.29.4). Update Excalidraw to send a part to it. Nothing was changed.';
+	}
 	const hasExcalidraw = automate && excalidraw;
 	if (hasExcalidraw && extras) return null;
 	const missing = hasExcalidraw ? 'Excalidraw Extras' : extras ? 'Excalidraw' : 'Excalidraw and Excalidraw Extras';
 	return `Install and enable ${missing} to send a part to Excalidraw. Nothing was changed.`;
 }
 
-export const COPY_NOTICE = 'This is a copy. Editing the part will not update it.';
 export const IMAGE_NOTICE = 'This kind of diagram was placed as an image, so editing the part will not update it. To keep it in sync, choose Embed instead.';
 
 /** 置いた後に出す知らせ。図形で置いて画像 1 枚になったら、写しの文の代わりに画像の文。 */

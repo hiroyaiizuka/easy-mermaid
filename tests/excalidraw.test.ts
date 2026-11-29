@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-	COPY_NOTICE, DEFAULT_EXCALIDRAW_PLACEMENT, drawingTitle, EMBED_SIZE, embedSize, IMAGE_NOTICE, missingExcalidrawMessage,
+	DEFAULT_EXCALIDRAW_PLACEMENT, drawingTitle, isDrawingName, EMBED_SIZE, embedSize, IMAGE_NOTICE, missingExcalidrawMessage,
 	placedNotices, placementOrder, placementOrigin, shiftTo, WIDE_EMBED_SIZE,
 } from '../src/core/excalidraw';
+import { COPY_NOTICE } from '../src/core/notices';
 
 describe('placementOrder', () => {
 	it('puts the default first (shapes until the owner decides)', () => {
@@ -26,6 +27,15 @@ describe('shiftTo', () => {
 	it('moves the converted shapes so their top-left corner lands on the origin', () => {
 		expect(shiftTo({ x: 12, y: -8, width: 200, height: 100 }, { x: 240, y: 0 })).toEqual({ dx: 228, dy: 8 });
 		expect(shiftTo({ x: 0, y: 0, width: 1, height: 1 }, { x: 0, y: 0 })).toEqual({ dx: 0, dy: 0 });
+	});
+});
+
+describe('isDrawingName', () => {
+	it('tells drawings from part notes', () => {
+		expect(isDrawingName('Flow.excalidraw.md')).toBe(true);
+		expect(isDrawingName('Flow.Excalidraw.MD')).toBe(true);
+		expect(isDrawingName('Flow.md')).toBe(false);
+		expect(isDrawingName('excalidraw.md')).toBe(false);
 	});
 });
 
@@ -73,13 +83,18 @@ describe('missingExcalidrawMessage', () => {
 		[{ automate: false, excalidraw: false, extras: false }, 'Install and enable Excalidraw and Excalidraw Extras'],
 		[{ automate: true, excalidraw: true, extras: false }, 'Install and enable Excalidraw Extras to'],
 		[{ automate: false, excalidraw: false, extras: true }, 'Install and enable Excalidraw to'],
-		// The plugin is loaded but window.ExcalidrawAutomate lacks a call we use (another version): Excalidraw counts as missing.
-		[{ automate: false, excalidraw: true, extras: true }, 'Install and enable Excalidraw to'],
 		[{ automate: true, excalidraw: false, extras: true }, 'Install and enable Excalidraw to'],
-		[{ automate: false, excalidraw: true, extras: false }, 'Install and enable Excalidraw and Excalidraw Extras'],
 	])('names what is missing for %o', (presence, start) => {
 		const message = missingExcalidrawMessage(presence);
 		expect(message).toContain(start);
+		expect(message).toContain('Nothing was changed.');
+	});
+});
+
+describe('missingExcalidrawMessage for another version of Excalidraw', () => {
+	it.each([true, false])('asks for an update when the plugin is on but its API lacks a call we use (Extras: %s)', (extras) => {
+		const message = missingExcalidrawMessage({ automate: false, excalidraw: true, extras });
+		expect(message).toContain('Update Excalidraw');
 		expect(message).toContain('Nothing was changed.');
 	});
 });

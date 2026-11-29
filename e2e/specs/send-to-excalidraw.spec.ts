@@ -248,6 +248,13 @@ test("an embed of the part note is redrawn in the open drawing when the part is 
   await expect.poll(async () => (await scene(page, drawing)).embedText, { timeout: 30_000 }).toContain("Finished")
   await page.waitForTimeout(1_500)
   await screenshot(page, "excalidraw-04-embed-after-edit.png")
+
+  // The drawing now sits in the parts folder, but it is not a part.
+  await seed(page, { [HOST]: "Text\n" })
+  await openNote(page, HOST, { line: 0, ch: 4 })
+  await run(page, LIBRARY)
+  await expect(page.locator(".easy-mermaid-library-modal .suggestion-title")).toHaveText(["Login flow"])
+  await page.keyboard.press("Escape")
 })
 
 test("a mindmap sent as shapes from the library becomes one image and says so", async ({ obsidian }) => {

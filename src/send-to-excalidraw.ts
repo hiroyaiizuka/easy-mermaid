@@ -3,7 +3,7 @@ import { drawingTitle, embedSize, type ExcalidrawPlacement, placedNotices, place
 import { firstMermaidSource } from './core/mermaid-block';
 import { type Automate, createDrawingNextTo, type DrawingContent, drawingFiles, findExcalidraw, openDrawing, placeOnDrawing } from './excalidraw';
 import { messageOf, type NoteView, type OpenModal, withPartAtCursor } from './parts';
-import { type PickItem, PickModal } from './ui/pick-modal';
+import { type PickItem, pickTargetThenKind } from './ui/pick-modal';
 
 /** Excalidraw に送る部品。`mermaid` は置くときに読む、部品の Mermaid テキスト（フェンスの間）。 */
 interface PartToSend {
@@ -71,31 +71,37 @@ function sendPartToExcalidraw(app: App, automate: Automate, part: PartToSend, no
 	];
 	if (note) targets.push({ title: 'New drawing next to this note', note: note.parent && !note.parent.isRoot() ? `${note.parent.path}/` : undefined, value: { kind: 'new', note } });
 	const picker = { cls: 'easy-mermaid-drawing-picker', placeholder: `Send ${part.part.basename} to an Excalidraw drawing`, empty: 'No Excalidraw drawings in this vault yet.' };
-	openModal((onClosed) => new PickModal(app, picker, targets, (target) => {
-		const kinds = { cls: 'easy-mermaid-drawing-kind', placeholder: 'Place it as', empty: 'No matching choice.' };
-		const choices = placementOrder().map((value) => ({ ...PLACEMENTS[value], value }));
-		openModal((onKindClosed) => new PickModal(app, kinds, choices, (placement) => {
-			place(app, automate, part, placement, target).catch((error: unknown) => {
-				new Notice(`Could not send the part to Excalidraw: ${messageOf(error)}`);
-			});
-		}, onKindClosed));
-	}, onClosed));
+	const kinds = placementOrder().map((value) => ({ ...PLACEMENTS[value], value }));
+	pickTargetThenKind(app, openModal, { look: picker, items: targets }, { look: KIND_LOOK, items: kinds }, (target, placement) => {
+		place(app, automate, part, placement, target).catch((error: unknown) => {
+			new Notice(`Could not send the part to Excalidraw: ${messageOf(error)}`);
+		});
+	});
 }
+
+const KIND_LOOK = { cls: 'easy-mermaid-drawing-kind', placeholder: 'Place it as', empty: 'No matching choice.' };
 
 async function place(app: App, automate: Automate, { part, mermaid }: PartToSend, placement: ExcalidrawPlacement, target: Target): Promise<void> {
 	// 図形は選んだ時点の部品から作る（埋め込みの枠の大きさも、その図の種類で決める）。
-	// 新しい図面は、中身が用意できてから作る（読めずに空の図面だけが残らないように）。
 	const source = await mermaid();
 	const content: DrawingContent = placement === 'shapes'
 		? { kind: 'shapes', mermaid: source }
 		: { kind: 'embed', file: part, size: embedSize(source) };
-	// 選んでいる間に部品ノート・送り先の図面・隣に置くノートが消えたか動いたら、置かずに知らせる。
+	// 選んでいる間に部品ノート（埋め込むとき）・送り先の図面・隣に置くノートが消えたか動いたら、置かずに知らせる。
 	const gone = (file: TFile) => app.vault.getFileByPath(file.path) !== file;
-	if (gone(part)) throw new Error(`${part.path} no longer exists.`);
+	if (content.kind === 'embed' && gone(part)) throw new Error(`${part.path} no longer exists.`);
 	const anchor = target.kind === 'existing' ? target.file : target.note;
 	if (gone(anchor)) throw new Error(`${anchor.path} was moved or deleted while choosing.`);
-	const drawing = target.kind === 'existing' ? target.file : await createDrawingNextTo(app, automate, target.note);
-	const view = await openDrawing(app, drawing);
-	const types = await placeOnDrawing(automate, view, content);
+	// 新しい図面は、図形に変換できてから作る。作った図面を開けなければ消す（空の図面だけが残らないように）。
+	const { drawing, types } = await placeOnDrawing(automate, content, async () => {
+		if (target.kind === 'existing') return openDrawing(app, target.file);
+		const created = await createDrawingNextTo(app, automate, target.note);
+		try {
+			return await openDrawing(app, created);
+		} catch (error) {
+			await app.fileManager.trashFile(created);
+			throw error;
+		}
+	});
 	for (const message of placedNotices(drawing.path, placement, types)) new Notice(message);
 }

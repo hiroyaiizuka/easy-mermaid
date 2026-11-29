@@ -2,6 +2,7 @@ import { App, TFile, WorkspaceLeaf } from 'obsidian';
 import type { Rect } from './core/canvas-json';
 import { DRAWING_EXTENSION, type ExcalidrawPlacement, missingExcalidrawMessage, placementOrigin, shiftTo } from './core/excalidraw';
 import { freeFileName } from './core/file-name';
+import { fileOfLeaf } from './leaf-file';
 
 /*
  * Excalidraw の境界。Excalidraw（`obsidian-excalidraw-plugin`）の ExcalidrawAutomate には型が無いので、使う呼び出しだけを
@@ -29,8 +30,8 @@ export interface DrawingView {
 	leaf: WorkspaceLeaf;
 	excalidrawAPI: unknown;
 	isLoaded: boolean;
-	/** 変更の印が付いていればすぐ保存する（2.29.4。無い版では Excalidraw の自動保存か、閉じたときの保存に任せる）。 */
-	forceSave?: (silent: boolean, waitIfBusy: boolean) => Promise<void>;
+	/** 変更の印が付いていればすぐ保存する（2.29.4。無い版には置かない。`openDrawing` が確かめる）。 */
+	forceSave(silent: boolean, waitIfBusy: boolean): Promise<void>;
 }
 
 /** `window.ExcalidrawAutomate` と `getAPI()` が返す物のうち、使う呼び出し。 */
@@ -115,20 +116,24 @@ const OPEN_TIMEOUT_MS = 20_000;
 /**
  * `file` の図面の view。開いていればそのタブを前に出し、開いていなければ新しいタブで開く。
  * 要素を足す前に、ファイルの中身を読み終えるのを待つ（読み込みの途中で足すと、読み込みが上書きする）。
+ * 読み込めなければ、ここで開いたタブを閉じて投げる。
  */
 export async function openDrawing(app: App, file: TFile): Promise<DrawingView> {
-	let leaf = app.workspace.getLeavesOfType(VIEW_TYPE).find((candidate) => fileOfLeaf(app, candidate) === file);
-	if (leaf) {
-		await app.workspace.revealLeaf(leaf);
-	} else {
-		leaf = app.workspace.getLeaf('tab');
-		await leaf.setViewState({ type: VIEW_TYPE, state: { file: file.path }, active: true });
-	}
+	const open = app.workspace.getLeavesOfType(VIEW_TYPE).find((candidate) => fileOfLeaf(app, candidate) === file);
+	const leaf = open ?? app.workspace.getLeaf('tab');
+	if (open) await app.workspace.revealLeaf(open);
+	else await leaf.setViewState({ type: VIEW_TYPE, state: { file: file.path }, active: true });
 	const deadline = Date.now() + OPEN_TIMEOUT_MS;
 	for (;;) {
 		const view = leaf.view as unknown;
-		if (isReadyView(view, file)) return view;
-		if (Date.now() > deadline) throw new Error(`${file.path} did not open as an Excalidraw drawing.`);
+		if (isReadyView(view, file)) {
+			if (typeof view.forceSave !== 'function') throw new Error('This version of Excalidraw cannot be asked to save the drawing. Update Excalidraw.');
+			return view;
+		}
+		if (Date.now() > deadline) {
+			if (!open) leaf.detach();
+			throw new Error(`${file.path} did not open as an Excalidraw drawing.`);
+		}
 		await sleep(100);
 	}
 }
@@ -145,40 +150,50 @@ export type DrawingContent
 		| { kind: Extract<ExcalidrawPlacement, 'embed'>; file: TFile; size: { width: number; height: number } };
 
 /**
- * `view` の図面の既存の要素の右隣に `content` を置き、保存して、置いた要素が見える所まで動かす。置いた要素の種類を返す。
- * 図形は `addMermaid` の結果をそのまま置く（種類で分岐しない。8 種のほかは画像 1 枚になる）。
+ * `content` を図面に置き、保存して、置いた要素が見える所まで動かす。図面と、置いた要素の種類を返す。
+ * 図形は先に変換し（`addMermaid` の結果をそのまま置く。種類で分岐しない。8 種のほかは画像 1 枚になる）、
+ * 変換できてから `openView` で図面を開く（変換に失敗したときに、空の図面やタブを残さない）。
+ * 置く位置は、開いた図面の既存の要素の右隣。
  */
-export async function placeOnDrawing(automate: Automate, view: DrawingView, content: DrawingContent): Promise<string[]> {
+export async function placeOnDrawing(automate: Automate, content: DrawingContent, openView: () => Promise<DrawingView>): Promise<{ drawing: TFile; types: string[] }> {
 	const ea = automate.getAPI();
 	try {
 		ea.reset();
+		const shapes = content.kind === 'shapes' ? await convert(ea, content.mermaid) : [];
+		const view = await openView();
+		const drawing = view.file;
+		if (!drawing) throw new Error('The drawing closed before the part was placed.');
 		ea.setView(view);
 		const existing = ea.getViewElements();
 		const origin = placementOrigin(existing.length === 0 ? null : boxOf(ea.getBoundingBox(existing)));
-		const ids = content.kind === 'shapes' ? await addShapes(ea, content.mermaid, origin) : [addEmbed(ea, content, origin)];
+		const ids = content.kind === 'shapes' ? moveTo(ea, shapes, origin) : [addEmbed(ea, content, origin)];
 		const types = ids.map((id) => ea.getElement(id).type);
 		// `save: true` で足すと、変更の印が Excalidraw の onChange で後から付くため、その場の保存が「変更なし」で飛ばされ、
 		// 次の自動保存（既定 60 秒）まで書かれない（CI の実測）。`save: false` はその場で印を付けるので、続けて保存を頼む。
 		if (!(await ea.addElementsToView(false, false, true))) throw new Error('Excalidraw did not add the elements to the drawing.');
-		await view.forceSave?.(true, true);
+		await view.forceSave(true, true);
 		ea.viewZoomToElements(false, ea.getViewElements().filter((element) => ids.includes(element.id)));
-		return types;
+		return { drawing, types };
 	} finally {
 		ea.destroy();
 	}
 }
 
-async function addShapes(ea: Automate, mermaid: string, origin: { x: number; y: number }): Promise<string[]> {
+async function convert(ea: Automate, mermaid: string): Promise<string[]> {
 	const result = await ea.addMermaid(mermaid);
 	if (typeof result === 'string') throw new Error(`Excalidraw could not convert the diagram: ${result}`);
 	if (!result || result.length === 0) throw new Error('Excalidraw made nothing from the diagram.');
-	const elements = result.map((id) => ea.getElement(id));
+	return result;
+}
+
+function moveTo(ea: Automate, ids: string[], origin: { x: number; y: number }): string[] {
+	const elements = ids.map((id) => ea.getElement(id));
 	const { dx, dy } = shiftTo(boxOf(ea.getBoundingBox(elements)), origin);
 	for (const element of elements) {
 		element.x += dx;
 		element.y += dy;
 	}
-	return result;
+	return ids;
 }
 
 function addEmbed(ea: Automate, content: Extract<DrawingContent, { kind: 'embed' }>, origin: { x: number; y: number }): string {
@@ -189,10 +204,4 @@ function addEmbed(ea: Automate, content: Extract<DrawingContent, { kind: 'embed'
 
 function boxOf({ topX, topY, width, height }: { topX: number; topY: number; width: number; height: number }): Rect {
 	return { x: topX, y: topY, width, height };
-}
-
-/** 後回しで読み込まれていないタブも、保存された状態からファイルを読む。 */
-function fileOfLeaf(app: App, leaf: WorkspaceLeaf): TFile | null {
-	const path: unknown = leaf.getViewState().state?.file;
-	return typeof path === 'string' ? app.vault.getFileByPath(path) : null;
 }
