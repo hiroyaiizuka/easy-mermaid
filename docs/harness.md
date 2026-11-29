@@ -107,7 +107,7 @@
     - 見える物：「Saved the block as Mermaid/Flow.md.」の通知。`Mermaid/Flow.md` ができる（中身は ```mermaid ブロックだけ）。元の場所は `![[Flow]]` に置き換わり（リンクの形は Obsidian の「ファイルとリンク」の設定に従う）、閲覧モードで同じ図が描かれる。
 16. 手順 10 のシーケンス図のブロックで、同じ名前 `Flow` で切り出そうとする。
     - 見える物：上書きされず、名前の欄の下に「Mermaid/Flow.md already exists. Choose another name.」と出て聞き直される。確かめたら「Cancel」で閉じる（シーケンス図のブロックはそのまま残る）。
-17. 別のノートを開き、空行で **Insert Mermaid block from library** → 一覧に Flow が出る → 選ぶ。
+17. 新しいノートを作り（部品ノートの `Mermaid/Flow.md` ではない物）、空行で **Insert Mermaid block from library** → 一覧に Flow が出る → 選ぶ。
     - 見える物：`![[Flow]]` が入り、閲覧モードで図が描かれる。
 18. `Mermaid/Flow.md` を開いてラベルを 1 つ変える。
     - 見える物：手順 15 と 17 のノートを閲覧モードで見ると、埋め込んだ 2 か所の図が両方変わっている。
