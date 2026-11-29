@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALLOW_LOCAL_ENV, type LaunchHost, type LaunchInput, planLaunch } from '../e2e/obsidian/launch-plan';
+import { ALLOW_LOCAL_DISPLAY_ENV, type LaunchHost, type LaunchInput, planLaunch } from '../e2e/obsidian/launch-plan';
 
 // 実機 E2E が起動する Obsidian の引数と環境変数。本物の HOME で起動すると、
 // Obsidian が ~/.obsidian-cli.sock を作り直して終わるときに消し、オーナーの Obsidian の CLI が切れた（2026-11-29）。
@@ -66,7 +66,7 @@ describe('planLaunch', () => {
 	});
 
 	it('uses a mock keychain on macOS', () => {
-		const allowed = host({ platform: 'darwin', env: { ...runnerEnv(REAL_HOME), [ALLOW_LOCAL_ENV]: '1' } });
+		const allowed = host({ platform: 'darwin', env: { ...runnerEnv(REAL_HOME), [ALLOW_LOCAL_DISPLAY_ENV]: '1' } });
 
 		expect(planLaunch(input(), allowed).args).toContain('--use-mock-keychain');
 		expect(planLaunch(input(), host()).args).not.toContain('--use-mock-keychain');
@@ -110,18 +110,18 @@ describe('planLaunch', () => {
 	});
 
 	it('compares homes without case on macOS and Windows', () => {
-		const mac = host({ realHome: '/Users/Owner', platform: 'darwin', env: { [ALLOW_LOCAL_ENV]: '1' } });
+		const mac = host({ realHome: '/Users/Owner', platform: 'darwin', env: { [ALLOW_LOCAL_DISPLAY_ENV]: '1' } });
 		expect(() => planLaunch(input({ home: '/users/owner' }), mac)).toThrow(/real home/);
 
-		const windows = host({ realHome: 'C:\\Users\\Owner', platform: 'win32', env: { [ALLOW_LOCAL_ENV]: '1' } });
+		const windows = host({ realHome: 'C:\\Users\\Owner', platform: 'win32', env: { [ALLOW_LOCAL_DISPLAY_ENV]: '1' } });
 		expect(() => planLaunch(input({ home: 'c:\\users\\owner' }), windows)).toThrow(/real home/);
 		expect(planLaunch(input({ home: 'C:\\Users\\Owner\\repo\\home' }), windows).env.APPDATA).toBe('C:\\Users\\Owner\\repo\\home\\AppData\\Roaming');
 	});
 
 	it('refuses to start on macOS and Windows unless explicitly allowed', () => {
 		for (const platform of ['darwin', 'win32'] as const) {
-			expect(() => planLaunch(input(), host({ platform }))).toThrow(new RegExp(`${ALLOW_LOCAL_ENV}=1`));
-			expect(() => planLaunch(input(), host({ platform, env: { [ALLOW_LOCAL_ENV]: 'true' } }))).toThrow(/CI/);
+			expect(() => planLaunch(input(), host({ platform }))).toThrow(new RegExp(`${ALLOW_LOCAL_DISPLAY_ENV}=1`));
+			expect(() => planLaunch(input(), host({ platform, env: { [ALLOW_LOCAL_DISPLAY_ENV]: 'true' } }))).toThrow(/CI/);
 		}
 		expect(() => planLaunch(input(), host({ platform: 'linux' }))).not.toThrow();
 	});
