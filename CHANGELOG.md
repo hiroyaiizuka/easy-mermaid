@@ -6,7 +6,7 @@
 
 > Send Mermaid parts to Canvas and Excalidraw, and choose what to do with a part after picking it from the library.
 
-<!-- 日付はタグを打つ日に直す（docs/harness.md の「リリース手順」）。 -->
+<!-- 日付はタグを打つ日に直し、下の [0.2.0] のリンクの HEAD を 0.2.0 に直す（docs/harness.md の「リリース手順」）。 -->
 
 ### 追加（Added）
 
@@ -16,7 +16,7 @@
   - 既定は部品ノートを指す File node。部品を直すと Canvas の図も変わる。部品でないブロックは、先に部品ノートに切り出す。
   - Text node を選ぶと Mermaid の写しを置く（部品を直しても変わらない）。
   - 送り先は、開いている Canvas・Vault の `.canvas`・ノートの隣の新しい Canvas から選ぶ。既存のノードの右隣に置き、既存のノード・辺は変えない。
-  - Canvas が開いていればその画面に現れる。開いていなければ `.canvas` の JSON に書き足す（読めない JSON には何も書かない）。
+  - Canvas が開いていればその画面に現れる（Obsidian の版によって開いている Canvas に足せないときは「Close it and try again.」と知らせる）。開いていなければ `.canvas` の JSON に書き足す（読めない JSON には何も書かない）。
 - **Send Mermaid block to Excalidraw**（PR #22）：カーソルのある ```mermaid ブロックを Excalidraw の図面に置く。
   - [Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要がある。無ければ、切り出しより先に知らせて止まる（このプラグインから入れたり取りに行ったりはしない）。
   - 部品でないブロックは、Canvas と同じく先に部品ノートに切り出す（元の場所は埋め込みに替わる）。
@@ -53,5 +53,5 @@
 
 - 実機 E2E は専用の HOME と user-data-dir を持つ Obsidian だけで動く。持ち主の Obsidian（CLI のソケット・画面・設定）に触れない。macOS と Windows では既定で動かず、CI（Linux）で確かめる。
 
-[0.2.0]: https://github.com/hiroyaiizuka/easy-mermaid/compare/0.1.0...0.2.0
+[0.2.0]: https://github.com/hiroyaiizuka/easy-mermaid/compare/0.1.0...HEAD
 [0.1.0]: https://github.com/hiroyaiizuka/easy-mermaid/releases/tag/0.1.0

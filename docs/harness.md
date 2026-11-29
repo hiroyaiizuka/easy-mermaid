@@ -137,27 +137,27 @@
 #### 準備（3 分）
 
 1. 「0.1.0 の確認」の手順 1〜4 で、空の `test-vault/` に Easy Mermaid を入れて有効にする。
-2. 設定 → コミュニティプラグインから Excalidraw と Excalidraw Extras を入れて有効にする（ここだけは Obsidian が通信する。CI が確かめている版は Excalidraw 2.29.4・Extras 0.2.1）。
-3. 新しいノートを作り、**Insert Mermaid diagram** でフローチャートの見本をそのまま入れる。
+2. 設定 → コミュニティプラグインから Excalidraw と Excalidraw Extras を入れて有効にする（ここだけは Obsidian が通信する）。入ったそれぞれの版を、インストール済みの一覧で見てメモする。CI が確かめている組み合わせは Excalidraw 2.29.4・Extras 0.2.1。違う版なら、手順 8 の結果をその版と一緒に開発マスターへ伝える（Shapes は版の組み合わせに縛られる）。
+3. 新しいノートを作り、**Insert Mermaid diagram** でフローチャートの見本（Start → Do something → Done）をそのまま入れる。以下、部品一覧のコマンドは、Canvas や図面のタブから戻って、このノートのタブ（エディタ）で打つ（エディタでないタブでは、コマンドパレットに出ない）。
 
 #### Canvas（3 分）
 
 4. 入れたブロックの中にカーソルを置き、**Send Mermaid block to canvas**。
-   - 見える物：名前を聞かれる（切り出しと同じモーダル）。`Flow` と入れて進むと、送り先の一覧に「New canvas next to this note」が出る。選ぶと形の一覧（File node が先頭、次に Text node）が出る。
+   - 見える物：名前を聞かれる（題は Send Mermaid block to canvas、ボタンは Next）。`Flow` と入れて Next を押すと、送り先の一覧に「New canvas next to this note」が出る。選ぶと形の一覧（File node が先頭、次に Text node）が出る。
 5. 「File node」を選ぶ。
    - 見える物：ノートの隣に `<ノート名>.canvas` ができ、開くと図が 1 枚描かれている。元のノートのブロックは `![[Flow]]` に替わっている。
-6. 部品一覧（**Insert Mermaid block from library**）で Flow を選ぶ → 「Send to canvas」→ 手順 5 の Canvas → 「Text node」。
+6. ノートのタブに戻り、部品一覧（**Insert Mermaid block from library**）で Flow を選ぶ → 「Send to canvas」→ 手順 5 の Canvas → 「Text node」。
    - 見える物：既存のノードの右隣に、Mermaid の写しの text ノードが足され、「This is a copy. Editing the part will not update it.」と出る。
 7. `Mermaid/Flow.md` のラベルを 1 つ変える。
    - 見える物：Canvas の file ノードの図は変わり、text ノードは変わらない。
 
 #### Excalidraw（3 分）
 
-8. 部品一覧で Flow を選ぶ → 「Send to Excalidraw」→「New drawing next to this note」→ 形の一覧の先頭（Shapes）。
-   - 見える物：`<ノート名>.excalidraw.md` が新しいタブで開き、矩形・菱形・矢印・文字の図形が並び、「This is a copy. Editing the part will not update it.」と出る。図形は手で動かせる。
-9. 同じ図面にもう一度送り、形で「Embed」を選ぶ（開いている図面は一覧の先頭に `(open)` を添えて出る）。
+8. ノートのタブに戻り、部品一覧で Flow を選ぶ → 「Send to Excalidraw」→「New drawing next to this note」→ 形の一覧の先頭（Shapes）。
+   - 見える物：`<ノート名>.excalidraw.md` が新しいタブで開き、見本の 3 つのノード・2 本の矢印・文字が Excalidraw の図形で並び、「This is a copy. Editing the part will not update it.」と出る。図形は手で動かせる。
+9. ノートのタブに戻り、部品一覧で Flow →「Send to Excalidraw」→ 手順 8 の図面（開いている図面は一覧の先頭に `(open)` を添えて出る）→「Embed」。
    - 見える物：既存の要素の右隣に部品ノートの埋め込みが入る。`Mermaid/Flow.md` のラベルを変えると、埋め込みの図は変わり、手順 8 の図形は変わらない。
-10. 設定で Excalidraw Extras を無効にし、部品一覧から「Send to Excalidraw」。
+10. 設定で Excalidraw Extras を無効にし、ノートのタブで部品一覧から Flow →「Send to Excalidraw」。
     - 見える物：足りない物を知らせる通知が出て、図面もノートも変わらない。確かめたら Extras を有効に戻す。
 
 #### 最後に（1 分）
@@ -189,13 +189,13 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 2 回目から：
 
 1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`package.json` と `package-lock.json` の version が上がり、`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げる（ステージされるのは後の 2 つだけ）。4 ファイルを `git add` してコミットし、PR にして main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
-2. 同じ PR で `CHANGELOG.md` に版の節を足す。日付はまだ決まらないので `## [<version>] - 未リリース` と書く。
-3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に直す PR を main に入れる。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
+2. 同じ PR で `CHANGELOG.md` に版の節を足す。日付はまだ決まらないので `## [<version>] - 未リリース` と書き、末尾の比較リンクは `compare/<前の版>...HEAD` にしておく（タグがまだ無いので）。
+3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に、末尾の比較リンクの `HEAD` を `<version>` に直す PR を main に入れる。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
 4. `git tag <version> <SHA>` → `git push origin <version>`。
 
 0.2.0 のタグの前に確かめる物（上の共通の確かめ方に足す）：
 
-- オーナーが `test-vault/` で上の「0.2.0 の確認（10 分）」を通した。
+- オーナーが `test-vault/` で上の「0.2.0 の確認（10 分）」を通した。タグにする SHA は、確認の準備で控えた SHA と同じであること。確認の後に配布物に効く所（上の一覧。Excalidraw の既定を変える PR の `src/core/excalidraw.ts` も入る）が変わったら、新しい先頭で確認をやり直す（既定を Embed に変えたら、手順 8 と 9 の形の順も入れ替わる）。日付だけの `CHANGELOG.md` の PR は文書だけなので、やり直さなくてよい。
 - 出した後に変えられない物を本人が確かめた：0.2.0 で足したコマンド ID 2 つ（`send-to-canvas`・`send-to-excalidraw`。`docs/product-plan.md` の「受入条件（0.2.0）」）。
 - Excalidraw の形の既定（`src/core/excalidraw.ts` の `DEFAULT_EXCALIDRAW_PLACEMENT`。今は Shapes で仮）をオーナーが決め、変えるならその PR が main に入った。`CHANGELOG.md` の「形の既定は Shapes（仮…）」も答えに合わせて直す。
 - origin/main の先頭の、push で動いた Check（`check` と `e2e`）が success。
