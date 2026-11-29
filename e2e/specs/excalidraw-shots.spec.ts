@@ -244,25 +244,37 @@ test("shapes vs embed of the same part, before and after editing the part", asyn
     await shot(page, "01-excalidraw-shapes-vs-embed-before.png")
 
     // 2: zoom to the shapes, enter their group and select the diamond and an arrow on their own.
-    const selected = await page.evaluate(async () => {
+    const picked = await page.evaluate(() => {
       const ea = window.e2eEa
-      const { shapeIds, groupIds } = window.e2eShot!
+      const { shapeIds } = window.e2eShot!
       const shapes = (ea.getViewElements() as any[]).filter((e) => shapeIds.includes(e.id))
       ea.viewZoomToElements(false, shapes)
       const diamond = shapes.find((e) => e.type === "diamond")
       const arrow = shapes.find((e) => e.type === "arrow")
-      const api = ea.getExcalidrawAPI()
-      api.updateScene({
-        appState: {
-          editingGroupId: groupIds[0] ?? null,
-          selectedGroupIds: {},
-          selectedElementIds: { [diamond.id]: true, [arrow.id]: true },
-        },
-      })
-      return { diamond: !!diamond, arrow: !!arrow, selected: Object.keys(api.getAppState().selectedElementIds).length }
+      window.e2eShot!.picked = [diamond?.id, arrow?.id]
+      return { diamond: !!diamond, arrow: !!arrow }
     })
-    findings["shapes.selected"] = selected
-    expect(selected).toEqual({ diamond: true, arrow: true, selected: 2 })
+    expect(picked).toEqual({ diamond: true, arrow: true })
+    // The zoom settles asynchronously and clears the selection, so select afterwards and poll.
+    await page.waitForTimeout(1_500)
+    const selectedCount = () =>
+      page.evaluate(() => {
+        const ea = window.e2eEa
+        const { groupIds, picked } = window.e2eShot!
+        const api = ea.getExcalidrawAPI()
+        api.updateScene({
+          appState: {
+            editingGroupId: groupIds[0] ?? null,
+            selectedGroupIds: {},
+            selectedElementIds: Object.fromEntries(picked.map((id: string) => [id, true])),
+          },
+        })
+        return new Promise<number>((resolve) =>
+          setTimeout(() => resolve(Object.keys(api.getAppState().selectedElementIds).filter((id) => picked.includes(id)).length), 300),
+        )
+      })
+    await expect.poll(selectedCount, { timeout: 15_000 }).toBe(2)
+    findings["shapes.selected"] = { ...picked, selected: 2, editingGroupId: await page.evaluate(() => window.e2eEa.getExcalidrawAPI().getAppState().editingGroupId) }
     await page.waitForTimeout(1_000)
     await shot(page, "02-shapes-selected.png")
 
