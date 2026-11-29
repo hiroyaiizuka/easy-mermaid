@@ -1,4 +1,6 @@
 import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import { test as base, expect } from "@playwright/test"
 import { type ObsidianLanguage, type ObsidianSession, launchObsidian } from "./obsidian/launch"
 
@@ -7,26 +9,28 @@ export { expect }
 interface Fixtures {
   /** Obsidian's UI language for the test; override with test.use(). */
   language: ObsidianLanguage
-  /** true gives Obsidian a fresh, empty home folder of its own (see `home`). */
-  isolatedHome: boolean
-  /** That home folder, when isolatedHome is on. */
-  home: string | undefined
+  /**
+   * A fresh, empty home folder of Obsidian's own. There is no way to hand it
+   * the real one: Obsidian recreates ~/.obsidian-cli.sock in its home on start
+   * and deletes it on quit, which cut the owner's Obsidian off from its CLI.
+   */
+  home: string
   /** A fresh Obsidian with the built plugin loaded, closed after the test. */
   obsidian: ObsidianSession
 }
 
 export const test = base.extend<Fixtures>({
   language: ["en", { option: true }],
-  isolatedHome: [false, { option: true }],
-  home: async ({ isolatedHome }, use, testInfo) => {
-    if (!isolatedHome) {
-      await use(undefined)
-      return
+  // Under the system temp folder rather than the test's output folder: a UNIX
+  // socket path is capped at 104–108 bytes, and <home>/.obsidian-cli.sock
+  // under e2e-results/output/<test>/ would pass that on CI.
+  home: async ({}, use) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "em-e2e-home-"))
+    try {
+      await use(dir)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
     }
-    const dir = testInfo.outputPath("home")
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    await use(dir)
   },
 
   obsidian: async ({ language, home }, use, testInfo) => {
