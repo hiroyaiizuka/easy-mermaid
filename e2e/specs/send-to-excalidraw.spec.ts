@@ -240,6 +240,7 @@ test("an embed of the part note is redrawn in the open drawing when the part is 
   await expect.poll(async () => (await scene(page, drawing)).embedKinds, { timeout: 30_000 }).toEqual(["flowchart"])
   await expect(page.locator(".notice", { hasText: `Added to ${drawing}.` })).toBeVisible()
   await expect(page.locator(".notice", { hasText: COPY_NOTICE })).toHaveCount(0)
+  await expect.poll(() => readVault(page, drawing), { message: "the drawing is saved with the link" }).toContain("[[Login flow")
   await page.waitForTimeout(1_500)
   await screenshot(page, "excalidraw-03-embed-placed.png")
 

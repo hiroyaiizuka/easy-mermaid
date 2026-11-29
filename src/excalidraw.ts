@@ -29,6 +29,8 @@ export interface DrawingView {
 	leaf: WorkspaceLeaf;
 	excalidrawAPI: unknown;
 	isLoaded: boolean;
+	/** 変更の印が付いていればすぐ保存する（2.29.4。無い版では Excalidraw の自動保存か、閉じたときの保存に任せる）。 */
+	forceSave?: (silent: boolean, waitIfBusy: boolean) => Promise<void>;
 }
 
 /** `window.ExcalidrawAutomate` と `getAPI()` が返す物のうち、使う呼び出し。 */
@@ -155,7 +157,10 @@ export async function placeOnDrawing(automate: Automate, view: DrawingView, cont
 		const origin = placementOrigin(existing.length === 0 ? null : boxOf(ea.getBoundingBox(existing)));
 		const ids = content.kind === 'shapes' ? await addShapes(ea, content.mermaid, origin) : [addEmbed(ea, content, origin)];
 		const types = ids.map((id) => ea.getElement(id).type);
-		if (!(await ea.addElementsToView(false, true, true))) throw new Error('Excalidraw did not add the elements to the drawing.');
+		// `save: true` で足すと、変更の印が Excalidraw の onChange で後から付くため、その場の保存が「変更なし」で飛ばされ、
+		// 次の自動保存（既定 60 秒）まで書かれない（CI の実測）。`save: false` はその場で印を付けるので、続けて保存を頼む。
+		if (!(await ea.addElementsToView(false, false, true))) throw new Error('Excalidraw did not add the elements to the drawing.');
+		await view.forceSave?.(true, true);
 		ea.viewZoomToElements(false, ea.getViewElements().filter((element) => ids.includes(element.id)));
 		return types;
 	} finally {
