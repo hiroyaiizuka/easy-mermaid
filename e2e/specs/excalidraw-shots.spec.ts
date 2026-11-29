@@ -136,8 +136,18 @@ async function openDrawing(page: Page, filename: string): Promise<string> {
     window.e2eEa = ea
     window.e2eShot = {}
     // Fit with a margin so the floating toolbar does not cover the top of the scene.
-    window.e2eFit = (elements) =>
-      window.e2eEa.getExcalidrawAPI().scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.7, animate: false })
+    // The wrapped Excalidraw API has no scrollToContent, so zoom to fit, then zoom out about the centre.
+    window.e2eFit = (elements) => {
+      window.e2eEa.viewZoomToElements(false, elements)
+      setTimeout(() => {
+        const api = window.e2eEa.getExcalidrawAPI()
+        const { zoom, scrollX, scrollY, width, height } = api.getAppState()
+        const next = zoom.value * 0.75
+        const cx = width / 2 / zoom.value - scrollX
+        const cy = height / 2 / zoom.value - scrollY
+        api.updateScene({ appState: { zoom: { value: next }, scrollX: width / 2 / next - cx, scrollY: height / 2 / next - cy } })
+      }, 500)
+    }
     return created
   }, filename)
   await waitForDrawingView(page, drawing)
