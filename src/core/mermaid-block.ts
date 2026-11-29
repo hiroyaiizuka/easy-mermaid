@@ -70,6 +70,30 @@ export function isSameBlock(lines: readonly string[], structure: NoteStructure, 
 		&& again.block.lines.every((line, i) => line === block.lines[i]);
 }
 
+/**
+ * 部品ノートの中身から、最初の ```mermaid ブロック（フェンスを含み、末尾に改行）。無いか閉じていなければ null。
+ * 部品ノートはこのプラグインが書く形（最上位のフェンス、`toPartNoteBody`）なので、エディタの構文木を使わずに行で読む。
+ * フェンスは字下げ 3 つまで。閉じるフェンスは、開きと同じ記号で同じ長さ以上の、それだけの行。ほかのコードブロックの中は飛ばす。
+ */
+export function firstMermaidBlock(text: string): string | null {
+	const lines = text.replace(/\r\n?/g, '\n').split('\n');
+	const fenceOf = (line: string) => line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+	for (let start = 0; start < lines.length; start++) {
+		const line = lines[start] ?? '';
+		const open = fenceOf(line);
+		if (!open) continue;
+		const closes = (candidate: string) => {
+			const bare = candidate.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/)?.[1];
+			return bare !== undefined && bare.length >= open.length && bare[0] === open[0];
+		};
+		const end = lines.findIndex((candidate, i) => i > start && closes(candidate));
+		if (isMermaidFence(line.trimStart())) return end === -1 ? null : `${lines.slice(start, end + 1).join('\n')}\n`;
+		if (end === -1) return null;
+		start = end;
+	}
+	return null;
+}
+
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
 export function toPartNoteBody(source: string): string {
 	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
@@ -97,13 +121,23 @@ export function blockReplacement(block: MermaidBlock, source: string): Replaceme
 	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: close.length }, text: `${open}\n${source}\n${close}` };
 }
 
-/** カーソルの所にブロックが無いときに知らせる文。`action` は、ブロックにしようとしたこと（`extract`・`edit`）。 */
-export function missingBlockMessage(reason: MissingReason, action: 'extract' | 'edit'): string {
+/** カーソルのブロックにしようとしたこと。知らせる文の動詞になる。 */
+export type BlockAction = 'extract' | 'edit' | 'send';
+
+const VERBS: Record<BlockAction, { doIt: string; done: string }> = {
+	extract: { doIt: 'extract it', done: 'extracted' },
+	edit: { doIt: 'edit it', done: 'edited' },
+	send: { doIt: 'send it to a canvas', done: 'sent to a canvas' },
+};
+
+/** カーソルの所にブロックが無いときに知らせる文。 */
+export function missingBlockMessage(reason: MissingReason, action: BlockAction): string {
+	const { doIt, done } = VERBS[action];
 	switch (reason) {
-		case 'outside': return `Put the cursor inside a \`\`\`mermaid block to ${action} it.`;
+		case 'outside': return `Put the cursor inside a \`\`\`mermaid block to ${doIt}.`;
 		case 'code': return 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.';
-		case 'container': return `Mermaid blocks inside a quote, callout, or list can't be ${action}ed. Nothing was changed.`;
-		case 'unclosed': return `This \`\`\`mermaid block has no closing fence. Close it, then ${action} it.`;
+		case 'container': return `Mermaid blocks inside a quote, callout, or list can't be ${done}. Nothing was changed.`;
+		case 'unclosed': return `This \`\`\`mermaid block has no closing fence. Close it, then ${doIt}.`;
 		case 'comment': return 'The cursor is inside a %% comment, which reading view doesn\'t draw. Nothing was changed.';
 		case 'other-block': return 'The editor reads this part of the note as frontmatter, math, or HTML (an unclosed one runs to the end of the note), not as a ```mermaid block. Nothing was changed.';
 	}

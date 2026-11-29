@@ -1,9 +1,9 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Notice } from 'obsidian';
 import { generateMermaid } from './core/generate';
-import { blockReplacement, findMermaidBlock, isSameBlock, missingBlockMessage } from './core/mermaid-block';
+import { blockReplacement, isSameBlock } from './core/mermaid-block';
 import { parseMermaid } from './core/parse';
-import { editorView, readNote, trackPosition } from './editor-structure';
-import type { OpenModal } from './parts';
+import { readNote, trackPosition } from './editor-structure';
+import { type OpenModal, pickBlockAtCursor } from './parts';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
 const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or was edited by hand), so it can\'t be opened here. Nothing was changed.';
@@ -14,18 +14,9 @@ const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or was edit
  */
 export function editBlockAtCursor(app: App, editor: Editor, view: MarkdownView | MarkdownFileInfo, defaultDirection: string, openModal: OpenModal): void {
 	const file = view.file;
-	const cm = editorView(editor);
-	const opened = cm && readNote(cm);
-	if (!cm || !opened) {
-		new Notice('Easy Mermaid could not read the structure of this note, so nothing was changed.');
-		return;
-	}
-	const lookup = findMermaidBlock(opened.lines, opened.structure, editor.getCursor().line);
-	if (!lookup.found) {
-		new Notice(missingBlockMessage(lookup.reason, 'edit'));
-		return;
-	}
-	const { block } = lookup;
+	const picked = pickBlockAtCursor(editor, 'edit');
+	if (!picked) return;
+	const { cm, note: opened, block } = picked;
 	const diagram = parseMermaid(block.source);
 	if (!diagram) {
 		new Notice(NOT_MADE_BY_GUI);

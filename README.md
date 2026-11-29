@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or place it on a Canvas as a file node that follows edits to the part. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
 
 ---
 
@@ -27,7 +27,8 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | **Insert Mermaid diagram** | モーダルで図を組み、カーソル位置に ```mermaid ブロックを入れます。図の種類は Flowchart・Sequence diagram・State diagram・Mind map の 4 種。開いた直後から種類ごとの小さな見本が入っていて、それを直して作れます（見本のままなら、種類を替えると確認なしでその種類の見本に替わります）。ノードの欄の見出し（フローチャートでは Nodes、ほかの種類では Participants・States・Topics）の横の「Clear」で空から始められます（手を入れた図を消すときは確かめます）。左でノードや矢印を足すと、右の図がすぐ描き直されます（幅 900px 未満のウィンドウでは、図が入力欄の上に出ます。低いウィンドウでのふるまいは「分かっている制限」）。書かれるコードは「Mermaid code」を開くと読めます。 |
 | **Edit Mermaid block in GUI** | カーソルのある ```mermaid ブロックを、同じモーダルで開き直して直します。「Save」でそのブロックだけが置き換わります。開けるのは、このプラグインが書く形のままのブロックだけです（手で書き換えると、記号の書き方が 1 つ違うだけでも開けなくなることがあります）。手書きのブロックは開かず、そう知らせます。 |
 | **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（設定「Parts folder」のフォルダの `<名前>.md`。既定は `Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（同じ名前のノートがほかに無ければ `![[<名前>]]`。リンクの形は Obsidian の「ファイルとリンク」の設定に従います）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
-| **Insert Mermaid block from library** | 部品ノートの一覧から選んで、カーソル位置に埋め込みを入れます。一覧は新しく更新した順です。 |
+| **Insert Mermaid block from library** | 部品ノートの一覧から選んで、カーソル位置に埋め込みを入れます。一覧は新しく更新した順です。Shift+Enter（Shift+クリック）で選ぶと、ノートに入れずに Canvas に送ります（下の Send Mermaid block to canvas と同じ選択に進みます）。 |
+| **Send Mermaid block to canvas** | カーソルのある ```mermaid ブロックを Canvas に置きます。送り先は開いている Canvas・Vault の `.canvas`・「New canvas next to this note」（ノートの隣に `<ノート名>.canvas`）から選び、既存のノードの右隣に置きます。既定は部品ノートを指す File node で、部品を直すと Canvas の図も変わります（部品でないブロックは、先に部品ノートに切り出します）。Text node を選ぶと Mermaid の写しを置きます（部品を直しても変わりません）。 |
 
 ## 設定
 
@@ -38,7 +39,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 ## 入れ方
 
-コミュニティプラグインの一覧に載るまでは、手で入れます。
+手で入れます（コミュニティプラグインの一覧には出していません）。
 
 1. [GitHub Releases](https://github.com/hiroyaiizuka/easy-mermaid/releases) の最新版から `main.js`・`manifest.json`・`styles.css` をダウンロードする。
 2. Vault の `.obsidian/plugins/easy-mermaid/` フォルダを作り、3 つのファイルを置く。

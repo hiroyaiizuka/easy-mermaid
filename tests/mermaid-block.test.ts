@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockReplacement, embedReplacement, findMermaidBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
+import { blockReplacement, embedReplacement, findMermaidBlock, firstMermaidBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
 import { recordedStructure } from './recorded-structure';
 
 // 構造の事実は、Obsidian 1.15.1 のエディタの構文木から記録した印で読む（tests/obsidian-tokens.ts）。
@@ -230,5 +230,44 @@ describe('missingBlockMessage', () => {
 		expect(missingBlockMessage('outside', 'edit')).toBe('Put the cursor inside a ```mermaid block to edit it.');
 		expect(missingBlockMessage('container', 'edit')).toBe('Mermaid blocks inside a quote, callout, or list can\'t be edited. Nothing was changed.');
 		expect(missingBlockMessage('unclosed', 'extract')).toBe('This ```mermaid block has no closing fence. Close it, then extract it.');
+		expect(missingBlockMessage('outside', 'send')).toBe('Put the cursor inside a ```mermaid block to send it to a canvas.');
+		expect(missingBlockMessage('container', 'send')).toBe('Mermaid blocks inside a quote, callout, or list can\'t be sent to a canvas. Nothing was changed.');
+		expect(missingBlockMessage('unclosed', 'send')).toBe('This ```mermaid block has no closing fence. Close it, then send it to a canvas.');
+	});
+});
+
+describe('firstMermaidBlock', () => {
+	const block = '```mermaid\nflowchart LR\n  A --> B\n```\n';
+
+	it('takes the block out of a part note, leaving frontmatter and text around it', () => {
+		expect(firstMermaidBlock(block)).toBe(block);
+		expect(firstMermaidBlock(`---\ntags: [x]\n---\n\n${block}\nA note below.\n`)).toBe(block);
+	});
+
+	it('closes only on a bare fence of the same mark, at least as long', () => {
+		const long = '````mermaid\nflowchart LR\n```\n~~~~\n````\n';
+		expect(firstMermaidBlock(long)).toBe(long);
+		expect(firstMermaidBlock('~~~mermaid\nA\n```\n~~~  \n')).toBe('~~~mermaid\nA\n```\n~~~  \n');
+		expect(firstMermaidBlock('```mermaid\nA\n```js\n```\n')).toBe('```mermaid\nA\n```js\n```\n');
+	});
+
+	it('skips other code blocks and is null without a closed mermaid block', () => {
+		expect(firstMermaidBlock('```js\nx\n```\n```mermaid\nA\n```\n')).toBe('```mermaid\nA\n```\n');
+		expect(firstMermaidBlock('```mermaid\nA\n')).toBeNull();
+		expect(firstMermaidBlock('Just text\n')).toBeNull();
+		expect(firstMermaidBlock('```mermaidx\nA\n```\n')).toBeNull();
+		expect(firstMermaidBlock('```js\nx\n')).toBeNull();
+	});
+
+	it('does not take a ```mermaid example written inside a longer fence', () => {
+		expect(firstMermaidBlock('````md\n```mermaid\nA\n```\n````\n```mermaid\nB\n```\n')).toBe('```mermaid\nB\n```\n');
+	});
+
+	it('reads CRLF line endings and fences indented up to three spaces', () => {
+		expect(firstMermaidBlock('```mermaid\r\nflowchart LR\r\n```\r\n')).toBe('```mermaid\nflowchart LR\n```\n');
+		expect(firstMermaidBlock('   ```mermaid\nA\n  ```\n')).toBe('   ```mermaid\nA\n  ```\n');
+		expect(firstMermaidBlock('    ```mermaid\nA\n```\n'), 'four spaces is indented code, not a fence').toBeNull();
+		expect(firstMermaidBlock('```mermaid\nA\n\t```\n　```\n```\n'), 'a tab or a wide space before ``` is not a closing fence')
+			.toBe('```mermaid\nA\n\t```\n　```\n```\n');
 	});
 });

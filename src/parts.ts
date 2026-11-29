@@ -3,46 +3,61 @@ import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Noti
 import { planEmbedInsertion } from './core/embed';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
-import { embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
+import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
-import { PartNameModal } from './ui/part-name-modal';
+import { type PartNameLabels, PartNameModal } from './ui/part-name-modal';
 
 /** モーダルを開く口。プラグインを止めたときに閉じられるよう、main.ts が開いているモーダルを覚えておく。 */
 export type OpenModal = (create: (onClosed: () => void) => Modal) => void;
 
 /** コマンドを実行したエディタの持ち主。別のノートに切り替わると `file` が変わる。 */
-type NoteView = MarkdownView | MarkdownFileInfo;
+export type NoteView = MarkdownView | MarkdownFileInfo;
 
 /** 切り出すと決めたブロックと、そのとき読んだノート。置き換える直前の確かめ直しに使う。 */
-interface Picked {
+export interface Picked {
 	cm: EditorView;
 	note: NoteSnapshot;
 	block: MermaidBlock;
 }
 
+/** カーソルの ```mermaid ブロックと、そのとき読んだノート。見つからなければ理由を知らせて null。 */
+export function pickBlockAtCursor(editor: Editor, action: BlockAction): Picked | null {
+	const cm = editorView(editor);
+	const note = cm && readNote(cm);
+	if (!cm || !note) {
+		new Notice('Easy Mermaid could not read the structure of this note, so nothing was changed.');
+		return null;
+	}
+	const lookup = findMermaidBlock(note.lines, note.structure, editor.getCursor().line);
+	if (!lookup.found) {
+		new Notice(missingBlockMessage(lookup.reason, action));
+		return null;
+	}
+	return { cm, note, block: lookup.block };
+}
+
 /** カーソルのある ```mermaid ブロックを、名前を聞いて部品ノートに切り出し、元の場所を埋め込みに置き換える。 */
 export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
-	const folder = resolveFolder(app, setting);
 	const source = view.file;
 	if (!source) {
 		new Notice('Save the note before extracting a block from it.');
 		return;
 	}
-	const cm = editorView(editor);
-	const note = cm && readNote(cm);
-	if (!cm || !note) {
-		new Notice('Easy Mermaid could not read the structure of this note, so nothing was changed.');
-		return;
-	}
-	const lookup = findMermaidBlock(note.lines, note.structure, editor.getCursor().line);
-	if (!lookup.found) {
-		new Notice(missingBlockMessage(lookup.reason, 'extract'));
-		return;
-	}
-	const { block } = lookup;
+	const picked = pickBlockAtCursor(editor, 'extract');
+	if (picked) askNameAndExtract(app, editor, view, source, picked, resolveFolder(app, setting), openModal);
+}
+
+/**
+ * 名前を聞いて切り出す。`onExtracted` は、部品ノートを作って元の場所を埋め込みに置き換えられたときだけ呼ぶ。
+ * 名前のモーダルを閉じただけのときと、確かめ直しが合わずに部品ノートを消したときは呼ばない。
+ */
+export function askNameAndExtract(
+	app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, openModal: OpenModal,
+	onExtracted?: (part: TFile) => void, labels?: PartNameLabels,
+): void {
 	// 自動で付けた名前（ラベルか `Mermaid part N`）は、使われていれば番号を足して出す。
-	const label = defaultPartName(block.source);
+	const label = defaultPartName(picked.block.source);
 	const existingAtOpen = namesIn(app, folder);
 	const suggested = label === null ? numberedPartName(existingAtOpen) : freePartName(label, existingAtOpen);
 	openModal((onClosed) => new PartNameModal(app, suggested, (input) => {
@@ -51,14 +66,19 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, s
 		// 入力された名前が使われていたら、上書きせずに聞き直す。
 		const taken = typed === null ? null : findTakenName(typed, existing);
 		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
-		extract(app, editor, view, source, { cm, note, block }, folder, typed ?? numberedPartName(existing)).catch((error: unknown) => {
-			new Notice(`Could not extract the block: ${error instanceof Error ? error.message : String(error)}`);
+		extract(app, editor, view, source, picked, folder, typed ?? numberedPartName(existing)).then((part) => {
+			if (part) onExtracted?.(part);
+		}, (error: unknown) => {
+			new Notice(`Could not extract the block: ${messageOf(error)}`);
+		}).catch((error: unknown) => {
+			new Notice(`The block was extracted, but the next step failed: ${messageOf(error)}`);
 		});
 		return null;
-	}, onClosed));
+	}, onClosed, labels));
 }
 
-async function extract(app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, name: string): Promise<void> {
+/** 切り出して、置き換えられたら部品ノートを返す。確かめ直しが合わなければ部品ノートを消して null。 */
+async function extract(app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, name: string): Promise<TFile | null> {
 	const { cm, block } = picked;
 	await ensureFolder(app, folder);
 	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
@@ -67,6 +87,7 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 	const keepNote = async (why: string) => {
 		await app.fileManager.trashFile(part);
 		new Notice(`${why} The block was left as it was, and the part note was removed.`);
+		return null;
 	};
 	if (view.file !== source) return keepNote('The note changed while the part was being saved.');
 	const note = cm.state === picked.note.state ? picked.note : readNote(cm);
@@ -76,10 +97,14 @@ async function extract(app: App, editor: Editor, view: NoteView, source: TFile, 
 	editor.replaceRange(text, from, to);
 	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.trimEnd().length));
 	new Notice(`Saved the block as ${part.path}.`);
+	return part;
 }
 
-/** 部品ノートの一覧を出し、選んだ物の埋め込みをカーソル位置に独立した段落として入れる。 */
-export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
+/**
+ * 部品ノートの一覧を出し、選んだ物の埋め込みをカーソル位置に独立した段落として入れる。
+ * Shift を押しながら選んだ物は、ノートに入れずに `send` に渡す（Canvas に送る）。
+ */
+export function insertFromLibrary(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal, send: (part: TFile) => void): void {
 	const folder = resolveFolder(app, setting);
 	const source = view.file;
 	const sourcePath = source?.path ?? '';
@@ -111,7 +136,7 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
 		const moved = movedAwayMessage(note.lines, cursor, note.structure, { from, to, text }, embed, 'embed');
 		if (moved) new Notice(moved);
-	}, () => {
+	}, send, () => {
 		tracker.stop();
 		onClosed();
 	}));
@@ -137,7 +162,7 @@ function namesIn(app: App, folder: string): string[] {
  * 設定のフォルダを、Vault にあるフォルダの綴りに合わせる（大文字と小文字を区別せずに探す）。
  * macOS や Windows では `mermaid` と `Mermaid` は同じフォルダなので、綴りが違っても同じ物を指す。
  */
-function resolveFolder(app: App, folder: string): string {
+export function resolveFolder(app: App, folder: string): string {
 	let current: TFolder = app.vault.getRoot();
 	const segments = folder.split('/');
 	for (const [i, segment] of segments.entries()) {
@@ -162,4 +187,8 @@ async function ensureFolder(app: App, folder: string): Promise<void> {
 		if (found) throw new Error(`${path} is a file, not a folder.`);
 		await app.vault.createFolder(path);
 	}
+}
+
+export function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }

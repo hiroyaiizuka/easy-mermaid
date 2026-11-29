@@ -10,11 +10,14 @@ src/
 ├─ editor-structure.ts        エディタ（CodeMirror 6）の構文木から行ごとの印を取り出す。引用の中身の解析し直しと、モーダルを開いている間のカーソル位置の追跡（枠は main.ts が registerEditorExtension で入れる）
 ├─ parts.ts                   部品ノートへの切り出しと、一覧からの埋め込みの挿入（Vault とエディタを触るのはここ）
 ├─ edit-block.ts              カーソルのブロックを読み取ってモーダルで開き直し、「Save」で確かめ直してから置き換える
+├─ send-to-canvas.ts          ブロックか部品を Canvas に送る流れ（部品でなければ先に切り出す → 送り先 → ノードの形 → 置く）
+├─ canvas.ts                  Canvas の境界。送り先の一覧、ノートの隣の新しい Canvas、開いていれば view の内部 API・無ければ JSON で置く判定（1 か所）
 ├─ ui/
 │  ├─ insert-diagram-modal.ts 図を組み立てて挿入するモーダル。定義を読んで部品を並べる。既にあるブロックを開き直す編集モード（「Save」）も持つ
 │  ├─ discard-confirm-modal.ts 触った図を消す操作（種類を替える・Clear）の前に確かめる、重ねたモーダル
 │  ├─ part-name-modal.ts      切り出す部品ノートの名前を聞くモーダル
-│  └─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）
+│  ├─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）。Shift+Enter で Canvas に送る
+│  └─ pick-modal.ts           並べた物から 1 つ選ぶ一覧（送り先の Canvas と、置くノードの形）
 └─ core/                      Obsidian に依存しない処理（単体テストの主な対象）
    ├─ diagram.ts              定義の型（DiagramDefinition）と中間の形（Diagram）
    ├─ diagrams/               図の種類の定義（flowchart.ts・sequence.ts・state.ts・mindmap.ts）と、その一覧（index.ts）。共通の向き（directions.ts。設定の選択肢にも使う）と、形・辺の書式の組み立て（pattern.ts）
@@ -27,6 +30,7 @@ src/
    ├─ embed.ts                埋め込みを入れる場所と文字列（insertion.ts に、隣の行と空行で離す処理を足す）
    ├─ mermaid-block.ts        構造の事実とカーソルの行 → 最上位の ```mermaid ブロックの範囲か、切り出せない理由。部品ノートの本文
    ├─ part-name.ts            部品ノートの名前（使えない文字の置き換え・予約名・NFC・バイト数・同じ名前・既定の名前）
+   ├─ canvas-json.ts          `.canvas`（JSON Canvas 1.0）の読み取りと検査、置く位置（既存のノードの右隣）、16 桁の id、file / text ノード、新しい Canvas の名前
    └─ sample.ts               見本の図を作る（見本の中身は各定義の `sample()`）・今の図が見本のままか（消すときに確かめるかを決める）・次のノードの番号
 ```
 
@@ -54,3 +58,4 @@ src/
 - 2026-11-29 `Insert Mermaid diagram` のモーダルを新しく開くと、空ではなく種類ごとの小さな見本（フローチャート：Start → Do something → Done、シーケンス図：Alice と Bob の Request／Reply、状態遷移図：[*] → Idle → Running → [*]、マインドマップ：Topic の下に Idea 1（その下に Detail）と Idea 2）が入っている。見本は定義が持つ（`DiagramDefinition.sample()`。GUI のコードに中身を埋め込まない。言葉を替えるときは定義を差し替えるだけ）。種類と向きを足して図にするのは `src/core/sample.ts` の `sampleDiagram`。種類を替えるとき、書かれる Mermaid テキストが見本と同じなら（`isUntouchedSample`。フラグを持たず、今の図と見本を同じ向きで生成して比べる純粋関数。木の並び順のようにテキストに出ない違いは見ない）確認を出さずに新しい種類の見本に替え、変わっていれば重ねた確認（`DiscardConfirmModal`。`SwitchTypeModal` を言葉だけ差し替えられる形にした）で確かめる。向きは比べない（種類を替えても引き継ぐので、替えて失う物ではない）。手で元に戻せば、また触っていない見本とみなす。空から始めたいときは「Nodes」の見出しの「Clear」で全部消す（見本のままなら確かめず、触った図なら同じ確認を出す。元に戻す手段が無いため）。編集モードの図は、見本と同じテキストでもノートから読んだ物なので、種類を替える・Clear の前にいつも確かめる。編集モード（`edit-block`）は見本を使わず、読み取った中身で開く。あわせて、左の列（スクロール枠）の四方に余白を取り、開いた直後にフォーカスの付く「Diagram type」のドロップダウンの枠が欠けないようにした（スクロール枠は中身を枠の内側で切るため）。理由：オーナーの確認（2026-11-29）「開いた時にもうすでに Mermaid がある程度できてるようにしてほしい」「上が切れてる」。見本は `generateMermaid` → `parseMermaid` で往復して同じになること（GUI で作ったブロックとして開き直せること）を単体テストで固めた。崩れる条件：生成の書式を変えて見本が読み取れなくなったとき（`tests/sample.test.ts` が落ちる）、Obsidian のフォーカスの枠が余白（4px）より外に広がったとき（`sample-diagram.spec.ts` が落ちる）。
 - 2026-11-29 線（Links）の行を 2 段にした。1 段目に始点と終点（列の幅を半分ずつ）、2 段目に線の種類とラベル、右端にゴミ箱（`.setting-item-control` を grid にし、各部品に `easy-mermaid-link-from` などの class を付けて置き場を決める。部品は見た目の順（始点・終点・種類・ラベル）に足すので、Tab の順も見た目と同じ。E2E は位置でなく class で引く）。理由：1 段に 4 つ並べると、始点と終点が「Do so…」と切れて、どこからどこへの線か読めなかった（PR #18 のスクリーンショット 01、開発マスターの依頼）。「Do something」程度（12 文字）なら 2 列（1280×800・1000×480）でも 1 列（760×480）でも切れない（`sample-diagram.spec.ts`）。もっと長い名前は省略記号で切れるが、開いた選択肢は切れない。崩れる条件：左の列が今より狭くなったとき（`grid-template-columns` の `minmax(380px, 2fr)` を下げるなど）。
 - （2026-11-29 の開発マスター決定）手元で起動を許す環境変数の名前を `PLUGIN_E2E_ALLOW_LOCAL`（PR #15）から `PLUGIN_E2E_ALLOW_LOCAL_DISPLAY` に変えた。理由：先にマージされた兄弟の IssueTree（PR #7）と同じ名前にし、型（obsidian-plugin-harness）へ戻すときに 1 つの名前で済むようにする。古い名前はリリースしておらず数時間しか使っていないので、読み替えは置かない（付けても拒否されるだけで、安全な側に倒れる）。関数の名前と置き場（こちらは `planLaunch`・`assertLocalRunAllowed`、IssueTree は `buildLaunchSpec`・`assertMayOpenWindows`）はまだ違い、型へ移すときにそろえる。崩れる条件：IssueTree か型が名前をまた変えたとき（2 つのリポの名前は手でそろえていて、食い違ってもテストは落ちない）。
+- 2026-11-29（開発マスター決定）Canvas に送るときの既定は file ノード（部品ノートを指すので、元を直すと追いつく）。部品でないブロックは先に切り出してから置く（今の切り出しの関数を使う）。text ノード（```mermaid の写し）は 2 つ目の選択肢で、置いたら写しだと知らせる。Canvas が開いていて読み込まれていれば view の内部 API（`canvas.createFileNode`／`createTextNode`。1.15.1 では `pos` が左上、`save` で view が保存する）で置き、ファイルを直接書かない（未保存の状態と食い違うため）。開いていなければ `vault.process` で JSON を読み・足し・書く。開いているのに内部 API が無ければ、閉じてから、と知らせて何もしない。判定は `src/canvas.ts` の 1 か所。置く位置と大きさは両方の道で同じ純粋関数（`canvas-json.ts`）。Canvas で直した物を部品に戻す逆向きはしない。崩れる条件：Obsidian が Canvas の内部 API の名前か引数を変えたとき（`send-to-canvas.spec.ts` の開いている Canvas のケースが落ちる。そのときは JSON だけに倒す）。

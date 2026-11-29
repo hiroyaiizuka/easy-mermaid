@@ -1,7 +1,8 @@
 import { Editor, MarkdownFileInfo, MarkdownView, Modal, Plugin } from 'obsidian';
 import { editBlockAtCursor } from './edit-block';
 import { positionTracking } from './editor-structure';
-import { extractBlockAtCursor, insertFromLibrary } from './parts';
+import { extractBlockAtCursor, insertFromLibrary, type OpenModal } from './parts';
+import { libraryPartSender, sendBlockToCanvas } from './send-to-canvas';
 import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, partsFolderOf } from './settings';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
@@ -44,7 +45,16 @@ export default class EasyMermaidPlugin extends Plugin {
 			id: 'insert-from-library',
 			name: 'Insert Mermaid block from library',
 			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
-				insertFromLibrary(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
+				const open: OpenModal = (create) => this.showModal(create);
+				insertFromLibrary(this.app, editor, view, this.partsFolder, open, libraryPartSender(this.app, view, open));
+			},
+		});
+
+		this.addCommand({
+			id: 'send-to-canvas',
+			name: 'Send Mermaid block to canvas',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				sendBlockToCanvas(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
 			},
 		});
 
