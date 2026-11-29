@@ -97,13 +97,23 @@ export function blockReplacement(block: MermaidBlock, source: string): Replaceme
 	return { from: { line: block.start, ch: 0 }, to: { line: block.end, ch: close.length }, text: `${open}\n${source}\n${close}` };
 }
 
-/** カーソルの所にブロックが無いときに知らせる文。`action` は、ブロックにしようとしたこと（`extract`・`edit`）。 */
-export function missingBlockMessage(reason: MissingReason, action: 'extract' | 'edit'): string {
+/** カーソルのブロックにしようとしたこと。知らせる文の動詞になる。 */
+export type BlockAction = 'extract' | 'edit' | 'send';
+
+const VERBS: Record<BlockAction, { doIt: string; done: string }> = {
+	extract: { doIt: 'extract it', done: 'extracted' },
+	edit: { doIt: 'edit it', done: 'edited' },
+	send: { doIt: 'send it to a canvas', done: 'sent to a canvas' },
+};
+
+/** カーソルの所にブロックが無いときに知らせる文。 */
+export function missingBlockMessage(reason: MissingReason, action: BlockAction): string {
+	const { doIt, done } = VERBS[action];
 	switch (reason) {
-		case 'outside': return `Put the cursor inside a \`\`\`mermaid block to ${action} it.`;
+		case 'outside': return `Put the cursor inside a \`\`\`mermaid block to ${doIt}.`;
 		case 'code': return 'The cursor is in a code block that is not a Mermaid diagram. Nothing was changed.';
-		case 'container': return `Mermaid blocks inside a quote, callout, or list can't be ${action}ed. Nothing was changed.`;
-		case 'unclosed': return `This \`\`\`mermaid block has no closing fence. Close it, then ${action} it.`;
+		case 'container': return `Mermaid blocks inside a quote, callout, or list can't be ${done}. Nothing was changed.`;
+		case 'unclosed': return `This \`\`\`mermaid block has no closing fence. Close it, then ${doIt}.`;
 		case 'comment': return 'The cursor is inside a %% comment, which reading view doesn\'t draw. Nothing was changed.';
 		case 'other-block': return 'The editor reads this part of the note as frontmatter, math, or HTML (an unclosed one runs to the end of the note), not as a ```mermaid block. Nothing was changed.';
 	}

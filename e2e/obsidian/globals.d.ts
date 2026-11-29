@@ -56,6 +56,8 @@ interface Window {
   app: E2EObsidianApp
   /** The leaf a spec opened last, kept between page.evaluate() calls. */
   e2eLeaf?: E2ELeaf
+  /** The canvas leaf a spec opened last (send-to-canvas.spec.ts), kept while other leaves open. */
+  e2eCanvasLeaf?: E2ELeaf
   /** Electron's require in the renderer; only @electron/remote is used, to size the window. */
   require(id: "@electron/remote"): { getCurrentWindow(): { setContentSize(width: number, height: number): void } }
 }

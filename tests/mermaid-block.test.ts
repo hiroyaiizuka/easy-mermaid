@@ -230,5 +230,8 @@ describe('missingBlockMessage', () => {
 		expect(missingBlockMessage('outside', 'edit')).toBe('Put the cursor inside a ```mermaid block to edit it.');
 		expect(missingBlockMessage('container', 'edit')).toBe('Mermaid blocks inside a quote, callout, or list can\'t be edited. Nothing was changed.');
 		expect(missingBlockMessage('unclosed', 'extract')).toBe('This ```mermaid block has no closing fence. Close it, then extract it.');
+		expect(missingBlockMessage('outside', 'send')).toBe('Put the cursor inside a ```mermaid block to send it to a canvas.');
+		expect(missingBlockMessage('container', 'send')).toBe('Mermaid blocks inside a quote, callout, or list can\'t be sent to a canvas. Nothing was changed.');
+		expect(missingBlockMessage('unclosed', 'send')).toBe('This ```mermaid block has no closing fence. Close it, then send it to a canvas.');
 	});
 });
