@@ -80,6 +80,7 @@ test("reopens a flowchart inserted from the GUI and saves a changed label in its
   await openNote(page, "Before after\n", { line: 0, ch: 7 })
   await run(page, INSERT)
   const insert = page.locator(".easy-mermaid-modal")
+  await insert.getByRole("button", { name: "Clear", exact: true }).click()
   for (const label of ["Start", "Done"]) {
     await insert.getByRole("button", { name: "Add node" }).click()
     await labels(insert).last().fill(label)

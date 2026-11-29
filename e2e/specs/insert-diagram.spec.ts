@@ -31,6 +31,13 @@ async function openModal(page: Page): Promise<Locator> {
   return modal
 }
 
+/** The modal opens with a small sample; tests that build a diagram from nothing clear it first. */
+async function clearDiagram(modal: Locator): Promise<void> {
+  await modal.getByRole("button", { name: "Clear", exact: true }).click()
+  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
+  await expect(modal.locator(".easy-mermaid-link")).toHaveCount(0)
+}
+
 // Obsidian can put a hidden copy of a dropdown next to it to measure its width.
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 
@@ -43,6 +50,7 @@ test("builds a flowchart in the modal and inserts it at the cursor", async ({ ob
   const { page } = obsidian
   await openNote(page, "Before after\n", { line: 0, ch: 7 })
   const modal = await openModal(page)
+  await clearDiagram(modal)
 
   const insert = modal.getByRole("button", { name: "Insert", exact: true })
   await expect(insert, "nothing to insert without a node").toBeDisabled()
@@ -86,6 +94,7 @@ test("builds a sequence diagram without a direction and inserts it", async ({ ob
   const modal = await openModal(page)
   await modal.locator(DROPDOWN).first().selectOption("sequence")
   await expect(modal.locator(".setting-item", { hasText: "Direction" }), "no direction to pick").toBeHidden()
+  await clearDiagram(modal)
 
   await modal.getByRole("button", { name: "Add participant" }).click()
   await modal.getByRole("button", { name: "Add participant" }).click()
@@ -134,6 +143,7 @@ test("builds a state diagram with start and end points and inserts it", async ({
   await modal.locator(DROPDOWN).first().selectOption("sequence")
   await modal.locator(DROPDOWN).first().selectOption("state")
   await expect(direction, "the direction picked for the flowchart carries over a sequence diagram").toHaveValue("LR")
+  await clearDiagram(modal)
 
   await modal.getByRole("button", { name: "Add state" }).click()
   await modal.getByRole("button", { name: "Add state" }).click()
@@ -185,6 +195,7 @@ test("builds a mind map as a tree of topics and inserts it", async ({ obsidian }
   await modal.locator(DROPDOWN).first().selectOption("mindmap")
   await expect(modal.locator(".setting-item", { hasText: "Direction" }), "no direction to pick").toBeHidden()
   await expect(modal.getByRole("button", { name: /^Add (link|message|transition)$/ }), "no links in a tree").toHaveCount(0)
+  await clearDiagram(modal)
 
   const addTopic = modal.getByRole("button", { name: "Add topic" })
   const rows = modal.locator(".easy-mermaid-node")
@@ -255,6 +266,7 @@ test("removes a topic with the topics below it", async ({ obsidian }) => {
   await openNote(page, "Text\n", { line: 0, ch: 0 })
   const modal = await openModal(page)
   await modal.locator(DROPDOWN).first().selectOption("mindmap")
+  await clearDiagram(modal)
   const addTopic = modal.getByRole("button", { name: "Add topic" })
   const rows = modal.locator(".easy-mermaid-node")
   await addTopic.click()
@@ -278,11 +290,12 @@ test("asks before switching the diagram type clears the diagram", async ({ obsid
   await openNote(page, "Text\n", { line: 0, ch: 0 })
   const modal = await openModal(page)
   const type = modal.locator(DROPDOWN).first()
-  const confirm = page.locator(".easy-mermaid-switch-confirm")
+  const confirm = page.locator(".easy-mermaid-discard-confirm")
+  await clearDiagram(modal)
   await buildDiagram(modal, ["Start", "Done"], [[0, 1]])
 
   await type.selectOption("mindmap")
-  await expect(confirm).toContainText("Switching the diagram type clears the current diagram.")
+  await expect(confirm).toContainText("Switching the diagram type replaces the current diagram with a sample of the new type.")
   await confirm.getByRole("button", { name: "Keep editing" }).click()
   await expect(confirm).toHaveCount(0)
   await expect(type, "back to the type being edited").toHaveValue("flowchart")
@@ -301,14 +314,16 @@ test("asks before switching the diagram type clears the diagram", async ({ obsid
   await confirm.getByRole("button", { name: "Switch", exact: true }).click()
   await expect(confirm).toHaveCount(0)
   await expect(type).toHaveValue("sequence")
-  await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
+  await expect.poll(() => modal.locator(".easy-mermaid-node input[type=text]").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)), "the old diagram is gone; the sample took its place").toEqual(["Alice", "Bob"])
   await expect(modal.getByRole("button", { name: "Add participant" })).toBeVisible()
 
+  await clearDiagram(modal)
   await type.selectOption("state")
   await expect(modal.getByRole("button", { name: "Add state" }), "nothing to lose, so no question").toBeVisible()
   await expect(confirm).toHaveCount(0)
 
   // A transition from start to end outlives the last state, and is still something to lose.
+  await clearDiagram(modal)
   await modal.getByRole("button", { name: "Add state" }).click()
   await modal.getByRole("button", { name: "Add transition" }).click()
   const transition = modal.locator(".easy-mermaid-link")
@@ -318,7 +333,7 @@ test("asks before switching the diagram type clears the diagram", async ({ obsid
   await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
   await expect(transition).toHaveCount(1)
   await type.selectOption("flowchart")
-  await expect(confirm).toContainText("Switching the diagram type clears the current diagram.")
+  await expect(confirm).toContainText("Switching the diagram type replaces the current diagram with a sample of the new type.")
   await confirm.getByRole("button", { name: "Keep editing" }).click()
   await expect(transition).toHaveCount(1)
 })
@@ -357,6 +372,7 @@ test("redraws the preview when a label changes", async ({ obsidian }) => {
   const { page } = obsidian
   await openNote(page, "Text\n", { line: 0, ch: 0 })
   const modal = await openModal(page)
+  await clearDiagram(modal)
   await buildDiagram(modal, ["Start", "Done"], [[0, 1]])
   const preview = modal.locator(PREVIEW_SVG)
   await expect(preview).toContainText("Done")
@@ -395,6 +411,7 @@ test("keeps the preview and the Insert button in view without scrolling", async 
   await sizeWindow(page)
   await openNote(page, "Text\n", { line: 0, ch: 0 })
   const modal = await openModal(page)
+  await clearDiagram(modal)
   await buildDiagram(modal, ["Start", "Decide?", "Done"], [[0, 1], [1, 2], [1, 0]])
   await expect(modal.locator(PREVIEW_SVG)).toContainText("Decide?")
 
@@ -411,6 +428,7 @@ for (const size of [{ width: 1000, height: 480 }, { width: 1000, height: 420 }, 
     await sizeWindow(page, size)
     await openNote(page, "Text\n", { line: 0, ch: 0 })
     const modal = await openModal(page)
+    await clearDiagram(modal)
     await buildDiagram(modal, ["Start", "Decide?", "Done"], [[0, 1], [1, 2], [1, 0]])
     const diagram = modal.locator(PREVIEW_SVG)
     await expect(diagram).toContainText("Decide?")
@@ -448,6 +466,7 @@ test("shrinks a tall diagram to fit the preview", async ({ obsidian }) => {
   await sizeWindow(page)
   await openNote(page, "Text\n", { line: 0, ch: 0 })
   const modal = await openModal(page)
+  await clearDiagram(modal)
   const labels = Array.from({ length: 10 }, (_, i) => `Step ${i + 1}`)
   await buildDiagram(modal, labels, labels.slice(1).map((_, i) => [i, i + 1]))
   const svg = modal.locator(PREVIEW_SVG)
@@ -469,6 +488,7 @@ const NODE_BLOCK = ["```mermaid", "flowchart TB", '    n1["Node 1"]', "```"]
 
 /** Inserts a diagram with one node at the cursor the note was opened with. */
 async function insertOneNode(page: Page, modal: Locator): Promise<void> {
+  await clearDiagram(modal)
   await modal.getByRole("button", { name: "Add node" }).click()
   await modal.getByRole("button", { name: "Insert", exact: true }).click()
   await expect(modal).toHaveCount(0)

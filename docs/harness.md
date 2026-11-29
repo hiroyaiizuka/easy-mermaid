@@ -27,7 +27,8 @@
 | spec | 確かめること |
 | --- | --- |
 | `smoke.spec.ts` | 読み込まれる・コマンドが登録される・設定が開く。起動した Obsidian の中から見た HOME（`process.env.HOME` と `os.homedir()`）が専用の HOME で、ランナーの HOME と違う |
-| `insert-diagram.spec.ts` | `Insert Mermaid diagram`：4 種（フローチャート、「Direction」の行が無いシーケンス図、始点・終点の `[*]` がある状態遷移図、話題の木のマインドマップ）をモーダルで組むと、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。マインドマップの話題を消すと下の話題ごと消える。ノードが 0 個なら挿入できない。中身があるときに図の種類を替えると確認が出る。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。高さ 560px 未満（1000×480・1000×420・760×480・760×420）では、入力欄を上から下までスクロールしても、コードを開いても、図と Insert が画面の中で隠れず、図の枠は 120px 以上、入力欄は 1 行以上見え、モーダルとその中身ははみ出さない。10 ノードの縦の図も、枠の中でスクロールせずに収まる。挿入の位置：リスト項目の中ならリストを続け、コードブロック・frontmatter などの中ならその後ろ（コールアウトの中ならコールアウトに残す）、開いている間にノートが変わっても同じ段落の後ろ、カーソルが閉じない HTML の要素の中にあって、その上の、カーソルから離れた所に入れたら Notice で知らせる。キャンセル・Esc・× で閉じるとノートは変わらない。エディタが無いとコマンドは出ない |
+| `insert-diagram.spec.ts` | `Insert Mermaid diagram`：見本を「Clear」で消してから 4 種（フローチャート、「Direction」の行が無いシーケンス図、始点・終点の `[*]` がある状態遷移図、話題の木のマインドマップ）をモーダルで組むと、プレビューに図が出て、挿入するとカーソル位置（行の途中なら空行で挟む）に ```mermaid ブロックが入り、閲覧モードで描かれる。マインドマップの話題を消すと下の話題ごと消える。ノードが 0 個なら挿入できない。触った図で種類を替えると確認が出る。ラベルを変えるとプレビューの図の文字が変わる。ウィンドウ 1280×800 で 3 ノード 3 リンクでも、図と Insert がスクロールなしで見える。高さ 560px 未満（1000×480・1000×420・760×480・760×420）では、入力欄を上から下までスクロールしても、コードを開いても、図と Insert が画面の中で隠れず、図の枠は 120px 以上、入力欄は 1 行以上見え、モーダルとその中身ははみ出さない。10 ノードの縦の図も、枠の中でスクロールせずに収まる。挿入の位置：リスト項目の中ならリストを続け、コードブロック・frontmatter などの中ならその後ろ（コールアウトの中ならコールアウトに残す）、開いている間にノートが変わっても同じ段落の後ろ、カーソルが閉じない HTML の要素の中にあって、その上の、カーソルから離れた所に入れたら Notice で知らせる。キャンセル・Esc・× で閉じるとノートは変わらない。エディタが無いとコマンドは出ない |
+| `sample-diagram.spec.ts` | ウィンドウ 1280×800 で `Insert Mermaid diagram` を開くと、4 種（フローチャートは開いた直後、ほかは触らずに種類を替えた直後。確認は出ない）それぞれの見本がラベルの欄に入り、プレビューに見本の図（ラベルの文字）が出る。開いた直後と編集モードで、題・最初の行（Diagram type）・そのドロップダウンのフォーカスの枠（3px）がモーダルと左の列のスクロール枠の内側にあり、欠けない（`scrollTop` は 0）。見本のまま Insert すると見本のブロックが入り、閲覧モードで描かれる。向きだけ変えた見本も確認なしで替わり、向きを引き継ぐ。ラベルを 1 つ変えてから替えると確認が出て、元に戻せば出ない。見本のままの「Clear」は確認なしで空になり（触った図では確認が出て、Keep editing なら残る）、プレビューは「Add a node to see a preview.」、Insert と Clear は押せず、次のノードは `Node 1`。スクリーンショットを `e2e-results/screenshots/`（01〜07）に撮り、CI は緑のときもスクリーンショットだけを `e2e-results` の artifact に上げる（落ちたときは今までどおり `e2e-results/` 全体） |
 | `edit-block.spec.ts` | `Edit Mermaid block in GUI`：GUI で挿入したフローチャートと、GUI が書く形の 4 種のブロックを開き直すと、モーダルが同じ中身（種類・ラベル・畳んだコード）で開き、プレビューに同じ図が出る。ラベルを変えて「Save」すると、そのブロックだけが置き換わり（前後の文は不変）、閲覧モードで描かれる。キャンセル・Esc・× ではノートは変わらない。手書きのブロック・手で 1 行足したブロック・ブロックの外・引用の中・閉じていないブロックでは、ノートを変えずに理由を知らせる。開いている間にブロックが変わったら（消されたときも）、置き換えずに知らせる。上に行が足されても同じブロックに保存する。`~~~` のフェンス・空行・フェンスの行・閉じるフェンスの上のカーソルを保つ |
 | `parts.spec.ts` | `Extract Mermaid block to note`：カーソルのある ```mermaid ブロックが、入力した名前の `Mermaid/<名前>.md`（本文はブロックだけ）になり、元の場所が `![[<名前>]]` に置き換わって、閲覧モードの埋め込みの中に図が描かれる。既定の名前は最初のノードのラベル。ブロックの外・コールアウトの中のブロック・`%%` コメントの中の例では、理由の Notice を出してノートを変えない。同じ名前（大文字と小文字は区別しない）の部品ノートがあれば上書きせずに聞き直す。`Insert Mermaid block from library`：一覧から選ぶとカーソル位置に埋め込みが独立した段落として入り、描かれる。部品ノートを直すと埋め込み先の図が変わる。閉じない HTML の要素の中から離れた所に入れたら、どこに入れたかを Notice で知らせる。部品が 0 件なら空の一覧を出し、何も入れない |
 | `markdown-tokens.spec.ts` | 構造の読み取りの単体テスト（`tests/` の note-structure・insertion-notice・mermaid-block。挿入位置とブロックの検出）が使う、Obsidian の Markdown パーサーの印の記録（`tests/obsidian-tokens.ts`）が、固定した Obsidian でも同じか。落ちたらログに新しい記録が出る |
@@ -72,24 +73,22 @@
 
 5. 新しいノートを作り、本文に 1 行だけ何か書いて、その次の行にカーソルを置く。
 6. コマンドパレット（Cmd+P）→ **Insert Mermaid diagram**。
-   - 見える物：左に入力欄（Diagram type・Direction・Nodes・Links）、右に大きなプレビュー（ノードが無い間は「Add a node to see a preview.」の文だけ）。ノードが無い間は「Insert」が押せない。幅が狭いウィンドウでは、図は入力欄の上に出る。
-7. 「Add node」を 3 回。ラベルを Start／Decide?／Done、形を Rectangle／Diamond／Rounded に。
+   - 見える物：題は Insert Mermaid diagram。開いた直後から、フローチャートの見本（Start → Do something → Done）が左の入力欄に入り、右に図が描かれている。左の列のいちばん上の「Diagram type」の行が欠けずに見える。「Nodes」の見出しの横に「Clear」がある。幅が狭いウィンドウでは、図は入力欄の上に出る。
+7. 見本を直す。「Do something」のラベルを Decide? に、形を Diamond に替える。Decide?→Done の矢印のラベルに yes と入れる。
    - 見える物：打つたびに右の図が描き直される。入力欄を動かしても図が隠れない（ふつうの大きさのウィンドウで。極端に低いときのふるまいは README の「分かっている制限」）。
-8. 「Add link」を 2 回。Start→Decide?、Decide?→Done（ラベル yes）。Direction を Left to right に替える。
+8. Direction を Left to right に替える。
    - 見える物：図が横向きになる。
 9. 「Insert」。閲覧モードに切り替える。
    - 見える物：ノートに図が描かれている。ソースを見ると ```mermaid ブロックが入っている。
-10. もう一度 Insert Mermaid diagram →「Diagram type」を **Sequence diagram** に。
-    - 見える物：Direction の行が無くなり、欄の名前が Participants／Messages になる。
-    - 参加者 2 つ（形 Box と Stick figure）、メッセージ 1 つ（ラベル hello）→ Insert → 描かれる。
-    - 続けてもう一度 Insert Mermaid diagram →「Diagram type」を **State diagram** に。欄の名前が States／Transitions になる。状態 2 つ（Idle・Busy。形 State）、遷移 3 つ（Start [*]→Idle、Idle→Busy（ラベル go）、Busy→End [*]）→ Insert → 始点と終点の印つきで描かれる。
-11. もう一度 → **Mind map**。「Add topic」は、最後に触った行の子を足す（無ければ根の子。話題が 1 つも無ければ、足した話題が根になる）。次の順で木を作る。
-    1. 「Add topic」→ ラベル Plan（これが根）。
-    2. 「Add topic」→ ラベル A（Plan の子になる）。
-    3. Plan の行のラベル欄を 1 回クリックしてから「Add topic」→ ラベル B（Plan の子になる）。
-    4. A の行のラベル欄をクリックしてから「Add topic」→ ラベル A-1（A の子になる）。
+10. もう一度 Insert Mermaid diagram。今度は見本に触らずに「Clear」を押す。
+    - 見える物：確認は出ずに空になる。プレビューは「Add a node to see a preview.」、「Insert」と「Clear」は押せない。
+    - 空のまま「Diagram type」を **Sequence diagram** に替える。確認は出ず、見本（Alice と Bob、Request と Reply）に替わる。Direction の行が無くなり、欄の名前が Participants／Messages になる。
+    - Request のラベルを hello に替えて「Insert」→ 描かれる。
+    - 続けてもう一度 Insert Mermaid diagram →（触らずに）「Diagram type」を **State diagram** に。確認は出ず、見本（[*] → Idle → Running → [*]）に替わる。欄の名前が States／Transitions になる。そのまま「Insert」→ 始点と終点の印つきで描かれる。
+11. もう一度 Insert Mermaid diagram →（触らずに）**Mind map** に。見本（Topic の下に Idea 1 と Idea 2、Idea 1 の下に Detail）に替わる。
     - 見える物：Links の欄が無い。行が深さぶん字下げされる。各行の形の隣に、親を選ぶドロップダウン（画面に名前は出ない。根の行は `(root)` で選べない）があり、親を選び直せる。
-    - Insert の前に：中身がある今の状態で Diagram type を替えようとすると、「Switch diagram type?」の確認（「Switching the diagram type clears the current diagram.」）が出る。「Keep editing」を押すと種類も中身も残る。
+    - Topic のラベルを Plan に替える。Idea 2 の行のラベル欄をクリックしてから「Add topic」を押す（「Add topic」は最後に触った行の子を足す。無ければ根の子）。足した話題（Topic 5）が Idea 2 の下に字下げされて入る。
+    - Insert の前に、触った図での確認を見る：「Diagram type」を替えようとすると「Switch diagram type?」（「Switching the diagram type replaces the current diagram with a sample of the new type.」）が出る。「Keep editing」を押すと種類も中身も残る。「Clear」を押すと「Clear the diagram?」（「Clearing removes every node and link from the current diagram.」）が出る。ここも「Keep editing」で残る。
     - 「Insert」→ 閲覧モードで描かれる。
 
 #### 開き直して直す（1 分）

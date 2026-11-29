@@ -1,17 +1,17 @@
 import type { EditorView } from '@codemirror/view';
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
-import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, pickDirection, type TreeEntry, treeOrder } from '../core/diagram';
+import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, type TreeEntry, treeOrder } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
 import { movedAwayMessage } from '../core/insertion-notice';
+import { isUntouchedSample, nextNodeNumber, sampleDiagram } from '../core/sample';
 import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
-import { SwitchTypeModal } from './switch-type-modal';
+import { CLEAR, DiscardConfirmModal, type DiscardPrompt, SWITCH_TYPE } from './discard-confirm-modal';
 
 const PREVIEW_DELAY_MS = 300;
 const ROOT_OPTION = '(root)';
-const NODE_NUMBER = /^n(\d+)$/;
 
 /** 既にある ```mermaid ブロックを開き直したとき。`save` は書き直せたら true（モーダルを閉じる）。 */
 export interface EditTarget {
@@ -30,8 +30,8 @@ export class InsertDiagramModal extends Modal {
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
 	private typeDropdown!: DropdownComponent;
-	/** 種類を替えるかを聞いている間の確認。閉じたらその答えは捨てる。 */
-	private switchConfirm: SwitchTypeModal | null = null;
+	/** 図を消すか（種類を替える・Clear）を聞いている間の確認。閉じたらその答えは捨てる。 */
+	private discardConfirm: DiscardConfirmModal | null = null;
 	private nodesEl!: HTMLElement;
 	/** 木の行。選んだ行の印を、行を作り直さずに付け替える。 */
 	private readonly nodeRows = new Map<string, HTMLElement>();
@@ -45,6 +45,7 @@ export class InsertDiagramModal extends Modal {
 	private directionDropdown!: DropdownComponent;
 	private nodesHeading!: Setting;
 	private addNodeButton!: ButtonComponent;
+	private clearButton!: ButtonComponent;
 	private linksHeading!: Setting;
 	private addLinkButton!: ButtonComponent;
 	private readonly schedulePreview = debounce(() => this.renderPreview(), PREVIEW_DELAY_MS, true);
@@ -61,14 +62,10 @@ export class InsertDiagramModal extends Modal {
 		this.cursor = editor.getCursor('to');
 		this.view = editorView(editor);
 		this.preferredDirection = edit?.diagram.direction || defaultDirection;
-		this.diagram = edit?.diagram ?? this.emptyDiagram(DIAGRAMS[0]);
-		// 開き直した図の id（`n1`…）は保ち、足すノードはその続きの番号にする。
-		const numbers = this.diagram.nodes.map((node) => Number(node.id.match(NODE_NUMBER)?.[1] ?? 0));
-		this.nextNodeNumber = Math.max(0, ...numbers) + 1;
-	}
-
-	private emptyDiagram(definition: DiagramDefinition): Diagram {
-		return { type: definition.id, direction: pickDirection(definition, this.preferredDirection), nodes: [], links: [] };
+		// 新しく開いたら、空からではなく小さな見本から始める。開き直した図は読み取った中身のまま。
+		this.diagram = edit?.diagram ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
+		// 開き直した図や見本の id（`n1`…）は保ち、足すノードはその続きの番号にする。
+		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 	}
 
 	private get definition(): DiagramDefinition {
@@ -122,9 +119,16 @@ export class InsertDiagramModal extends Modal {
 			});
 		});
 
-		this.nodesHeading = new Setting(form).setHeading().addButton((button) => {
-			this.addNodeButton = button.onClick(() => this.addNode());
-		});
+		this.nodesHeading = new Setting(form).setHeading()
+			.addButton((button) => {
+				this.clearButton = button
+					// ツールチップは付けない（Obsidian はツールチップを aria-label にするので、ボタンの名前が「Clear」でなくなる）。
+					.setButtonText('Clear')
+					.onClick(() => this.requestClear());
+			})
+			.addButton((button) => {
+				this.addNodeButton = button.onClick(() => this.addNode());
+			});
 		this.nodesEl = form.createDiv({ cls: 'easy-mermaid-nodes' });
 
 		this.linksHeading = new Setting(form).setHeading().addButton((button) => {
@@ -140,11 +144,13 @@ export class InsertDiagramModal extends Modal {
 			});
 
 		this.refresh();
+		// 見本や開き直した図は、待たずに描く。
+		this.schedulePreview.run();
 	}
 
 	onClose(): void {
-		const confirm = this.switchConfirm;
-		this.switchConfirm = null;
+		const confirm = this.discardConfirm;
+		this.discardConfirm = null;
 		confirm?.close();
 		this.schedulePreview.cancel();
 		this.tracker?.stop();
@@ -153,28 +159,58 @@ export class InsertDiagramModal extends Modal {
 		this.onClosed();
 	}
 
-	/** 中身（状態遷移図ではノードの無い `[*] --> [*]` も）があるときは、消す前に確かめる。 */
+	/** 種類を替えると、今の図は新しい種類の見本に置き換わる。失う物があれば先に確かめる。 */
 	private requestType(type: string): void {
-		if (this.diagram.nodes.length === 0 && this.diagram.links.length === 0) {
-			this.switchType(type);
-			return;
-		}
-		const confirm = new SwitchTypeModal(this.app, (switched) => {
-			if (this.switchConfirm !== confirm) return;
-			this.switchConfirm = null;
-			if (switched) this.switchType(type);
+		this.confirmDiscard(SWITCH_TYPE, (confirmed) => {
+			if (confirmed) this.switchType(type);
 			else this.typeDropdown.setValue(this.diagram.type);
 		});
-		this.switchConfirm = confirm;
-		confirm.open();
 	}
 
+	/** 新しい種類の見本に替える。向きは引き継ぐ。 */
 	private switchType(type: string): void {
-		this.diagram = this.emptyDiagram(diagramDefinition(type));
-		this.nextNodeNumber = 1;
+		this.diagram = sampleDiagram(diagramDefinition(type), this.preferredDirection);
+		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 		this.selectedId = null;
 		this.renderDefinition();
 		this.refresh();
+	}
+
+	/** 空から始めたいとき。種類と向きはそのまま、ノードと辺を全部消す。 */
+	private requestClear(): void {
+		this.confirmDiscard(CLEAR, (confirmed) => {
+			if (!confirmed) return;
+			this.diagram.nodes = [];
+			this.diagram.links = [];
+			this.nextNodeNumber = 1;
+			this.selectedId = null;
+			this.refresh();
+			// 押した Clear は押せなくなるので、フォーカスを次に押す物へ移す。
+			this.addNodeButton.buttonEl.focus();
+		});
+	}
+
+	/**
+	 * 中身（状態遷移図ではノードの無い `[*] --> [*]` も）を消す前に確かめる。
+	 * 空のときと、新しく開いて触っていない見本のときは、失う物が無いので確かめずに進める。
+	 * 編集モードの図は、見本と同じ中身でもノートから読んだ物なので確かめる。
+	 */
+	private confirmDiscard(prompt: DiscardPrompt, decided: (confirmed: boolean) => void): void {
+		if (this.isEmpty() || (!this.edit && isUntouchedSample(this.definition, this.diagram))) {
+			decided(true);
+			return;
+		}
+		const confirm = new DiscardConfirmModal(this.app, prompt, (confirmed) => {
+			if (this.discardConfirm !== confirm) return;
+			this.discardConfirm = null;
+			decided(confirmed);
+		});
+		this.discardConfirm = confirm;
+		confirm.open();
+	}
+
+	private isEmpty(): boolean {
+		return this.diagram.nodes.length === 0 && this.diagram.links.length === 0;
 	}
 
 	private addNode(): void {
@@ -220,6 +256,7 @@ export class InsertDiagramModal extends Modal {
 
 	private changed(): void {
 		this.insertButton.setDisabled(this.diagram.nodes.length === 0);
+		this.clearButton.setDisabled(this.isEmpty());
 		this.source = this.diagram.nodes.length === 0 ? '' : generateMermaid(this.diagram);
 		this.codeEl.setText(this.source);
 		if (this.diagram.nodes.length === 0) {
