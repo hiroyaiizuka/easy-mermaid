@@ -28,9 +28,9 @@ export function canvasFiles(app: App): { open: TFile[]; others: TFile[] } {
 }
 
 /** `note` と同じフォルダに `<ノート名>.canvas`（あれば番号を付けて）を空の Canvas で作る。 */
-export async function createCanvasNextTo(app: App, note: TFile | null): Promise<TFile> {
-	const folder = note?.parent ?? app.vault.getRoot();
-	const name = freeCanvasName(note?.basename ?? 'Untitled', folder.children.map((child) => child.name));
+export async function createCanvasNextTo(app: App, note: TFile): Promise<TFile> {
+	const folder = note.parent ?? app.vault.getRoot();
+	const name = freeCanvasName(note.basename, folder.children.map((child) => child.name));
 	return app.vault.create(normalizePath(folder.isRoot() ? name : `${folder.path}/${name}`), EMPTY_CANVAS);
 }
 

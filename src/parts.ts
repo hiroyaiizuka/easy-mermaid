@@ -21,13 +21,8 @@ export interface Picked {
 	block: MermaidBlock;
 }
 
-/** カーソルの ```mermaid ブロックと、それを持つノート。見つからなければ理由を知らせて null。 */
-export function pickBlockAtCursor(editor: Editor, view: NoteView, action: BlockAction): { source: TFile; picked: Picked } | null {
-	const source = view.file;
-	if (!source) {
-		new Notice(action === 'send' ? 'Save the note before sending a block from it.' : 'Save the note before extracting a block from it.');
-		return null;
-	}
+/** カーソルの ```mermaid ブロックと、そのとき読んだノート。見つからなければ理由を知らせて null。 */
+export function pickBlockAtCursor(editor: Editor, action: BlockAction): Picked | null {
 	const cm = editorView(editor);
 	const note = cm && readNote(cm);
 	if (!cm || !note) {
@@ -39,13 +34,18 @@ export function pickBlockAtCursor(editor: Editor, view: NoteView, action: BlockA
 		new Notice(missingBlockMessage(lookup.reason, action));
 		return null;
 	}
-	return { source, picked: { cm, note, block: lookup.block } };
+	return { cm, note, block: lookup.block };
 }
 
 /** カーソルのある ```mermaid ブロックを、名前を聞いて部品ノートに切り出し、元の場所を埋め込みに置き換える。 */
 export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, setting: string, openModal: OpenModal): void {
-	const found = pickBlockAtCursor(editor, view, 'extract');
-	if (found) askNameAndExtract(app, editor, view, found.source, found.picked, resolveFolder(app, setting), openModal);
+	const source = view.file;
+	if (!source) {
+		new Notice('Save the note before extracting a block from it.');
+		return;
+	}
+	const picked = pickBlockAtCursor(editor, 'extract');
+	if (picked) askNameAndExtract(app, editor, view, source, picked, resolveFolder(app, setting), openModal);
 }
 
 /**
@@ -69,7 +69,9 @@ export function askNameAndExtract(
 		extract(app, editor, view, source, picked, folder, typed ?? numberedPartName(existing)).then((part) => {
 			if (part) onExtracted?.(part);
 		}, (error: unknown) => {
-			new Notice(`Could not extract the block: ${error instanceof Error ? error.message : String(error)}`);
+			new Notice(`Could not extract the block: ${messageOf(error)}`);
+		}).catch((error: unknown) => {
+			new Notice(`The block was extracted, but the next step failed: ${messageOf(error)}`);
 		});
 		return null;
 	}, onClosed));
@@ -185,4 +187,8 @@ async function ensureFolder(app: App, folder: string): Promise<void> {
 		if (found) throw new Error(`${path} is a file, not a folder.`);
 		await app.vault.createFolder(path);
 	}
+}
+
+export function messageOf(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }

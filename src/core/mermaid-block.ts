@@ -70,6 +70,11 @@ export function isSameBlock(lines: readonly string[], structure: NoteStructure, 
 		&& again.block.lines.every((line, i) => line === block.lines[i]);
 }
 
+/** ノートが `block` だけ（ブロックの外は空行だけ）か。部品フォルダのノートを、そのまま部品として送ってよいかに使う。 */
+export function isOnlyBlock(lines: readonly string[], block: MermaidBlock): boolean {
+	return lines.every((line, i) => (i >= block.start && i <= block.end) || line.trim() === '');
+}
+
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
 export function toPartNoteBody(source: string): string {
 	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockReplacement, embedReplacement, findMermaidBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
+import { blockReplacement, embedReplacement, findMermaidBlock, isOnlyBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
 import { recordedStructure } from './recorded-structure';
 
 // 構造の事実は、Obsidian 1.15.1 のエディタの構文木から記録した印で読む（tests/obsidian-tokens.ts）。
@@ -233,5 +233,20 @@ describe('missingBlockMessage', () => {
 		expect(missingBlockMessage('outside', 'send')).toBe('Put the cursor inside a ```mermaid block to send it to a canvas.');
 		expect(missingBlockMessage('container', 'send')).toBe('Mermaid blocks inside a quote, callout, or list can\'t be sent to a canvas. Nothing was changed.');
 		expect(missingBlockMessage('unclosed', 'send')).toBe('This ```mermaid block has no closing fence. Close it, then send it to a canvas.');
+	});
+});
+
+describe('isOnlyBlock', () => {
+	const block = (start: number, lines: string[]) => ({ start, end: start + lines.length - 1, source: lines.slice(1, -1).join('\n'), lines });
+	const fenced = ['```mermaid', 'flowchart LR', '```'];
+
+	it('is true for a note that holds just the block, blank lines around it allowed', () => {
+		expect(isOnlyBlock([...fenced, ''], block(0, fenced))).toBe(true);
+		expect(isOnlyBlock(['', ...fenced, '  ', ''], block(1, fenced))).toBe(true);
+	});
+
+	it('is false when the note has text or another block besides it', () => {
+		expect(isOnlyBlock(['Intro', '', ...fenced, ''], block(2, fenced))).toBe(false);
+		expect(isOnlyBlock([...fenced, '', ...fenced], block(4, fenced))).toBe(false);
 	});
 });
