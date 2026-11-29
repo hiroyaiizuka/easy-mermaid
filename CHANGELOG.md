@@ -6,7 +6,7 @@
 
 > Send Mermaid parts to Canvas and Excalidraw, and choose what to do with a part after picking it from the library.
 
-日付はタグを打つ日に直す（`docs/harness.md` の「リリース手順」）。
+<!-- 日付はタグを打つ日に直す（docs/harness.md の「リリース手順」）。 -->
 
 ### 追加（Added）
 
@@ -18,7 +18,8 @@
   - 送り先は、開いている Canvas・Vault の `.canvas`・ノートの隣の新しい Canvas から選ぶ。既存のノードの右隣に置き、既存のノード・辺は変えない。
   - Canvas が開いていればその画面に現れる。開いていなければ `.canvas` の JSON に書き足す（読めない JSON には何も書かない）。
 - **Send Mermaid block to Excalidraw**（PR #22）：カーソルのある ```mermaid ブロックを Excalidraw の図面に置く。
-  - [Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要がある。無ければ何も変えずに知らせる（このプラグインから入れたり取りに行ったりはしない）。
+  - [Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要がある。無ければ、切り出しより先に知らせて止まる（このプラグインから入れたり取りに行ったりはしない）。
+  - 部品でないブロックは、Canvas と同じく先に部品ノートに切り出す（元の場所は埋め込みに替わる）。
   - Shapes は Excalidraw の図形にして置く。手で直せるが写し。マインドマップなど一部の種類は画像 1 枚になる。
   - Embed は部品ノートの埋め込み。部品を直すと図面の中の図も変わる。
   - 形の既定は Shapes（仮。オーナーの答えで変わることがある）。
