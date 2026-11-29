@@ -102,6 +102,12 @@ describe('planLaunch', () => {
 		}
 	});
 
+	it('drops ELECTRON_RUN_AS_NODE whatever its case on Windows', () => {
+		const windows = host({ realHome: 'C:\\Users\\Owner', platform: 'win32', env: { [ALLOW_LOCAL_DISPLAY_ENV]: '1', Electron_Run_As_Node: '1' } });
+
+		expect(Object.keys(planLaunch(input({ home: 'C:\\Users\\Owner\\repo\\home', configDir: 'C:\\Users\\Owner\\repo\\run\\config' }), windows).env)).not.toContain('Electron_Run_As_Node');
+	});
+
 	it('passes on only the runner variables Obsidian needs', () => {
 		const { env } = planLaunch(input(), host());
 
