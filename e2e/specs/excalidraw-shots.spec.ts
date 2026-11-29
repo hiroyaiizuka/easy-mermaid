@@ -123,24 +123,29 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 /** Creates `filename`.excalidraw.md with ExcalidrawAutomate, opens it and points window.e2eEa at its view. */
-async function openDrawing(page: Page, filename: string): Promise<void> {
-  await page.evaluate(async (filename) => {
+async function openDrawing(page: Page, filename: string): Promise<string> {
+  const drawing = await page.evaluate(async (filename) => {
     const ea = window.ExcalidrawAutomate.getAPI()
     ea.reset()
-    await ea.create({ filename, foldername: "", onNewPane: false })
+    // Without foldername, Excalidraw's default folder ("Excalidraw/") is used.
+    const created: string = await ea.create({ filename, onNewPane: false })
     window.e2eEa = ea
     window.e2eShot = {}
+    return created
   }, filename)
   await page.waitForFunction(
-    (filename) => {
-      const v = (window.app.workspace as any).activeLeaf?.view
-      if (v?.getViewType?.() !== "excalidraw" || !v.file?.path?.startsWith(filename) || !v.excalidrawAPI) return false
+    (drawing) => {
+      const leaves = (window.app.workspace as any).getLeavesOfType("excalidraw") as any[]
+      const v = leaves.map((leaf) => leaf.view).find((view) => view?.file?.path === drawing)
+      if (!v?.excalidrawAPI) return false
       window.e2eEa.setView(v)
       return true
     },
-    filename,
+    drawing,
     { timeout: 60_000 },
   )
+  findings[`drawing.${filename}`] = drawing
+  return drawing
 }
 
 /** Everything the Excalidraw view of window.e2eEa currently holds, summarised. */
