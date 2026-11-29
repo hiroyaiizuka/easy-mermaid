@@ -122,8 +122,8 @@ export class InsertDiagramModal extends Modal {
 		this.nodesHeading = new Setting(form).setHeading()
 			.addButton((button) => {
 				this.clearButton = button
+					// ツールチップは付けない（Obsidian はツールチップを aria-label にするので、ボタンの名前が「Clear」でなくなる）。
 					.setButtonText('Clear')
-					.setTooltip('Remove everything and start from an empty diagram')
 					.onClick(() => this.requestClear());
 			})
 			.addButton((button) => {
