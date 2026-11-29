@@ -44,9 +44,14 @@ jobs:
           key: obsidian-e2e-${{ hashFiles('e2e/obsidian/paths.ts') }}
       # 本物の Obsidian（固定した版の AppImage）を仮想ディスプレイで起動して確かめる
       - run: xvfb-run -a npm run test:e2e
-      # 緑のときも上げる（E2E が撮ったスクリーンショット e2e-results/screenshots/ を見られるように）
-      - if: always()
+      - if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results
           path: e2e-results/
+      # 緑のときは、E2E が撮ったスクリーンショットだけを同じ名前で上げる（テストごとの Obsidian の作業フォルダまでは上げない）
+      - if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: e2e-results/screenshots/

@@ -154,6 +154,22 @@ test("opens a block for editing with its own diagram, not the sample, and the to
   await screenshot(page, "05-edit-open.png")
 })
 
+test("asks before replacing a block opened for editing, even when it reads the same as the sample", async ({ obsidian }) => {
+  const { page } = obsidian
+  await openNote(page, ["```mermaid", ...SAMPLES.flowchart.block, "```", ""].join("\n"), { line: 1, ch: 2 })
+  const modal = await runCommand(page, EDIT, "Edit Mermaid diagram")
+  await expect(labels(modal)).toHaveValues([...SAMPLES.flowchart.labels])
+  const confirm = page.locator(".easy-mermaid-discard-confirm")
+
+  await modal.locator(DROPDOWN).first().selectOption("mindmap")
+  await expect(confirm).toContainText("replaces the current diagram")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await modal.getByRole("button", { name: "Clear", exact: true }).click()
+  await expect(confirm).toContainText("Clearing removes every node and link")
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(labels(modal)).toHaveValues([...SAMPLES.flowchart.labels])
+})
+
 test("switches an untouched sample to the new type's sample without asking, keeping the direction", async ({ obsidian }) => {
   const { page } = obsidian
   await sizeWindow(page)
@@ -206,6 +222,7 @@ test("clears the sample to start from an empty diagram", async ({ obsidian }) =>
   await expect(modal.locator(PREVIEW_SVG)).toHaveCount(0)
   await expect(modal.getByRole("button", { name: "Insert", exact: true }), "nothing to insert").toBeDisabled()
   await expect(clear, "nothing left to clear").toBeDisabled()
+  await expect(modal.getByRole("button", { name: "Add node" }), "focus moves on from the disabled button").toBeFocused()
   await expect(modal.locator(DROPDOWN).first(), "the type stays").toHaveValue("flowchart")
   await screenshot(page, "07-after-clear.png")
 

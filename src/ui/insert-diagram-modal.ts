@@ -182,18 +182,21 @@ export class InsertDiagramModal extends Modal {
 			if (!confirmed) return;
 			this.diagram.nodes = [];
 			this.diagram.links = [];
-			this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
+			this.nextNodeNumber = 1;
 			this.selectedId = null;
 			this.refresh();
+			// 押した Clear は押せなくなるので、フォーカスを次に押す物へ移す。
+			this.addNodeButton.buttonEl.focus();
 		});
 	}
 
 	/**
 	 * 中身（状態遷移図ではノードの無い `[*] --> [*]` も）を消す前に確かめる。
-	 * 空のときと、触っていない見本のときは、失う物が無いので確かめずに進める。
+	 * 空のときと、新しく開いて触っていない見本のときは、失う物が無いので確かめずに進める。
+	 * 編集モードの図は、見本と同じ中身でもノートから読んだ物なので確かめる。
 	 */
 	private confirmDiscard(prompt: DiscardPrompt, decided: (confirmed: boolean) => void): void {
-		if (this.isEmpty() || isUntouchedSample(this.definition, this.diagram)) {
+		if (this.isEmpty() || (!this.edit && isUntouchedSample(this.definition, this.diagram))) {
 			decided(true);
 			return;
 		}
