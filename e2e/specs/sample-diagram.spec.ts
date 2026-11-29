@@ -55,9 +55,9 @@ async function openNote(page: Page, body: string, cursor: { line: number; ch: nu
   )
 }
 
-async function sizeWindow(page: Page): Promise<void> {
-  await page.evaluate(({ width, height }) => window.require("@electron/remote").getCurrentWindow().setContentSize(width, height), WINDOW)
-  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([WINDOW.width, WINDOW.height])
+async function sizeWindow(page: Page, size = WINDOW): Promise<void> {
+  await page.evaluate(({ width, height }) => window.require("@electron/remote").getCurrentWindow().setContentSize(width, height), size)
+  await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([size.width, size.height])
 }
 
 async function runCommand(page: Page, id: string, title: string): Promise<Locator> {
@@ -253,3 +253,26 @@ test("asks before clearing a diagram that is no longer the sample", async ({ obs
   await expect(modal.locator(".easy-mermaid-node")).toHaveCount(0)
   await expect(modal.locator(".easy-mermaid-link")).toHaveCount(0)
 })
+
+// Two columns (the owner's size and a short laptop) and one column (a narrow split screen).
+for (const size of [WINDOW, { width: 1000, height: 480 }, { width: 760, height: 480 }]) {
+  test(`shows the whole names at both ends of each link at ${size.width}x${size.height}`, async ({ obsidian }) => {
+    const { page } = obsidian
+    await sizeWindow(page, size)
+    await openNote(page, "Text\n", { line: 0, ch: 0 })
+    const modal = await runCommand(page, INSERT, "Insert Mermaid diagram")
+    await expect(modal.locator(PREVIEW_SVG)).toContainText("Do something")
+    const ends = await modal.locator(".easy-mermaid-link").evaluateAll((rows) => rows.flatMap((row) =>
+      Array.from(row.querySelectorAll<HTMLSelectElement>("select.easy-mermaid-link-from, select.easy-mermaid-link-to")).map((select) => {
+        const style = getComputedStyle(select)
+        const context = document.createElement("canvas").getContext("2d")
+        if (!context) throw new Error("no canvas")
+        context.font = style.font
+        const text = select.options[select.selectedIndex]?.text ?? ""
+        return { text, width: context.measureText(text).width, room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) }
+      })))
+    expect(ends.map((end) => end.text), "from and to of both links").toEqual(["Start", "Do something", "Do something", "Done"])
+    for (const end of ends) expect(end.width, `"${end.text}" fits without an ellipsis ${JSON.stringify(end)}`).toBeLessThanOrEqual(end.room)
+    if (size === WINDOW) await screenshot(page, "08-link-row-after.png")
+  })
+}
