@@ -52,4 +52,15 @@ export const STATE: GraphDefinition = {
 		from: [{ id: '[*]', name: 'Start [*]' }],
 		to: [{ id: '[*]', name: 'End [*]' }],
 	},
+	sample: () => ({
+		nodes: [
+			{ id: 'n1', label: 'Idle', shape: 'state' },
+			{ id: 'n2', label: 'Running', shape: 'state' },
+		],
+		links: [
+			{ from: '[*]', to: 'n1', style: 'transition', label: '' },
+			{ from: 'n1', to: 'n2', style: 'transition', label: '' },
+			{ from: 'n2', to: '[*]', style: 'transition', label: '' },
+		],
+	}),
 };

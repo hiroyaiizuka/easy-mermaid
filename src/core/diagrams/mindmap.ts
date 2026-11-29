@@ -19,4 +19,13 @@ export const MINDMAP: TreeDefinition = {
 		quotedShape('cloud', 'Cloud', ')', '('),
 		quotedShape('hexagon', 'Hexagon', '{{', '}}'),
 	],
+	sample: () => ({
+		nodes: [
+			{ id: 'n1', label: 'Topic', shape: 'default' },
+			{ id: 'n2', label: 'Idea 1', shape: 'default', parent: 'n1' },
+			{ id: 'n3', label: 'Detail', shape: 'default', parent: 'n2' },
+			{ id: 'n4', label: 'Idea 2', shape: 'default', parent: 'n1' },
+		],
+		links: [],
+	}),
 };

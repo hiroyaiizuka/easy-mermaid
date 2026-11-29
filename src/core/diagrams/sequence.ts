@@ -49,4 +49,14 @@ export const SEQUENCE: GraphDefinition = {
 		message('cross', 'Cross', '-x'),
 		message('async', 'Open arrow (async)', '-)'),
 	],
+	sample: () => ({
+		nodes: [
+			{ id: 'n1', label: 'Alice', shape: 'participant' },
+			{ id: 'n2', label: 'Bob', shape: 'participant' },
+		],
+		links: [
+			{ from: 'n1', to: 'n2', style: 'solid', label: 'Request' },
+			{ from: 'n2', to: 'n1', style: 'dotted', label: 'Reply' },
+		],
+	}),
 };

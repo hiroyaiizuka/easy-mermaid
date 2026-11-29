@@ -1,17 +1,17 @@
 import type { EditorView } from '@codemirror/view';
 import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPosition, Modal, Notice, Setting } from 'obsidian';
-import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, pickDirection, type TreeEntry, treeOrder } from '../core/diagram';
+import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, type TreeEntry, treeOrder } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { planInsertion } from '../core/insertion';
 import { movedAwayMessage } from '../core/insertion-notice';
+import { isUntouchedSample, nextNodeNumber, sampleDiagram } from '../core/sample';
 import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
 import { MermaidPreview } from '../preview';
 import { SwitchTypeModal } from './switch-type-modal';
 
 const PREVIEW_DELAY_MS = 300;
 const ROOT_OPTION = '(root)';
-const NODE_NUMBER = /^n(\d+)$/;
 
 /** 既にある ```mermaid ブロックを開き直したとき。`save` は書き直せたら true（モーダルを閉じる）。 */
 export interface EditTarget {
@@ -45,6 +45,7 @@ export class InsertDiagramModal extends Modal {
 	private directionDropdown!: DropdownComponent;
 	private nodesHeading!: Setting;
 	private addNodeButton!: ButtonComponent;
+	private clearButton!: ButtonComponent;
 	private linksHeading!: Setting;
 	private addLinkButton!: ButtonComponent;
 	private readonly schedulePreview = debounce(() => this.renderPreview(), PREVIEW_DELAY_MS, true);
@@ -61,14 +62,10 @@ export class InsertDiagramModal extends Modal {
 		this.cursor = editor.getCursor('to');
 		this.view = editorView(editor);
 		this.preferredDirection = edit?.diagram.direction || defaultDirection;
-		this.diagram = edit?.diagram ?? this.emptyDiagram(DIAGRAMS[0]);
-		// 開き直した図の id（`n1`…）は保ち、足すノードはその続きの番号にする。
-		const numbers = this.diagram.nodes.map((node) => Number(node.id.match(NODE_NUMBER)?.[1] ?? 0));
-		this.nextNodeNumber = Math.max(0, ...numbers) + 1;
-	}
-
-	private emptyDiagram(definition: DiagramDefinition): Diagram {
-		return { type: definition.id, direction: pickDirection(definition, this.preferredDirection), nodes: [], links: [] };
+		// 新しく開いたら、空からではなく小さな見本から始める。開き直した図は読み取った中身のまま。
+		this.diagram = edit?.diagram ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
+		// 開き直した図や見本の id（`n1`…）は保ち、足すノードはその続きの番号にする。
+		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 	}
 
 	private get definition(): DiagramDefinition {
@@ -122,9 +119,16 @@ export class InsertDiagramModal extends Modal {
 			});
 		});
 
-		this.nodesHeading = new Setting(form).setHeading().addButton((button) => {
-			this.addNodeButton = button.onClick(() => this.addNode());
-		});
+		this.nodesHeading = new Setting(form).setHeading()
+			.addButton((button) => {
+				this.clearButton = button
+					.setButtonText('Clear')
+					.setTooltip('Remove everything and start from an empty diagram')
+					.onClick(() => this.clear());
+			})
+			.addButton((button) => {
+				this.addNodeButton = button.onClick(() => this.addNode());
+			});
 		this.nodesEl = form.createDiv({ cls: 'easy-mermaid-nodes' });
 
 		this.linksHeading = new Setting(form).setHeading().addButton((button) => {
@@ -140,6 +144,9 @@ export class InsertDiagramModal extends Modal {
 			});
 
 		this.refresh();
+		// 見本や開き直した図は、待たずに描く。
+		this.schedulePreview.cancel();
+		if (this.source) this.renderPreview();
 	}
 
 	onClose(): void {
@@ -153,9 +160,12 @@ export class InsertDiagramModal extends Modal {
 		this.onClosed();
 	}
 
-	/** 中身（状態遷移図ではノードの無い `[*] --> [*]` も）があるときは、消す前に確かめる。 */
+	/**
+	 * 中身（状態遷移図ではノードの無い `[*] --> [*]` も）があるときは、消す前に確かめる。
+	 * 触っていない見本は、替えても失う物が無いので確かめない。
+	 */
 	private requestType(type: string): void {
-		if (this.diagram.nodes.length === 0 && this.diagram.links.length === 0) {
+		if (this.isEmpty() || isUntouchedSample(this.definition, this.diagram)) {
 			this.switchType(type);
 			return;
 		}
@@ -169,12 +179,26 @@ export class InsertDiagramModal extends Modal {
 		confirm.open();
 	}
 
+	/** 新しい種類の見本に替える。向きは引き継ぐ。 */
 	private switchType(type: string): void {
-		this.diagram = this.emptyDiagram(diagramDefinition(type));
-		this.nextNodeNumber = 1;
+		this.diagram = sampleDiagram(diagramDefinition(type), this.preferredDirection);
+		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 		this.selectedId = null;
 		this.renderDefinition();
 		this.refresh();
+	}
+
+	/** 空から始めたいとき。種類と向きはそのまま、ノードと辺を全部消す。 */
+	private clear(): void {
+		this.diagram.nodes = [];
+		this.diagram.links = [];
+		this.nextNodeNumber = 1;
+		this.selectedId = null;
+		this.refresh();
+	}
+
+	private isEmpty(): boolean {
+		return this.diagram.nodes.length === 0 && this.diagram.links.length === 0;
 	}
 
 	private addNode(): void {
@@ -220,6 +244,7 @@ export class InsertDiagramModal extends Modal {
 
 	private changed(): void {
 		this.insertButton.setDisabled(this.diagram.nodes.length === 0);
+		this.clearButton.setDisabled(this.isEmpty());
 		this.source = this.diagram.nodes.length === 0 ? '' : generateMermaid(this.diagram);
 		this.codeEl.setText(this.source);
 		if (this.diagram.nodes.length === 0) {
