@@ -15,6 +15,7 @@ declare global {
     ExcalidrawAutomate?: any
     e2eEa?: any
     e2eShot?: Record<string, any>
+    e2eFit(elements: any[]): void
   }
 }
 
@@ -75,9 +76,12 @@ test.beforeAll(async () => {
   }
 })
 
-test.afterAll(() => {
+// After every test, merged into what is on disk: a failed test restarts the worker and its module state.
+test.afterEach(() => {
   fs.mkdirSync(SCREENSHOTS, { recursive: true })
-  fs.writeFileSync(path.join(SCREENSHOTS, "excalidraw-findings.json"), JSON.stringify(findings, null, 2))
+  const file = path.join(SCREENSHOTS, "excalidraw-findings.json")
+  const previous = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>) : {}
+  fs.writeFileSync(file, JSON.stringify({ ...previous, ...findings }, null, 2))
 })
 
 /** Copies both plugins into the running vault and turns them on, Extras first. */
@@ -131,8 +135,17 @@ async function openDrawing(page: Page, filename: string): Promise<string> {
     const created: string = await ea.create({ filename, onNewPane: false })
     window.e2eEa = ea
     window.e2eShot = {}
+    // Fit with a margin so the floating toolbar does not cover the top of the scene.
+    window.e2eFit = (elements) =>
+      window.e2eEa.getExcalidrawAPI().scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.7, animate: false })
     return created
   }, filename)
+  await waitForDrawingView(page, drawing)
+  findings[`drawing.${filename}`] = drawing
+  return drawing
+}
+
+async function waitForDrawingView(page: Page, drawing: string): Promise<void> {
   await page.waitForFunction(
     (drawing) => {
       const leaves = (window.app.workspace as any).getLeavesOfType("excalidraw") as any[]
@@ -144,8 +157,6 @@ async function openDrawing(page: Page, filename: string): Promise<string> {
     drawing,
     { timeout: 60_000 },
   )
-  findings[`drawing.${filename}`] = drawing
-  return drawing
 }
 
 /** Everything the Excalidraw view of window.e2eEa currently holds, summarised. */
@@ -221,11 +232,11 @@ test("shapes vs embed of the same part, before and after editing the part", asyn
           e.y += 0 - minY
         }
         const file = window.app.vault.getAbstractFileByPath(part)
-        const embedId = ea.addEmbeddable(620, 0, 520, 560, undefined, file)
+        const embedId = ea.addEmbeddable(620, 0, 460, 480, undefined, file)
         await ea.addElementsToView(false, true, true)
         ea.clear()
         window.e2eShot = { shapeIds: ids, embedId, groupIds: shapes[0]?.groupIds ?? [] }
-        ea.viewZoomToElements(false, ea.getViewElements())
+        window.e2eFit(ea.getViewElements())
         return { shapeIds: ids as string[], embedId: embedId as string, link: ea.getViewElements().find((e: any) => e.id === embedId)?.link }
       },
       { flow: FLOW, part: PART },
@@ -248,7 +259,7 @@ test("shapes vs embed of the same part, before and after editing the part", asyn
       const ea = window.e2eEa
       const { shapeIds } = window.e2eShot!
       const shapes = (ea.getViewElements() as any[]).filter((e) => shapeIds.includes(e.id))
-      ea.viewZoomToElements(false, shapes)
+      window.e2eFit(shapes)
       const diamond = shapes.find((e) => e.type === "diamond")
       const arrow = shapes.find((e) => e.type === "arrow")
       window.e2eShot!.picked = [diamond?.id, arrow?.id]
@@ -299,7 +310,7 @@ test("shapes vs embed of the same part, before and after editing the part", asyn
         const file = window.app.vault.getAbstractFileByPath(part)
         await window.app.vault.modify(file, body)
         const ea = window.e2eEa
-        ea.viewZoomToElements(false, ea.getViewElements())
+        window.e2eFit(ea.getViewElements())
       },
       { part: PART, body: block(FLOW_EDITED) },
     )
@@ -319,7 +330,7 @@ test("shapes vs embed of the same part, before and after editing the part", asyn
     await page.evaluate(() => {
       const ea = window.e2eEa
       const embed = (ea.getViewElements() as any[]).filter((e) => e.id === window.e2eShot!.embedId)
-      ea.viewZoomToElements(false, embed)
+      window.e2eFit(embed)
     })
     await page.waitForTimeout(2_000)
     findings["afterZoomEmbed"] = await sceneSummary(page)
@@ -353,7 +364,7 @@ test("a mindmap part through addMermaid becomes one image", async ({ obsidian })
       }
       await ea.addElementsToView(false, true, true)
       ea.clear()
-      ea.viewZoomToElements(false, ea.getViewElements())
+      window.e2eFit(ea.getViewElements())
       return { types }
     }, MINDMAP)
     findings["mindmap"] = result
@@ -411,7 +422,7 @@ test("the part note as a Markdown image, before and after editing", async ({ obs
       await ea.addImage(0, 0, window.app.vault.getAbstractFileByPath(part))
       await ea.addElementsToView(false, true, true)
       ea.clear()
-      ea.viewZoomToElements(false, ea.getViewElements())
+      window.e2eFit(ea.getViewElements())
     }, PART)
     await expect.poll(async () => (await readImage()).length, { timeout: 30_000 }).toBeGreaterThan(0)
     await page.waitForTimeout(3_000)
@@ -425,13 +436,31 @@ test("the part note as a Markdown image, before and after editing", async ({ obs
       { part: PART, body: block(FLOW_EDITED) },
     )
     const updated = await expect
-      .poll(async () => (await readImage()).hasFinished, { timeout: 30_000 })
+      .poll(async () => (await readImage()).hasFinished, { timeout: 20_000 })
       .toBe(true)
       .then(() => true)
       .catch(() => false)
     await page.waitForTimeout(2_000)
     findings["mdImage.after"] = { ...(await readImage()), updated }
     await shot(page, "07-md-image-after-edit.png")
+
+    // Does closing and reopening the drawing pick up the edit?
+    const drawing = findings["drawing.MdImage"] as string
+    await page.evaluate(async (drawing) => {
+      const leaf = window.e2eEa.targetView.leaf
+      await leaf.setViewState({ type: "markdown", state: { file: "Welcome.md" } })
+      await leaf.setViewState({ type: "excalidraw", state: { file: drawing }, active: true })
+    }, drawing)
+    await waitForDrawingView(page, drawing)
+    const updatedOnReopen = await expect
+      .poll(async () => (await readImage()).hasFinished, { timeout: 30_000 })
+      .toBe(true)
+      .then(() => true)
+      .catch(() => false)
+    await page.evaluate(() => window.e2eFit(window.e2eEa.getViewElements()))
+    await page.waitForTimeout(2_000)
+    findings["mdImage.afterReopen"] = { ...(await readImage()), updatedOnReopen }
+    await shot(page, "08-md-image-after-reopen.png")
   } finally {
     traffic.stop()
     findings["mdImage.outbound"] = traffic.outbound
