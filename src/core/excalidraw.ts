@@ -22,6 +22,11 @@ export function placementOrder(): ExcalidrawPlacement[] {
 /** 新しく作る図面の拡張子。Excalidraw は `.excalidraw.md`（Markdown の中に図面を持つ形）を既定にしている。 */
 export const DRAWING_EXTENSION = '.excalidraw.md';
 
+/** Excalidraw の既定の拡張子（`.excalidraw.md`）の名前か。大文字と小文字は区別しない。 */
+export function isDrawingName(fileName: string): boolean {
+	return fileName.toLowerCase().endsWith(DRAWING_EXTENSION);
+}
+
 /** 図面のファイル名から、一覧に出す題（`Board.excalidraw.md` → `Board`）。 */
 export function drawingTitle(fileName: string): string {
 	return fileName.replace(/\.excalidraw(\.md)?$/i, '').replace(/\.md$/i, '');

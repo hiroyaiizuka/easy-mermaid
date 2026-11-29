@@ -1,6 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
+import { isDrawingName } from './core/excalidraw';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
@@ -207,9 +208,11 @@ function partsIn(app: App, folder: string): TFile[] {
 	return parts.sort((a, b) => b.stat.mtime - a.stat.mtime);
 }
 
-/** Excalidraw の図面か。Excalidraw がノートを図面と見分けるのと同じく、frontmatter の `excalidraw-plugin` を見る。 */
+/** Excalidraw の図面か。Excalidraw がノートを図面と見分けるのと同じく、frontmatter の `excalidraw-plugin` を見る（名前が `.excalidraw.md` の物も）。 */
 function isDrawing(app: App, file: TFile): boolean {
 	const frontmatter: unknown = app.metadataCache.getFileCache(file)?.frontmatter;
+	// 作った直後は frontmatter がまだ読まれていないことがあるので、Excalidraw の既定の拡張子も見る。
+	if (isDrawingName(file.name)) return true;
 	return typeof frontmatter === 'object' && frontmatter !== null && 'excalidraw-plugin' in frontmatter;
 }
 

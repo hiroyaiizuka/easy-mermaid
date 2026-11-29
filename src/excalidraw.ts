@@ -172,7 +172,8 @@ export async function placeOnDrawing(automate: Automate, content: DrawingContent
 		// `save: true` で足すと、変更の印が Excalidraw の onChange で後から付くため、その場の保存が「変更なし」で飛ばされ、
 		// 次の自動保存（既定 60 秒）まで書かれない（CI の実測）。`save: false` はその場で印を付けるので、続けて保存を頼む。
 		if (!(await ea.addElementsToView(false, false, true))) throw new Error('Excalidraw did not add the elements to the drawing.');
-		await view.forceSave(true, true);
+		// 足した後は失敗として扱わない（要素はもう画面にある）。保存できなければ Excalidraw の自動保存か閉じたときの保存に任せる。
+		await view.forceSave(true, true).catch(() => undefined);
 		ea.viewZoomToElements(false, ea.getViewElements().filter((element) => ids.includes(element.id)));
 		return { drawing, types };
 	} finally {

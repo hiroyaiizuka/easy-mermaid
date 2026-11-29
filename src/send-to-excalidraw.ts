@@ -58,14 +58,16 @@ export function libraryPartToExcalidraw(app: App, view: NoteView, openModal: Ope
  */
 function sendPartToExcalidraw(app: App, part: PartToSend, note: TFile | null, openModal: OpenModal): void {
 	const found = findExcalidraw(app);
-	if (!found.ok) return;
+	if (!found.ok) {
+		// 名前を聞いている間に止められた。切り出しは済んでいるので、送れなかったことだけを知らせる。
+		new Notice(`The part was saved, but it was not sent: ${found.message}`);
+		return;
+	}
 	const { open, others } = drawingFiles(app, found.automate);
 	const targets = destinationItems(open, others, note, 'New drawing next to this note', (file) => drawingTitle(file.name));
 	const picker = { cls: 'easy-mermaid-drawing-picker', placeholder: `Send ${part.part.basename} to an Excalidraw drawing`, empty: 'No Excalidraw drawings in this vault yet.' };
 	const kinds = placementOrder().map((value) => ({ ...PLACEMENTS[value], value }));
 	pickTargetThenKind(app, openModal, { look: picker, items: targets }, { look: KIND_LOOK, items: kinds }, (target, placement) => {
-		// 選んでいる間に Excalidraw か Extras が止められていたら、知らせて何もしない。
-		if (!excalidrawReady(app)) return;
 		place(app, part, placement, target).catch((error: unknown) => {
 			new Notice(`Could not send the part to Excalidraw: ${messageOf(error)}`);
 		});
@@ -73,8 +75,14 @@ function sendPartToExcalidraw(app: App, part: PartToSend, note: TFile | null, op
 }
 
 async function place(app: App, { part, mermaid }: PartToSend, placement: ExcalidrawPlacement, target: Destination): Promise<void> {
+	// 選んでいる間に Excalidraw か Extras が止められていたら、置かずに知らせる。
 	const found = findExcalidraw(app);
 	if (!found.ok) throw new Error(found.message);
+	// 選んでいる間に部品ノート・送り先の図面・隣に置くノートが消えたか動いたら、置かずに知らせる。
+	const gone = (file: TFile) => app.vault.getFileByPath(file.path) !== file;
+	if (gone(part)) throw new Error(`${part.path} no longer exists.`);
+	const anchor = target.kind === 'existing' ? target.file : target.note;
+	if (gone(anchor)) throw new Error(`${anchor.path} was moved or deleted while choosing.`);
 	// 図形は選んだ時点の部品から作る。埋め込みは部品ノートを指すだけなので、Mermaid テキストは枠の初めの大きさにだけ使う。
 	const source = await mermaid();
 	let content: DrawingContent;
@@ -84,13 +92,8 @@ async function place(app: App, { part, mermaid }: PartToSend, placement: Excalid
 	} else {
 		content = { kind: 'embed', file: part, size: embedSize(source ?? '') };
 	}
-	// 選んでいる間に部品ノート（埋め込むとき）・送り先の図面・隣に置くノートが消えたか動いたら、置かずに知らせる。
-	const gone = (file: TFile) => app.vault.getFileByPath(file.path) !== file;
-	if (content.kind === 'embed' && gone(part)) throw new Error(`${part.path} no longer exists.`);
-	const anchor = target.kind === 'existing' ? target.file : target.note;
-	if (gone(anchor)) throw new Error(`${anchor.path} was moved or deleted while choosing.`);
-	// 新しい図面は、図形に変換できてから作る（`placeOnDrawing` が変換の後に開く）。作った後のどこかで失敗したら消す
-	// （空の図面だけが残らないように）。
+	// 新しい図面は、図形に変換できてから作る（`placeOnDrawing` が変換の後に開く）。要素を足す前に失敗したら消す
+	// （空の図面だけが残らないように。足した後は `placeOnDrawing` が投げない）。
 	const made: { file?: TFile } = {};
 	try {
 		const { drawing, types } = await placeOnDrawing(found.automate, content, async () => {
