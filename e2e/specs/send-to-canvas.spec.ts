@@ -139,6 +139,7 @@ test("extracts a GUI block, makes a canvas next to the note, and places a file n
 
   const nameModal = page.locator(".easy-mermaid-part-name-modal")
   await expect(nameModal, "a block that is not a part yet is extracted first").toBeVisible()
+  await expect(nameModal.locator(".modal-title")).toHaveText("Send Mermaid block to canvas")
   const name = nameModal.locator("input[type=text]")
   await expect(name).toHaveValue("Start")
   await name.fill("Login flow")

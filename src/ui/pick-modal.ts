@@ -7,19 +7,26 @@ export interface PickItem<T> {
 	value: T;
 }
 
+/** 一覧の見た目。`cls` はモーダルに付ける class、`empty` は選べる物が無いときの文。 */
+export interface PickLook {
+	cls: string;
+	placeholder: string;
+	empty: string;
+}
+
 /** 並べた物から 1 つ選ぶ一覧。送り先の Canvas と、置くノードの形を選ぶのに使う。 */
 export class PickModal<T> extends FuzzySuggestModal<PickItem<T>> {
 	constructor(
 		app: App,
-		cls: string,
-		placeholder: string,
+		look: PickLook,
 		private readonly items: readonly PickItem<T>[],
 		private readonly choose: (value: T) => void,
 		private readonly onClosed: () => void,
 	) {
 		super(app);
-		this.modalEl.addClass(cls);
-		this.setPlaceholder(placeholder);
+		this.modalEl.addClass(look.cls);
+		this.setPlaceholder(look.placeholder);
+		this.emptyStateText = items.length === 0 ? look.empty : 'No matching items.';
 	}
 
 	getItems(): PickItem<T>[] {

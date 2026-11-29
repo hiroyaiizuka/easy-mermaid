@@ -1,7 +1,6 @@
 import { App, Editor, Notice, TFile } from 'obsidian';
-import { canvasFiles, createCanvasNextTo, placeOnCanvas } from './canvas';
-import type { NodeContent } from './core/canvas-json';
-import { isOnlyBlock, toPartNoteBody } from './core/mermaid-block';
+import { type CanvasContent, canvasFiles, createCanvasNextTo, placeOnCanvas } from './canvas';
+import { firstMermaidBlock, toPartNoteBody } from './core/mermaid-block';
 import { askNameAndExtract, messageOf, type NoteView, type OpenModal, pickBlockAtCursor, resolveFolder } from './parts';
 import { type PickItem, PickModal } from './ui/pick-modal';
 
@@ -12,12 +11,13 @@ export interface PartToSend {
 }
 
 type Target = { kind: 'existing'; file: TFile } | { kind: 'new'; note: TFile };
-type NodeKind = NodeContent['kind'];
+type NodeKind = CanvasContent['kind'];
 
 const COPY_NOTICE = 'This is a copy. Editing the part will not update it.';
 
 /**
- * カーソルの ```mermaid ブロックを Canvas に送る。ノートが部品フォルダの中なら、そのノートを部品として送る。
+ * カーソルの ```mermaid ブロックを Canvas に送る。ノートが部品フォルダの中なら、そのノートを部品として送る
+ * （2026-11-28 の本人決定：部品フォルダのノートを部品とみなす。部品の中で切り出し直して入れ子にしない）。
  * 部品でなければ、先に切り出し（名前を聞いて部品ノートを作り、元の場所を埋め込みに置き換える）てから送る。
  * 送り先の選択を閉じても、済んだ切り出しは戻さない（部品が貯まる側に倒す）。
  */
@@ -32,42 +32,29 @@ export function sendBlockToCanvas(app: App, editor: Editor, view: NoteView, sett
 	const folder = resolveFolder(app, setting);
 	const block = toPartNoteBody(picked.block.source);
 	const copy = () => Promise.resolve(block);
-	// 部品フォルダのノートでも、ほかの文やブロックがあれば、カーソルのブロックだけを切り出してから送る（file ノードがノート全体を指さないように）。
-	if (source.path.startsWith(`${folder}/`) && isOnlyBlock(picked.note.lines, picked.block)) {
+	if (source.path.startsWith(`${folder}/`)) {
 		sendPartToCanvas(app, { part: source, copy }, source, openModal);
 		return;
 	}
 	askNameAndExtract(app, editor, view, source, picked, folder, openModal, (part) => {
 		sendPartToCanvas(app, { part, copy }, source, openModal);
-	});
+	}, { title: 'Send Mermaid block to canvas', desc: 'The block is saved as a part note with this name first, then placed on a canvas.', button: 'Next' });
 }
 
 /** 部品一覧で Shift を押しながら選んだ部品を Canvas に送る口。写しは部品ノートの最初の ```mermaid ブロック。 */
 export function libraryPartSender(app: App, view: NoteView, openModal: OpenModal): (part: TFile) => void {
-	return (part) => sendPartToCanvas(app, { part, copy: () => firstMermaidBlock(app, part) }, view.file, openModal);
-}
-
-/**
- * 部品ノートの最初の ```mermaid ブロック（フェンスを含む）。Obsidian が読んだ節（`sections`）でブロックの行を決める。
- * 節が今の中身と合わない（読み直しが追いついていない）か、ブロックが無ければ、ノートの中身をそのまま写す。
- */
-async function firstMermaidBlock(app: App, part: TFile): Promise<string> {
-	const text = await app.vault.read(part);
-	const lines = text.split('\n');
-	const fence = (line: number) => /^(`{3,}|~{3,})/.exec(lines[line] ?? '')?.[1];
-	const section = app.metadataCache.getFileCache(part)?.sections?.find(({ type, position }) => type === 'code'
-		&& /^(?:`{3,}|~{3,})mermaid(?:\s|$)/.test(lines[position.start.line] ?? ''));
-	if (!section) return text;
-	const { start, end } = section.position;
-	const open = fence(start.line);
-	if (end.line <= start.line || !open || !fence(end.line)?.startsWith(open[0] ?? '')) return text;
-	return `${lines.slice(start.line, end.line + 1).join('\n')}\n`;
+	const copy = (part: TFile) => async () => {
+		const block = firstMermaidBlock(await app.vault.read(part));
+		if (block === null) throw new Error(`${part.path} has no closed \`\`\`mermaid block to copy.`);
+		return block;
+	};
+	return (part) => sendPartToCanvas(app, { part, copy: copy(part) }, view.file, openModal);
 }
 
 /**
  * 送り先の Canvas を選ばせ（開いている物・Vault の `.canvas`・ノートの隣の新しい Canvas）、
  * 続けてノードの形（既定は file ノード、2 つ目に text ノード）を選ばせて置く。
- * `note` は「New canvas next to this note」の置き場。
+ * `note` は「New canvas next to this note」の置き場。無ければその選択肢は出さない。
  */
 export function sendPartToCanvas(app: App, { part, copy }: PartToSend, note: TFile | null, openModal: OpenModal): void {
 	const { open, others } = canvasFiles(app);
@@ -76,10 +63,11 @@ export function sendPartToCanvas(app: App, { part, copy }: PartToSend, note: TFi
 		...open.map((file) => existing(file, `${file.path} (open)`)),
 		...others.map((file) => existing(file, file.path)),
 	];
-	// 隣に置くノートが無ければ、新しい Canvas の選択肢は出さない。
 	if (note) targets.push({ title: 'New canvas next to this note', note: note.parent && !note.parent.isRoot() ? `${note.parent.path}/` : undefined, value: { kind: 'new', note } });
-	openModal((onClosed) => new PickModal(app, 'easy-mermaid-canvas-picker', `Send ${part.basename} to a canvas`, targets, (target) => {
-		openModal((onKindClosed) => new PickModal<NodeKind>(app, 'easy-mermaid-node-kind', 'Place it as', [
+	const picker = { cls: 'easy-mermaid-canvas-picker', placeholder: `Send ${part.basename} to a canvas`, empty: 'No canvases in this vault yet.' };
+	openModal((onClosed) => new PickModal(app, picker, targets, (target) => {
+		const kinds = { cls: 'easy-mermaid-node-kind', placeholder: 'Place it as', empty: 'No matching choice.' };
+		openModal((onKindClosed) => new PickModal<NodeKind>(app, kinds, [
 			{ title: 'File node', note: 'Stays in sync with the part note', value: 'file' },
 			{ title: 'Text node', note: 'A copy of the Mermaid block', value: 'text' },
 		], (kind) => {
@@ -92,8 +80,8 @@ export function sendPartToCanvas(app: App, { part, copy }: PartToSend, note: TFi
 
 async function place(app: App, part: TFile, copy: (() => Promise<string>) | null, target: Target): Promise<void> {
 	// 写しは選んだ時点の部品から作る。新しい Canvas は、中身が用意できてから作る（読めずに空の Canvas だけが残らないように）。
-	const content: NodeContent = copy ? { kind: 'text', text: await copy() } : { kind: 'file', file: part.path };
-	// 選んでいる間に部品ノートが消えていたら、指す先の無い file ノードを置かない（どちらの道でも同じ）。
+	const content: CanvasContent = copy ? { kind: 'text', text: await copy() } : { kind: 'file', file: part };
+	// 選んでいる間に部品ノートが消えていたら、指す先の無い file ノードを置かない。
 	if (content.kind === 'file' && app.vault.getFileByPath(part.path) !== part) throw new Error(`${part.path} no longer exists.`);
 	const canvas = target.kind === 'existing' ? target.file : await createCanvasNextTo(app, target.note);
 	await placeOnCanvas(app, canvas, content);

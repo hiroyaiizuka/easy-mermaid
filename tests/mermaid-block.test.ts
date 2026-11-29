@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockReplacement, embedReplacement, findMermaidBlock, isOnlyBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
+import { blockReplacement, embedReplacement, findMermaidBlock, firstMermaidBlock, isSameBlock, missingBlockMessage, toPartNoteBody } from '../src/core/mermaid-block';
 import { recordedStructure } from './recorded-structure';
 
 // 構造の事実は、Obsidian 1.15.1 のエディタの構文木から記録した印で読む（tests/obsidian-tokens.ts）。
@@ -236,17 +236,25 @@ describe('missingBlockMessage', () => {
 	});
 });
 
-describe('isOnlyBlock', () => {
-	const block = (start: number, lines: string[]) => ({ start, end: start + lines.length - 1, source: lines.slice(1, -1).join('\n'), lines });
-	const fenced = ['```mermaid', 'flowchart LR', '```'];
+describe('firstMermaidBlock', () => {
+	const block = '```mermaid\nflowchart LR\n  A --> B\n```\n';
 
-	it('is true for a note that holds just the block, blank lines around it allowed', () => {
-		expect(isOnlyBlock([...fenced, ''], block(0, fenced))).toBe(true);
-		expect(isOnlyBlock(['', ...fenced, '  ', ''], block(1, fenced))).toBe(true);
+	it('takes the block out of a part note, leaving frontmatter and text around it', () => {
+		expect(firstMermaidBlock(block)).toBe(block);
+		expect(firstMermaidBlock(`---\ntags: [x]\n---\n\n${block}\nA note below.\n`)).toBe(block);
 	});
 
-	it('is false when the note has text or another block besides it', () => {
-		expect(isOnlyBlock(['Intro', '', ...fenced, ''], block(2, fenced))).toBe(false);
-		expect(isOnlyBlock([...fenced, '', ...fenced], block(4, fenced))).toBe(false);
+	it('closes only on a bare fence of the same mark, at least as long', () => {
+		const long = '````mermaid\nflowchart LR\n```\n~~~~\n````\n';
+		expect(firstMermaidBlock(long)).toBe(long);
+		expect(firstMermaidBlock('~~~mermaid\nA\n```\n~~~  \n')).toBe('~~~mermaid\nA\n```\n~~~  \n');
+		expect(firstMermaidBlock('```mermaid\nA\n```js\n```\n')).toBe('```mermaid\nA\n```js\n```\n');
+	});
+
+	it('skips other code blocks and is null without a closed mermaid block', () => {
+		expect(firstMermaidBlock('```js\nx\n```\n```mermaid\nA\n```\n')).toBe('```mermaid\nA\n```\n');
+		expect(firstMermaidBlock('```mermaid\nA\n')).toBeNull();
+		expect(firstMermaidBlock('Just text\n')).toBeNull();
+		expect(firstMermaidBlock('```mermaidx\nA\n```\n')).toBeNull();
 	});
 });

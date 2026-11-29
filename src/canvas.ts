@@ -34,12 +34,15 @@ export async function createCanvasNextTo(app: App, note: TFile): Promise<TFile> 
 	return app.vault.create(normalizePath(folder.isRoot() ? name : `${folder.path}/${name}`), EMPTY_CANVAS);
 }
 
+/** 置くノード。file ノードは部品ノートそのもの（JSON にはそのパスを書く）、text ノードは写す Markdown。 */
+export type CanvasContent = { kind: 'file'; file: TFile } | { kind: 'text'; text: string };
+
 /**
  * `target` の Canvas に `content` のノードを置く。既存のノードの右隣に 400×300 で。
  * 開いている Canvas は未保存の状態を持つので、ファイルを直接書かずに view の内部 API で置く。
  * 開いていなければ `vault.process` で読み・足し・書きを 1 回で済ませる。
  */
-export async function placeOnCanvas(app: App, target: TFile, content: NodeContent): Promise<void> {
+export async function placeOnCanvas(app: App, target: TFile, content: CanvasContent): Promise<void> {
 	const destination = destinationOf(app, target);
 	if (destination.via === 'unsupported') {
 		throw new Error(`Easy Mermaid can't add to ${target.path} while it is open in this version of Obsidian. Close it and try again.`);
@@ -49,27 +52,26 @@ export async function placeOnCanvas(app: App, target: TFile, content: NodeConten
 		const nodes = canvas.getData().nodes;
 		const pos = nextPosition(rectsOf(Array.isArray(nodes) ? nodes : []));
 		const size = { ...NODE_SIZE };
-		if (content.kind === 'file') {
-			const file = app.vault.getFileByPath(content.file);
-			if (!file) throw new Error(`${content.file} no longer exists.`);
-			canvas.createFileNode({ file, pos, size, save: true, focus: false });
-		} else {
-			canvas.createTextNode({ text: content.text, pos, size, save: true, focus: false });
-		}
+		if (content.kind === 'file') canvas.createFileNode({ file: content.file, pos, size, save: true, focus: false });
+		else canvas.createTextNode({ text: content.text, pos, size, save: true, focus: false });
 		return;
 	}
+	const json: NodeContent = content.kind === 'file' ? { kind: 'file', file: content.file.path } : content;
 	await app.vault.process(target, (text) => {
 		const parsed = parseCanvas(text);
 		if (!parsed.ok) throw new Error(`${target.path} ${parsed.reason}, so nothing was added to it.`);
-		return serializeCanvas(addNode(parsed.canvas, content).canvas);
+		return serializeCanvas(addNode(parsed.canvas, json).canvas);
 	});
 }
 
-/** 開いていて読み込まれた Canvas の view があれば、その内部 API。後回しで読み込まれていないタブはファイルとして扱う。 */
+/**
+ * `target` を開いている view の内部 API。後回しで読み込まれていないタブしか無ければ、ファイルとして扱う（読み込むときにファイルを読む）。
+ * 読み込まれた view に使える API が無ければ、ファイルも書かない（view の保存が、書いた物を上書きするため）。
+ */
 function destinationOf(app: App, target: TFile): Destination {
 	for (const leaf of app.workspace.getLeavesOfType('canvas')) {
-		const { canvas } = leaf.view as { file?: unknown; canvas?: unknown };
-		if ((leaf.view as { file?: unknown }).file !== target || canvas === undefined) continue;
+		if (leaf.isDeferred || fileOfLeaf(app, leaf.getViewState().state?.file) !== target) continue;
+		const { canvas } = leaf.view as { canvas?: unknown };
 		return isCanvasApi(canvas) ? { via: 'view', canvas } : { via: 'unsupported' };
 	}
 	return { via: 'file' };

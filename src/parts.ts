@@ -6,7 +6,7 @@ import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
-import { PartNameModal } from './ui/part-name-modal';
+import { type PartNameLabels, PartNameModal } from './ui/part-name-modal';
 
 /** モーダルを開く口。プラグインを止めたときに閉じられるよう、main.ts が開いているモーダルを覚えておく。 */
 export type OpenModal = (create: (onClosed: () => void) => Modal) => void;
@@ -54,7 +54,7 @@ export function extractBlockAtCursor(app: App, editor: Editor, view: NoteView, s
  */
 export function askNameAndExtract(
 	app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, openModal: OpenModal,
-	onExtracted?: (part: TFile) => void,
+	onExtracted?: (part: TFile) => void, labels?: PartNameLabels,
 ): void {
 	// 自動で付けた名前（ラベルか `Mermaid part N`）は、使われていれば番号を足して出す。
 	const label = defaultPartName(picked.block.source);
@@ -74,7 +74,7 @@ export function askNameAndExtract(
 			new Notice(`The block was extracted, but the next step failed: ${messageOf(error)}`);
 		});
 		return null;
-	}, onClosed));
+	}, onClosed, labels));
 }
 
 /** 切り出して、置き換えられたら部品ノートを返す。確かめ直しが合わなければ部品ノートを消して null。 */

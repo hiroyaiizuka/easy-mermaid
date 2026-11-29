@@ -70,9 +70,22 @@ export function isSameBlock(lines: readonly string[], structure: NoteStructure, 
 		&& again.block.lines.every((line, i) => line === block.lines[i]);
 }
 
-/** ノートが `block` だけ（ブロックの外は空行だけ）か。部品フォルダのノートを、そのまま部品として送ってよいかに使う。 */
-export function isOnlyBlock(lines: readonly string[], block: MermaidBlock): boolean {
-	return lines.every((line, i) => (i >= block.start && i <= block.end) || line.trim() === '');
+/**
+ * 部品ノートの中身から、最初の ```mermaid ブロック（フェンスを含み、末尾に改行）。無いか閉じていなければ null。
+ * 部品ノートはこのプラグインが書く形（行頭のフェンス、`toPartNoteBody`）なので、エディタの構文木を使わずに行で読む。
+ * 閉じるフェンスは、開きと同じ記号で同じ長さ以上の、それだけの行（後ろの空白は許す）。
+ */
+export function firstMermaidBlock(text: string): string | null {
+	const lines = text.split('\n');
+	const start = lines.findIndex((line) => /^(?:`{3,}|~{3,})/.test(line) && isMermaidFence(line));
+	const open = (lines[start] ?? '').match(/^(`{3,}|~{3,})/)?.[1];
+	if (start === -1 || !open) return null;
+	const closes = (line: string) => {
+		const bare = line.trimEnd();
+		return bare.length >= open.length && [...bare].every((char) => char === open[0]);
+	};
+	const end = lines.findIndex((line, i) => i > start && closes(line));
+	return end === -1 ? null : `${lines.slice(start, end + 1).join('\n')}\n`;
 }
 
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
