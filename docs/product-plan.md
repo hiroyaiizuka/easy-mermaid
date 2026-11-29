@@ -221,7 +221,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
   4. 形で「Text node」を選ぶと、text ノードに ```mermaid ブロックの写しが入り、「This is a copy. Editing the part will not update it.」と知らせる。部品ノートを直すと、file ノードの図は変わり、text ノードは変わらない。
   5. Canvas が開いていれば、開いている画面（view の内部 API）にノードが現れ、view が保存する。開いていなければ `.canvas` の JSON（JSON Canvas 1.0）を `vault.process` で読み・足し・書く。読めない JSON（壊れた JSON・`nodes` か `edges` が配列でない・必須のキーが欠けたノード）には何も書かずに知らせる。
   6. ブロックの外・入れ子（引用・コールアウト・リスト項目）・閉じていないブロックでは、切り出しと同じ理由を知らせ（動詞は send it to a canvas）、ノートも Canvas も変わらない。送り先や形の選択を閉じたら何も置かない。切り出しまで済んでいれば、切り出しは残る（部品が貯まる側に倒す）。
-- **Send Mermaid block to Excalidraw**（ID `send-to-excalidraw`。PR #N）。部品一覧で部品を選んだ後の「Send to Excalidraw」でも送れる。入口・切り出し・送り先の選び方・Notice は Canvas と同じ形（2026-11-29 の開発マスター決定）。Excalidraw（`obsidian-excalidraw-plugin`）と Excalidraw Extras（`excalidraw-extras`）は実行時に有無を見て、無ければインストールも通信もせずに知らせて止める。呼ぶのは ExcalidrawAutomate だけ（Extras を直接呼ばない）。形の既定は図形（仮。オーナーの答え待ち。`src/core/excalidraw.ts` の `DEFAULT_EXCALIDRAW_PLACEMENT` の 1 つで決まる）
+- **Send Mermaid block to Excalidraw**（ID `send-to-excalidraw`。PR #22）。部品一覧で部品を選んだ後の「Send to Excalidraw」でも送れる。入口・切り出し・送り先の選び方・Notice は Canvas と同じ形（2026-11-29 の開発マスター決定）。Excalidraw（`obsidian-excalidraw-plugin`）と Excalidraw Extras（`excalidraw-extras`）は実行時に有無を見て、無ければインストールも通信もせずに知らせて止める。呼ぶのは ExcalidrawAutomate だけ（Extras を直接呼ばない）。形の既定は図形（仮。オーナーの答え待ち。`src/core/excalidraw.ts` の `DEFAULT_EXCALIDRAW_PLACEMENT` の 1 つで決まる）
   1. Excalidraw か Extras が無い Vault で実行すると、足りない物を Notice で知らせて止まり、ノートと Vault は変わらない（有無を先に見るので、部品でないブロックも切り出さない）。部品一覧から送るときも同じ。
   2. ノートの GUI 製ブロック（部品でない）で実行すると、名前を聞かれ（題は Send Mermaid block to Excalidraw）、送り先で「New drawing next to this note」、形で既定（先頭に出る）を選ぶと、ノートと同じフォルダに `<ノート名>.excalidraw.md`（あれば番号を付ける）ができて新しいタブで開き、要素が入り、元のノートのブロックは `![[部品]]` に置き換わる。
   3. 形で「Shapes」を選ぶと、`addMermaid` の結果をそのまま置く。フローチャートは矩形・菱形・矢印・文字の要素（要素数 > 1）になり、「Added to <図面>.」と「This is a copy. Editing the part will not update it.」を知らせる。部品を直しても図面は変わらない。
@@ -242,7 +242,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 | 分け | 中身 |
 | --- | --- |
-| 移植 | Canvas への移植（`.canvas` にノードとして置く）。Canvas（PR #21）。Excalidraw への移植（図形か部品ノートの埋め込みとして置く）。Excalidraw（PR #N） |
+| 移植 | Canvas への移植（`.canvas` にノードとして置く）。Canvas（PR #21）。Excalidraw への移植（図形か部品ノートの埋め込みとして置く）。Excalidraw（PR #22） |
 | 図の種類の追加 | ER 図・クラス図・ガント・タイムライン・円グラフ・象限チャート |
 | シーケンス図の記法 | activation、`Note`、`loop`／`alt`／`opt`／`par` の囲み |
 | 状態遷移図の記法 | 複合状態（`state X { … }`） |

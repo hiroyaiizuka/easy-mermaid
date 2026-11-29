@@ -3,6 +3,8 @@ import { App, FuzzyMatch, FuzzySuggestModal, TFile } from 'obsidian';
 /**
  * 部品ノートを選ぶ一覧。`parts` は見せたい順に並べて渡す。選ぶ（Enter・クリック）と `choose` を呼ぶ。
  * 閉じたら `onClosed(chosen)`。`chosen` は部品を選んで閉じたか（Obsidian は選んだときも `choose` の前に閉じる）。
+ * 呼ぶ側（`insertFromLibrary`）は、選ばずに閉じたらここでカーソルの追跡を止め、選んだら続けて開く行き先の選択が閉じたときに止める。
+ * 行き先の選択は `choose` の中で同期で開くので、2 つの間で追跡が残る経路は無い。
  */
 export class PartLibraryModal extends FuzzySuggestModal<TFile> {
 	private chosen = false;
