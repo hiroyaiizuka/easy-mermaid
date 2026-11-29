@@ -29,7 +29,8 @@ export const test = base.extend<Fixtures>({
     try {
       await use(dir)
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true })
+      // Helpers killed with the process group may still be writing caches here.
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
     }
   },
 

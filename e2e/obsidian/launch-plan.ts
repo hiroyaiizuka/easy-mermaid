@@ -130,7 +130,9 @@ export function planLaunch(input: LaunchInput, host: LaunchHost): LaunchPlan {
 /**
  * Only these runner variables reach Obsidian: what it needs to find programs,
  * the display, system data and the locale, plus ELECTRON_* and LIBGL_* for
- * debugging. Anything else (the D-Bus session, CLAUDE_CONFIG_DIR,
+ * debugging (but not ELECTRON_RUN_AS_NODE, which agents and terminals started
+ * from an Electron app inherit and which would run Obsidian as plain Node).
+ * Anything else (the D-Bus session, CLAUDE_CONFIG_DIR,
  * SSH_AUTH_SOCK, npm_config_*…) could lead it back to the owner's things, so
  * it is left out rather than listed.
  */
@@ -166,6 +168,7 @@ function inheritedEnv(host: LaunchHost): NodeJS.ProcessEnv {
       const upper = name.toUpperCase()
       // Windows variable names ignore case; elsewhere only the exact name counts.
       const canonical = host.platform === "win32" ? upper : name
+      if (canonical === "ELECTRON_RUN_AS_NODE") return false
       return INHERITED.has(canonical) || ["LC_", "ELECTRON_", "LIBGL_"].some((prefix) => canonical.startsWith(prefix))
     }),
   )
