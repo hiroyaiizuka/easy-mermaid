@@ -75,6 +75,9 @@ async function screenshot(page: Page, name: string): Promise<void> {
 
 const labels = (modal: Locator) => modal.locator(".easy-mermaid-node input[type=text]")
 
+/** The labels in the node fields, in order. */
+const labelValues = (modal: Locator) => labels(modal).evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))
+
 /** Fails if the title, the first row or its dropdown (with its focus ring) is cut off at the top of the modal or the scrolling fields. */
 async function expectTopRowWhole(modal: Locator): Promise<void> {
   const layout = await modal.evaluate((el) => {
@@ -126,7 +129,7 @@ for (const [type, sample] of Object.entries(SAMPLES) as [keyof typeof SAMPLES, (
       await expect(typeDropdown).toHaveValue(type)
     }
 
-    await expect(labels(modal)).toHaveValues([...sample.labels])
+    await expect.poll(() => labelValues(modal)).toEqual([...sample.labels])
     const preview = modal.locator(PREVIEW_SVG)
     await expect(preview).toHaveCount(1)
     for (const label of sample.labels) await expect(preview).toContainText(label)
@@ -148,7 +151,7 @@ test("opens a block for editing with its own diagram, not the sample, and the to
   const block = ["flowchart LR", '    n1["Plan"]', '    n2(["Ship"])', '    n1 -->|"go"| n2']
   await openNote(page, ["Before", "", "```mermaid", ...block, "```", ""].join("\n"), { line: 3, ch: 2 })
   const modal = await runCommand(page, EDIT, "Edit Mermaid diagram")
-  await expect(labels(modal)).toHaveValues(["Plan", "Ship"])
+  await expect.poll(() => labelValues(modal)).toEqual(["Plan", "Ship"])
   await expect(modal.locator(PREVIEW_SVG)).toContainText("Ship")
   await expectTopRowWhole(modal)
   await screenshot(page, "05-edit-open.png")
@@ -158,7 +161,7 @@ test("asks before replacing a block opened for editing, even when it reads the s
   const { page } = obsidian
   await openNote(page, ["```mermaid", ...SAMPLES.flowchart.block, "```", ""].join("\n"), { line: 1, ch: 2 })
   const modal = await runCommand(page, EDIT, "Edit Mermaid diagram")
-  await expect(labels(modal)).toHaveValues([...SAMPLES.flowchart.labels])
+  await expect.poll(() => labelValues(modal)).toEqual([...SAMPLES.flowchart.labels])
   const confirm = page.locator(".easy-mermaid-discard-confirm")
 
   await modal.locator(DROPDOWN).first().selectOption("mindmap")
@@ -167,7 +170,7 @@ test("asks before replacing a block opened for editing, even when it reads the s
   await modal.getByRole("button", { name: "Clear", exact: true }).click()
   await expect(confirm).toContainText("Clearing removes every node and link")
   await confirm.getByRole("button", { name: "Keep editing" }).click()
-  await expect(labels(modal)).toHaveValues([...SAMPLES.flowchart.labels])
+  await expect.poll(() => labelValues(modal)).toEqual([...SAMPLES.flowchart.labels])
 })
 
 test("switches an untouched sample to the new type's sample without asking, keeping the direction", async ({ obsidian }) => {
@@ -179,7 +182,7 @@ test("switches an untouched sample to the new type's sample without asking, keep
   await direction.selectOption("LR")
   await modal.locator(DROPDOWN).first().selectOption("state")
   await expect(page.locator(".easy-mermaid-discard-confirm"), "the direction moves to the new type, so nothing is lost").toHaveCount(0)
-  await expect(labels(modal)).toHaveValues(["Idle", "Running"])
+  await expect.poll(() => labelValues(modal)).toEqual(["Idle", "Running"])
   await expect(direction).toHaveValue("LR")
   await expect(modal.locator(PREVIEW_SVG)).toContainText("Running")
   await expect(modal.locator(".easy-mermaid-code code")).toContainText("direction LR")
@@ -198,13 +201,13 @@ test("asks before switching once the sample has been changed", async ({ obsidian
   await expect(confirm).toContainText("Switching the diagram type replaces the current diagram with a sample of the new type.")
   await confirm.getByRole("button", { name: "Keep editing" }).click()
   await expect(type).toHaveValue("flowchart")
-  await expect(labels(modal)).toHaveValues(["Start", "Check the order", "Done"])
+  await expect.poll(() => labelValues(modal)).toEqual(["Start", "Check the order", "Done"])
 
   // Putting the label back makes it the untouched sample again.
   await labels(modal).nth(1).fill("Do something")
   await type.selectOption("mindmap")
   await expect(confirm).toHaveCount(0)
-  await expect(labels(modal)).toHaveValues([...SAMPLES.mindmap.labels])
+  await expect.poll(() => labelValues(modal)).toEqual([...SAMPLES.mindmap.labels])
 })
 
 test("clears the sample to start from an empty diagram", async ({ obsidian }) => {
@@ -227,7 +230,7 @@ test("clears the sample to start from an empty diagram", async ({ obsidian }) =>
   await screenshot(page, "07-after-clear.png")
 
   await modal.getByRole("button", { name: "Add node" }).click()
-  await expect(labels(modal), "numbering starts over").toHaveValues(["Node 1"])
+  await expect.poll(() => labelValues(modal), "numbering starts over").toEqual(["Node 1"])
   await expect(clear).toBeEnabled()
 })
 
@@ -243,7 +246,7 @@ test("asks before clearing a diagram that is no longer the sample", async ({ obs
   await expect(confirm).toContainText("Clearing removes every node and link from the current diagram.")
   await confirm.getByRole("button", { name: "Keep editing" }).click()
   await expect(confirm).toHaveCount(0)
-  await expect(labels(modal)).toHaveValues(["Begin", "Do something", "Done"])
+  await expect.poll(() => labelValues(modal)).toEqual(["Begin", "Do something", "Done"])
 
   await clear.click()
   await confirm.getByRole("button", { name: "Clear", exact: true }).click()

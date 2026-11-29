@@ -314,7 +314,7 @@ test("asks before switching the diagram type clears the diagram", async ({ obsid
   await confirm.getByRole("button", { name: "Switch", exact: true }).click()
   await expect(confirm).toHaveCount(0)
   await expect(type).toHaveValue("sequence")
-  await expect(modal.locator(".easy-mermaid-node input[type=text]"), "the old diagram is gone; the sample took its place").toHaveValues(["Alice", "Bob"])
+  await expect.poll(() => modal.locator(".easy-mermaid-node input[type=text]").evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)), "the old diagram is gone; the sample took its place").toEqual(["Alice", "Bob"])
   await expect(modal.getByRole("button", { name: "Add participant" })).toBeVisible()
 
   await clearDiagram(modal)
