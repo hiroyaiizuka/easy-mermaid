@@ -168,7 +168,7 @@
 
 タグは `manifest.json` の version と同じ文字列（`v` なし）。タグを push すると `.github/workflows/release.yml` が動き、タグと `manifest.json` の version が同じかを確かめ、タグの中の `CHANGELOG.md` に `## [<version>] - YYYY-MM-DD` の見出しと `compare/<前の版>...<version>` の比較リンクがあるかを確かめ、`npm run check` を通してから、attestation 付きで GitHub Release を作る（`main.js`・`manifest.json`・`styles.css` を添付）。CHANGELOG の確かめは下の手の確かめの代わりではなく最後の網で、タグを打つ前に手元でも同じ物を回せる（`git show <SHA>:CHANGELOG.md > /tmp/changelog.md && node scripts/check-changelog.mjs <version> /tmp/changelog.md`。落ちたら理由を出して 0 以外で終わる）。タグ打ちとリリースは本人の指示があるときだけ（AGENTS.md）。
 
-release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
+release.yml（タグが指すコミットの物が動く）が見るのは、タグと `manifest.json` の version・タグの中の `CHANGELOG.md`・`npm run check` までで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
 - 最初に `git fetch origin` で origin/main を最新にする。
 - タグにするのは origin/main の先頭（`git rev-parse origin/main`）。この SHA を「控えた SHA」として下の手順で使う。オーナーの手の確認がある版（マイルストーンの出す前の条件にある版。0.1.0・0.2.0 は上の「0.1.0 の確認（10 分）」「0.2.0 の確認（10 分）」）は、オーナーがその確認を通していて、確認の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭に打つ。進んだ分が配布物に効く所（`src/`・`styles.css`・`manifest.json`・`package.json` と `package-lock.json` の依存・`esbuild.config.mjs`・`tsconfig.json`・`.nvmrc`・`versions.json`）を変えていれば、新しい先頭で確認をやり直してから打つ。文書だけの変更なら、やり直すかは本人が決める（日付の PR だけなら、やり直さなくてよい。下の「2 回目から」の手順 3）。
@@ -195,6 +195,17 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 2. 同じ PR で `CHANGELOG.md` に版の節を足す。日付はまだ決まらないので `## [<version>] - 未リリース` と書き、末尾の比較リンクは `compare/<前の版>...HEAD` にしておく（タグがまだ無いので）。
 3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に、末尾の比較リンクの `HEAD` を `<version>` に直す PR を main に入れる。日付の PR はタグより先に main に入れる。逆にすると、タグの中の `CHANGELOG.md` が「未リリース」「...HEAD」のまま残る（0.2.0 がそうなった。配布物には影響しない）。タグを打つ日がずれたら、日付も直してから打つ。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
 4. `git tag <version> <SHA>` → `git push origin <version>`。
+
+release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、それより前で落ちれば Release は無く、タグだけが origin に残る。理由が何でも（一時的な失敗でも）回し直さず、タグを消して打ち直す（日付と SHA を、いつものタグ前の確かめで見直せるので）。タグを消すのも打ち直すのも、本人の指示があるときだけ（AGENTS.md）。下の `<tag>` は実際に push したタグの名前で、ふつうは出したい版と同じ。
+
+1. 実行が終わるのを待ち、理由を読む。
+   - `gh run list --workflow Release --branch <tag> --limit 1 --json databaseId,createdAt,headSha,status,conclusion` で、タグを push した時刻より後の `createdAt`（UTC。JST から 9 時間引く）で、`headSha` がタグの指す SHA（`git ls-remote origin refs/tags/<tag>`）と同じ実行を見る（タグの push の実行は、タグ名がブランチの欄に出る。前に同じ名前で打っていれば、push の直後はその古い実行が出る）。数分待っても出なければ、release.yml が動いていない（名前が `X.Y.Z` でない・一度に 4 つ以上のタグを push した・release.yml が無い古いコミットに打った、など）ので、下の 2 つは飛ばして手順 2 へ。
+   - 終わるまで（`gh run watch <databaseId> --exit-status` が戻るまで）、タグを消さない（`gh release create` は、タグが無いと main の先頭に作り直す）。
+   - `conclusion` が `failure` なら、`gh run view <databaseId> --log-failed` を読む。タグと manifest・CHANGELOG の段は `##[error]` の行に理由が出る（スクリプトが `::error::` で出した物）。`npm ci`・`npm run check` の段は、`##[error]` の行は終了コードだけなので、その上の行を読む。`cancelled`・`timed_out` などなら、`gh run view <databaseId> --log` でどの段で止まったかを見る。
+2. Release が無いことを確かめる：`gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == "<tag>")'` が何も出さない（下書きもここに出る。`gh release create` の途中で落ちると、下書きや添付の足りない Release が残ることがある）。出たら、タグを消さずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
+3. タグを消す：`git push --delete origin refs/tags/<tag>`（同じ名前のブランチと取り違えないよう `refs/tags/` を付ける）。手元にもあれば `git tag -d <tag>`。ほかの手元で古いタグを取ってあれば、そこでも消してから取り直す（`git fetch` は手元の同じ名前のタグを上書きしない）。
+4. main で直す物があれば、直す PR を入れる（版を上げる PR の入れ忘れなら「2 回目から」の手順 1〜3、CHANGELOG なら手順 3、`npm run check` ならその直し）。タグの名前の打ち間違い・古い SHA に打った・一時的な失敗なら、直すのはタグだけ。ただし、どのときも、打ち直す日（JST）が CHANGELOG の見出しの日付と違えば、「2 回目から」の手順 3 の日付の PR を入れる。
+5. 上の「タグを打つ前に」の確かめをやり直し（日付の grep と、配布物に効く所を変えたらオーナーの手の確認も）、「2 回目から」の手順 4 で、控えた SHA に出したい版の名前で打ち直す。新しい実行は push の直後には一覧に出ない。手順 1 と同じコマンドを `--branch <出したい版>` で打ち、push した時刻より後の `createdAt` で、`headSha` が控えた SHA と同じ実行の結果を見る。通って、`gh release view <出したい版>` に `main.js`・`manifest.json`・`styles.css` が付いていれば終わり。また落ちたら手順 1 に戻る。
 
 0.2.0 のとき（記録）：
 
