@@ -179,7 +179,7 @@
 
 #### 準備（2 分）
 
-1. ビルドは差し替え済み（2026-12-02。`test-vault/` は git 管理外なので、PR には入らない）。main の先頭 `a3a3410d`（PR #35 のマージ。入口 (iii) 入り）を Node 22 で `npm ci && npm run build` し、3 ファイルだけを `test-vault/.obsidian/plugins/easy-mermaid/` に上書きした（同じ SHA を別の作業コピーでビルドし直しても、3 ファイルの sha1 は下と同じになった）。`test-vault/` は空にしていない（前の確認のノートと Excalidraw・Extras は残っていてよい）。`npm run dev` を回していたら止める（回したままだと、開発用のビルドが書き戻される）。
+1. ビルドは差し替え済み（2026-12-02。`test-vault/` は git 管理外なので、PR には入らない）。2026-12-02 に main の先頭だった `a3a3410d`（PR #35 のマージ。入口 (iii) 入り）を Node 22 で `npm ci && npm run build` し、3 ファイルだけを `test-vault/.obsidian/plugins/easy-mermaid/` に上書きした（同じ SHA を別の作業コピーでビルドし直しても、3 ファイルの sha1 は下と同じになった）。`test-vault/` は空にしていない（前の確認のノートと Excalidraw・Extras は残っていてよい）。`npm run dev` を回していたら止める（回したままだと、開発用のビルドが書き戻される）。
    ```sh
    cd /Users/hiroyaiizuka/orca/easy-mermaid
    shasum test-vault/.obsidian/plugins/easy-mermaid/{main.js,manifest.json,styles.css}
@@ -243,9 +243,9 @@
     touch "$(getconf DARWIN_USER_TEMP_DIR)em-ask-start"
     ```
     印は、Obsidian が一時フォルダを作る所（`getconf DARWIN_USER_TEMP_DIR`。ふだんは `$TMPDIR` と同じ `/var/folders/…/T/`）に置く。Obsidian に戻り、**Ask Claude Code for a diagram**。題が Ask Claude Code for a diagram のモーダルで、Diagram type は Flowchart のまま、欄に `a login flow: start, enter password, check it, then success or an error` と書いて「Ask」。
-    - 見える物：欄と種類と「Ask」が押せなくなり、「Looking for Claude Code…」（ログインシェルに聞く間。3 秒まで。見つけた場所は覚えるので、2 回目の Ask と、Claude Code path を書いたときは、一瞬か出ない）の後に「Asking Claude Code… 0 s」と経過秒が 1 秒ずつ増え、「Cancel」が押せる（押すと止まって「Cancelled.」。答えは 2 分まで待つ）。
+    - 見える物：欄と種類と「Ask」が押せなくなり、「Looking for Claude Code…」（ログインシェルに聞く間。3 秒まで。見つけた場所は覚えるので、2 回目の Ask と、Claude Code path を書いたときは、ふつう一瞬か出ない。前の Ask を探している途中で止めた・ログインシェルが 3 秒で答えなかったときは、また 3 秒まで出る）の後に「Asking Claude Code… 0 s」と経過秒が 1 秒ずつ増え、「Cancel」が押せる（押すと止まって「Cancelled.」。答えは 2 分まで待つ）。
     - 見つからないとき：「Claude Code was not found. Install it (https://claude.com/claude-code) or set its path in Settings → Easy Mermaid → Claude Code path. Copy AI prompt still works without it.」の通知が出て、モーダルの中にも「Claude Code could not be run.」の下に同じ文が出る。そのときは「Cancel」でモーダルを閉じ、ターミナルの `command -v claude` の答え（1 行のフルパス）を設定の Claude Code path に書いて、手順 15 をやり直す。書いた場所で動かせなければ「Claude Code could not be run from <書いた場所>. Fix Settings → Easy Mermaid → Claude Code path, or leave it empty to find it automatically.」が出る。どちらも、メモ欄に書く（自動で見つからなかったこと自体が、直す材料）。
-    - 失敗の文（「Claude Code could not make the diagram.」の下の理由。答えが図として読めなかったときは、その下の畳み「The answer」に答えの全文）が出たら、その文をメモ欄に写す。「Copy prompt instead」を押すと、送ろうとした依頼文がコピーされ（「Copied. Paste it into your AI, then run “Paste diagram from AI”.」の通知）、入口 (ii) で続けられる。「Cancel」で Ask のモーダルを閉じてから進む（手順 10 の「手順 8 のノート」は、手順 15 のノートと読み替え、Paste の前にカーソルを手順 15 の空行に戻す）。この依頼文には、欄に書いた依頼がもう最後の行に入っているので、チャットに貼ったら書き足さずにそのまま送り、手順 10 から続ける。
+    - 失敗の文（「Claude Code could not make the diagram.」の下の理由。答えが図として読めなかったときは、その下の畳み「The answer」に答えの全文）が出たら、その文をメモ欄に写す。失敗したときも、先に手順 17 の 3 つの確かめをする（失敗した Ask こそ hooks と片付けを見たい。入口 (ii) で Insert した後だと、(3) にそのノートが出る）。そのあと「Copy prompt instead」を押すと、送ろうとした依頼文がコピーされ（「Copied. Paste it into your AI, then run “Paste diagram from AI”.」の通知）、入口 (ii) で続けられる。「Cancel」で Ask のモーダルを閉じてから進む（手順 10 の「手順 8 のノート」は、手順 15 のノートと読み替え、Paste の前にカーソルを手順 15 の空行に戻す）。この依頼文には、欄に書いた依頼がもう最後の行に入っているので、チャットに貼ったら書き足さずにそのまま送り、手順 10 から続ける。
 16. 答えが来ると、「Claude Code answered in N s ($X).」の通知（例：`Claude Code answered in 23 s ($0.05).`。費用は 1 セント未満なら小数 4 桁（`$0.0045`）、それ以上は 2 桁。Claude Code が費用を報告しなければ括弧ごと出ない。Claude Code が報告する数字で、サブスクのプランでは請求額ではない）と、次のどちらか。どちらになったかを、秒数・費用と一緒にメモ欄に書く。
     - A：このモーダルが閉じ、題が Insert Mermaid diagram のいつものモーダルに、左に Claude Code が書いたノードと線、右に図。
     - B：同じモーダル（題は Ask Claude Code for a diagram のまま）の中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる。理由・「Mermaid code」の畳み・描画・「Cancel」「Save as part」「Insert」は、入口 (ii) の B と同じ。
@@ -255,7 +255,7 @@
     find "$(getconf DARWIN_USER_TEMP_DIR)" -maxdepth 1 -newer "$(getconf DARWIN_USER_TEMP_DIR)em-ask-start" -name 'easy-mermaid-*'
     find /Users/hiroyaiizuka/orca/easy-mermaid/test-vault \( -path '*/.obsidian' -prune \) -o -type f ! -name .DS_Store -newer "$(getconf DARWIN_USER_TEMP_DIR)em-ask-start" -print
     ```
-    - 見える物：3 つとも何も出ない。「No such file or directory」が出たら、印が無い（手順 15 の `touch` からやり直す）。(1) を `ls ~/.claude/projects | grep easy-mermaid-` で見ない（この repo の作業コピーで動かした Claude Code の会話 `-Users-hiroyaiizuka-orca-workspaces-easy-mermaid-…` が当たり、いつも何か出る）。(2) で何か出たら、15 秒ほど待って見直す（時間切れ・Cancel のときは、claude が終わってから、長くて 10 秒後に消す）。
+    - 見える物：3 つとも何も出ない。「No such file or directory」が出たら、そのパス（印か `~/.claude/projects`）が無い。印なら手順 15 の `touch` からやり直す。`~/.claude/projects` なら、会話は 1 つも残っていない（(1) は通った）。(1) を `ls ~/.claude/projects | grep easy-mermaid-` で見ない（この repo の作業コピーで動かした Claude Code の会話 `-Users-hiroyaiizuka-orca-workspaces-easy-mermaid-…` が当たり、いつも何か出る）。(2) で何か出たら、15 秒ほど待って見直す（時間切れ・Cancel のときは、止めてから 2.5 秒より後に claude が終わった時か、止めてから 10 秒の、早い方で消す）。
     - hooks が動かなかったことは、通知で見る。ふだんの Claude Code の Stop フック（`~/.claude/settings.json` の macOS の通知・判定役・Addness と Orca のフック）には、ここで確かめられるファイルの記録が無い（Addness のフックが書く `~/.addness/agent-hook/reminded` は、道具を切った Ask の会話では、動いても書かれない）。だから印は、Stop フックが出す macOS の通知（「Claude Code」「処理終了」「タスクが完了しました」と Hero の音）が、Ask の間に出なかったこと。通知は、ほかの Claude Code の会話が止まったときにも同じ物が出るので、Ask の間はほかの Claude Code（Orca のエージェントも）を動かさない。動かしていて通知が出たら、どちらの物か分からないので「不明」とメモ欄に書く。ほかを動かしていないのに出たら hooks が動いている。メモ欄に書く。Ask が Stop フックの判定（「メモリ保存中...」）で止まらず、数十秒で答えが来たことも、hooks が切れている印。
 18. 「Insert」で、手順 15 のカーソルの所にブロックが入る（A ならその後「Edit Mermaid block in GUI」で開き直せる）。確かめ終わったら、設定の Use local Claude Code をオフに戻すかはオーナーの好みでよい。オフにしたら、コマンドパレットから Ask Claude Code for a diagram が消えることを見る（再読み込みは要らない。消えなければメモ欄に書く）。オンのままでも、「Ask」を押さない限り Claude Code は動かない。
 
@@ -269,7 +269,7 @@
 
 入口 (i) の結果（`check-part` の `problems`、開けなかったノートの中身）は、表には入れず、表の下に「入口 (i)：」として書く（コードのブロックにしてよい）。表の中で Mermaid の行に `|` があれば `\|` と書く（`A -->|Yes| B` は `A -->\|Yes\| B`。そのままだと表の列が崩れる）。
 
-入口 (iii) の行は、AI が Claude Code。結果は A か B で、失敗の文（「Claude Code could not make the diagram.」や「Claude Code could not be run.」）が出たときは、結果の列に「失敗」、理由の列にその下の文を書く。秒数と費用は手順 16 の通知の数字。
+入口 (iii) の行は、AI が Claude Code。結果は A か B で、失敗の文（「Claude Code could not make the diagram.」や「Claude Code could not be run.」）が出たときは、結果の列に「失敗」、理由の列にその下の文を書く。そのあと「Copy prompt instead」でチャットの AI に続けた結果は、(iii) の行ではなく、上の (ii) の空いた行に、その AI の名前で書く。秒数と費用は手順 16 の通知の数字。
 
 | 日付 | AI（Claude・ChatGPT） | 図の種類 | 結果（A：GUI で開けた・B：Preview only・C：貼る画面で止まった・(iii) は失敗も） | B・C・失敗のとき：出た理由（1 行目だけでよい） | AI が書いた Mermaid の最初の 2 行（頭の行と最初のノードの行。例：`flowchart TD` と `A[Start] --> B[Enter password]`） | メモ |
 | --- | --- | --- | --- | --- | --- | --- |
