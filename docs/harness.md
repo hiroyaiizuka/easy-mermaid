@@ -186,12 +186,14 @@
 2. 同じ clone（`/Users/hiroyaiizuka/orca/easy-mermaid`。main を開いている作業コピー）を最新にする。入口 (i) のエージェントは、この clone のスキルと検証コマンド（`skills/easy-mermaid/SKILL.md`・`scripts/check-part.mjs`）を使う。どちらも main に入ったばかりで、古い main には無い。Node 22 以上が要る。
    ```sh
    git pull --ff-only
+   git rev-parse HEAD origin/main
    npm ci
-   git log --oneline f3cf469a..HEAD -- src cli styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
+   git log --oneline f3cf469a..HEAD -- src cli scripts/check-part.mjs styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
    ```
-   - 見える物：最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の入口の `cli/` が変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` を控える。
+   - 見える物：`git rev-parse` の 2 行が同じ SHA（違えば手元の main に push していないコミットがある）。最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器が変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` を控える。
    - スキルの 1（準備）の「入っている版のタグに clone をそろえる」は、この確認では飛ばす。入っているプラグインも clone も manifest が 0.2.0 なので、`check-part --vault` の版の照合は通る（0.2.0 のタグには `check-part` が無い）。
 3. Obsidian で `test-vault` を開く。開いていたら、設定 → コミュニティプラグインで Easy Mermaid を一度オフにしてオンにし、新しいビルドを読み込む。ノート（`Try.md` など）をエディタで開いておく（コマンドはエディタでしか出ない。既定の編集モードは「0.1.0 の確認」のとおりソースモード）。
+   - 前の確認で Easy Mermaid の設定（Default direction・Parts folder）を変えていたら、既定（Top to bottom・`Mermaid`）に戻す（下の見える物は既定で書いた）。
    - 見える物：インストール済みの一覧で Easy Mermaid の版が 0.2.0。コマンドパレットに **Copy AI prompt** と **Paste diagram from AI** が出る（これが新しいビルドの印。古いビルドには無い）。
 4. 使う AI を決める：Claude（claude.ai）か ChatGPT の、ブラウザのチャット。片方だけでも、両方でもよい。
 
@@ -214,8 +216,8 @@
 8. ノート（`Try.md` など）をエディタで開き、コマンドパレット → **Copy AI prompt** → 種類の一覧（「Which kind of diagram should the AI draw?」）で Flowchart。
    - 見える物：「Copied. Paste it into your AI, then run “Paste diagram from AI”.」の通知。ノートは変わらない。
    - クリップボードに書けないときだけ、題が Copy AI prompt の画面が開き、「Easy Mermaid could not write to the clipboard. Copy this prompt by hand and paste it into your AI.」と依頼文の欄が出る。「Copy」を押す（それでも書けなければ欄が選ばれるので Cmd+C）。
-9. ブラウザの AI のチャットに貼る。依頼文の最後の行「Describe the diagram you want: 」の後に、欲しい図を短く書いて送る（例：`a login flow: start, enter password, check it, then success or an error`）。
-10. AI の答えを、返事の下のコピーのボタンで丸ごとコピーする（```mermaid のフェンスごと写るので、前後に説明文が付いていてもよい。Paste が落とす）。マウスで選んでコピーするとフェンスが落ち、図の後ろに説明文があると、それが図の一部として残る（B になる）ので、そうしない。Obsidian の手順 8 のノートに戻り、図を入れたい空行にカーソルを置いてから **Paste diagram from AI**（入れる所は、Paste を開いたときのカーソルの位置。Copy AI prompt のときの位置ではない）。
+9. ブラウザの AI のチャットに貼る。依頼文の最後の行「Describe the diagram you want: 」の後に、欲しい図を短く書いて送る（例：`a login flow: start, enter password, check it, then success or an error`）。長い依頼文が添付のように畳まれて後ろに書けなければ、メッセージの欄に欲しい図を書いて一緒に送る。
+10. AI の答えを、返事の下のコピーのボタンで丸ごとコピーする（```mermaid のフェンスごと写るので、前後に説明文が付いていてもよい。Paste が落とす）。Claude が図をアーティファクト（横に開く画面）に出したら、返事のボタンでは図が写らない（C になる）ので、アーティファクトのコードの表示からコピーする。マウスで選んでコピーするとフェンスが落ち、図の後ろに説明文があると、それが図の一部として残る（B になる）ので、そうしない。Obsidian の手順 8 のノートに戻り、図を入れたい空行にカーソルを置いてから **Paste diagram from AI**（入れる所は、Paste を開いたときのカーソルの位置。Copy AI prompt のときの位置ではない）。
     - 見える物：題が Paste diagram from AI のモーダル。答えの中の図（ブロックの中身か JSON）だけが欄に入って選ばれている（入っていなければ Cmd+V で答えを丸ごと貼る）。「Open in GUI」を押す。
 11. 次のどれかになる。どれになったかを、下のメモ欄に書く。
     - A：題が Insert Mermaid diagram のいつものモーダルが開き、左に AI が書いたノードと線、右に図。「Insert」で、手順 10 のカーソルの所にブロックが入る。
