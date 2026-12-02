@@ -200,7 +200,7 @@ release.yml が落ちたとき（どの版でも）：Release は最後の段で
 
 1. 実行が終わるのを待ち、理由を読む。
    - `gh run list --workflow Release --branch <tag> --limit 1 --json databaseId,createdAt,headSha,status,conclusion` で、タグを push した時刻より後の `createdAt`（UTC。JST から 9 時間引く）で、`headSha` がタグの指す SHA（`git ls-remote origin refs/tags/<tag>`）と同じ実行を見る（タグの push の実行は、タグ名がブランチの欄に出る。前に同じ名前で打っていれば、push の直後はその古い実行が出る）。数分待っても出なければ、release.yml が動いていない（名前が `X.Y.Z` でない・一度に 4 つ以上のタグを push した・release.yml が無い古いコミットに打った、など）ので、下の 2 つは飛ばして手順 2 へ。
-   - 終わるまで（`gh run watch <databaseId> --exit-status` が戻るまで）、タグを消さない（release.yml の `gh release create` は `--verify-tag` 付きなので、途中で消すとその実行は最後の段で Release を作らずに落ち、読むはずの理由が変わる）。
+   - 終わるまで（`gh run watch <databaseId> --exit-status` が戻るまで）、タグを消さない。とくに、古い実行が動いている間に打ち直さない（release.yml は、attestation の前にタグがまだその実行のコミットを指しているかを、Release を作るときにタグがあるかを確かめて落ちる。ただ、その間の数十秒に打ち直されると、古い SHA で作った物が新しいタグの Release に付く）。
    - `conclusion` が `failure` なら、`gh run view <databaseId> --log-failed` を読む。タグと manifest・CHANGELOG の段は `##[error]` の行に理由が出る（スクリプトが `::error::` で出した物）。`npm ci`・`npm run check` の段は、`##[error]` の行は終了コードだけなので、その上の行を読む。`cancelled`・`timed_out` などなら、`gh run view <databaseId> --log` でどの段で止まったかを見る。
 2. Release が無いことを確かめる：`gh release list --limit 1000 --json tagName,isDraft --jq '.[] | select(.tagName == "<tag>")'` が何も出さない（下書きもここに出る。`gh release create` の途中で落ちると、下書きや添付の足りない Release が残ることがある）。出たら、タグを消さずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
 3. タグを消す：`git push --delete origin refs/tags/<tag>`（同じ名前のブランチと取り違えないよう `refs/tags/` を付ける）。手元にもあれば `git tag -d <tag>`。ほかの手元で古いタグを取ってあれば、そこでも消してから取り直す（`git fetch` は手元の同じ名前のタグを上書きしない）。

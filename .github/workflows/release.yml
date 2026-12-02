@@ -35,15 +35,25 @@ jobs:
         run: node scripts/check-changelog.mjs "$GITHUB_REF_NAME"
       # ここで落ちたら Release は作られない（Obsidian の審査で落ちるものを先に止める）
       - run: npm run check
+      # 実行中にタグが消されたり別の SHA に打ち直されたりしたら、attestation も Release も作らずに落ちる。
+      # 注釈付きタグは ^{} の行（指すコミット）を取る。ここから Release を作るまでの数十秒の間の打ち直しは防げない。
+      - name: タグがまだこの実行のコミットを指しているか確かめる
+        run: |
+          refs="$(git ls-remote origin "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}")"
+          tagged="$(printf '%s\n' "$refs" | awk 'NF { sha = $1 } END { print sha }')"
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::tag $GITHUB_REF_NAME now points at ${tagged:-nothing}, not at $GITHUB_SHA that this run built. It was deleted or pushed again during the run."
+            exit 1
+          fi
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             main.js
             manifest.json
             styles.css
-      # --verify-tag：実行中にタグが消されていたら、Release を作らずに落ちる。
-      # 無いと gh はタグを main の先頭に作り直し、古い SHA で作った物をそこに付けて出してしまう。
+      # --verify-tag：タグが無ければ Release を作らずに落ちる。無いと gh はタグを main の先頭に作り直し、
+      # 古い SHA で作った物をそこに付けて出してしまう。--target は、確かめた直後に消された場合も、作り直す先をこの SHA にする。
       - name: GitHub Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes --verify-tag --target "$GITHUB_SHA"
