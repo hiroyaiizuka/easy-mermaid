@@ -198,7 +198,7 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 
 0.2.0 のとき（記録）：
 
-- 2026-12-02 にタグ `0.2.0` を `8f5e70bb`（PR #23 のマージ）に打った。その前に、オーナーが `test-vault/` で上の「0.2.0 の確認（10 分）」を通し、足したコマンド ID 2 つ（`send-to-canvas`・`send-to-excalidraw`）を確かめ、Excalidraw の形の既定を Shapes に決めた。その SHA の push の Check（`check` と `e2e`）は success。
+- 2026-12-02 にタグ `0.2.0` を `8f5e70bb`（PR #23 のマージ）に打った。その前に、オーナーが Excalidraw の形の既定を図形（Shapes、写し）に決め、0.2.0 を出してよいと答えた（2026-12-02）。上の「0.2.0 の確認（10 分）」を通した記録は無い。足したコマンド ID は `send-to-canvas`・`send-to-excalidraw`。その SHA の push の Check（`check` と `e2e`）は success。
 - 順を誤った。日付の PR（#24）をタグの後に入れたので、タグの中の `CHANGELOG.md` は「未リリース」「compare/0.1.0...HEAD」、形の既定の「仮」の一言、日付を直す覚え書きのコメントが残ったまま（配布物の `main.js`・`manifest.json`・`styles.css` には影響しない。タグは打ち直していない）。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。
