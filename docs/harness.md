@@ -198,11 +198,14 @@ release.yml（タグが指すコミットの物が動く）が見るのは、タ
 
 release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、それより前で落ちれば Release は無く、タグだけが origin に残る。理由が何でも（一時的な失敗でも）回し直さず、タグを消して打ち直す（日付と SHA を、いつものタグ前の確かめで見直せるので）。タグを消すのも打ち直すのも、本人の指示があるときだけ（AGENTS.md）。下の `<tag>` は実際に push したタグの名前で、ふつうは出したい版と同じ。
 
-1. 実行が終わるのを待ち、理由を読む：`git ls-remote origin refs/tags/<tag>` でタグの指す SHA を見て、`gh run list --workflow Release --branch <tag> --limit 1 --json databaseId,headSha,status,conclusion`（タグの push の実行は、タグ名がブランチの欄に出る）の `headSha` がその SHA と同じで（違えば同じ名前の前の実行なので、少し待って見直す）、`status` が `completed` になってから、`gh run view <databaseId> --log-failed`。スクリプトが `::error::` で出した理由は、ログでは `##[error]` の行になる。動いている間はタグを消さない（`gh release create` は、タグが無いと main の先頭に作り直す）。少し待っても実行が出てこなければ、release.yml が動いていない（名前が `X.Y.Z` でない・一度に 4 つ以上のタグを push した、など）。
+1. 実行が終わるのを待ち、理由を読む。
+   - `gh run list --workflow Release --branch <tag> --limit 1 --json databaseId,createdAt,headSha,status,conclusion` で、タグを push した時刻より後の `createdAt` の実行を見る（タグの push の実行は、タグ名がブランチの欄に出る。前に同じ名前で打っていれば、push の直後はその古い実行が出る）。少し待っても出なければ、release.yml が動いていない（名前が `X.Y.Z` でない・一度に 4 つ以上のタグを push した・release.yml が無い古いコミットに打った、など）。
+   - `status` が `completed` になるまで、タグを消さない（`gh release create` は、タグが無いと main の先頭に作り直す）。
+   - `conclusion` が `failure` なら、`gh run view <databaseId> --log-failed` の `##[error]` の行に理由が出る（スクリプトが `::error::` で出した物）。`cancelled`・`timed_out` などなら、`gh run view <databaseId> --log` でどの段で止まったかを見る。
 2. Release が無いことを確かめる：`gh release list` に `<tag>` が出ない（下書きもここに出る）。出たら、タグを消さずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
 3. タグを消す：`git push --delete origin refs/tags/<tag>`（同じ名前のブランチと取り違えないよう `refs/tags/` を付ける）。手元にもあれば `git tag -d <tag>`。ほかの手元で古いタグを取ってあれば、そこでも消してから取り直す（`git fetch` は手元の同じ名前のタグを上書きしない）。
 4. main で直す物があれば、直す PR を入れる（版を上げる PR の入れ忘れなら「2 回目から」の手順 1〜3、CHANGELOG なら手順 3、`npm run check` ならその直し）。タグの名前の打ち間違い・古い SHA に打った・一時的な失敗なら、直すのはタグだけ。ただし、どのときも、打ち直す日（JST）が CHANGELOG の見出しの日付と違えば、「2 回目から」の手順 3 の日付の PR を入れる。
-5. 上の「タグを打つ前に」の確かめをやり直し（日付の grep と、配布物に効く所を変えたらオーナーの手の確認も）、「2 回目から」の手順 4 で、控えた SHA に出したい版の名前で打ち直す。新しい実行は push の直後には一覧に出ない。`gh run list --workflow Release --branch <出したい版> --limit 1 --json databaseId,headSha,status,conclusion` で、前の実行と違う `databaseId` が出て、`headSha` が控えた SHA と同じになってから結果を見る。
+5. 上の「タグを打つ前に」の確かめをやり直し（日付の grep と、配布物に効く所を変えたらオーナーの手の確認も）、「2 回目から」の手順 4 で、控えた SHA に出したい版の名前で打ち直す。新しい実行は push の直後には一覧に出ない。手順 1 と同じコマンドを `--branch <出したい版>` で打ち、push した時刻より後の `createdAt` で、`headSha` が控えた SHA と同じ実行の結果を見る。
 
 0.2.0 のとき（記録）：
 
