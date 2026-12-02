@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or place it on a Canvas as a file node that follows edits to the part. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or send it to a Canvas or an Excalidraw drawing (Excalidraw and Excalidraw Extras required). A Canvas file node and an Excalidraw embed follow edits to the part; a Canvas text node and Excalidraw shapes are copies. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
 
 ---
 
@@ -11,6 +11,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 - 記法を覚えなくても、形・矢印・ラベルを選ぶだけで図ができます。
 - 図を組む間、図が入力欄と並んで見えていて、変えるたびに描き直されます（幅 900px 未満のウィンドウでは図が上に出ます）。図を見ながら調整できます。
 - 作った図は部品ノートとして切り出して貯められ、別のノートに何度でも埋め込めます。部品を直すと、埋め込んだ全部の場所の図が変わります。
+- 部品は Canvas や Excalidraw の図面にも置けます（Excalidraw に送るには Excalidraw と Excalidraw Extras が要ります）。
 
 ## 必要な物
 
@@ -29,7 +30,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | **Extract Mermaid block to note** | カーソルのある ```mermaid ブロックを、部品ノート（設定「Parts folder」のフォルダの `<名前>.md`。既定は `Mermaid/<名前>.md`。本文はそのブロックだけ）に切り出し、元の場所はその部品ノートの埋め込み（同じ名前のノートがほかに無ければ `![[<名前>]]`。リンクの形は Obsidian の「ファイルとリンク」の設定に従います）に置き換えます。同じ名前の部品があれば上書きせずに聞き直します。 |
 | **Insert Mermaid block from library** | 部品ノートの一覧（新しく更新した順）から部品を選ぶと、続けて何をするかを選べます。「Insert here」でカーソル位置に埋め込みを入れ、「Send to canvas」「Send to Excalidraw」で下の 2 つのコマンドと同じ選択に進みます。 |
 | **Send Mermaid block to canvas** | カーソルのある ```mermaid ブロックを Canvas に置きます。送り先は開いている Canvas・Vault の `.canvas`・「New canvas next to this note」（ノートの隣に `<ノート名>.canvas`）から選び、既存のノードの右隣に置きます。既定は部品ノートを指す File node で、部品を直すと Canvas の図も変わります（部品でないブロックは、先に部品ノートに切り出します）。Text node を選ぶと Mermaid の写しを置きます（部品を直しても変わりません）。 |
-| **Send Mermaid block to Excalidraw** | カーソルのある ```mermaid ブロックを Excalidraw の図面に置きます。[Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要があります（無ければ何も変えずにそう知らせます）。送り先は開いている図面・Vault の図面・「New drawing next to this note」（ノートの隣に `<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置きます。Shapes は Excalidraw の図形にして置き、手で直せますが写しです（部品を直しても変わりません。マインドマップなど一部の種類は画像 1 枚になります）。Embed は部品ノートの埋め込みで、部品を直すと図面の中の図も変わります。 |
+| **Send Mermaid block to Excalidraw** | カーソルのある ```mermaid ブロックを Excalidraw の図面に置きます。[Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要があります（無ければ何も変えずにそう知らせます）。部品でないブロックは、先に部品ノートに切り出します（元の場所は埋め込みに替わります）。送り先は開いている図面・Vault の図面・「New drawing next to this note」（ノートの隣に `<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置きます。Shapes は Excalidraw の図形にして置き、手で直せますが写しです（部品を直しても変わりません。マインドマップなど一部の種類は画像 1 枚になります）。Embed は部品ノートの埋め込みで、部品を直すと図面の中の図も変わります。 |
 
 ## 設定
 
@@ -48,12 +49,15 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 [BRAT](https://github.com/TfTHacker/obsidian42-brat) を使っているなら、`hiroyaiizuka/easy-mermaid` を足しても入れられます。
 
-## 分かっている制限（0.1.0）
+## 分かっている制限（0.2.0）
 
 - ラベルの欄は 1 行で、改行は書けません。
 - State diagram の Choice は Mermaid の記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になります。
 - 手書きの Mermaid（ほかのツールで作った物や、GUI で作ったあと行を足すなど形を崩した物、ラベルに改行 `<br>` を手で入れた物を含む）は GUI で開けません。コードはそのまま残ります。
 - 線の行の始点・終点のドロップダウンは、長い名前を「…」で切って見せます（どこで切れるかはウィンドウの幅と文字で変わります）。開いた選択肢では全部読めます。
+- Excalidraw への移植で確かめているのは Excalidraw 2.29.4・Excalidraw Extras 0.2.1 の組み合わせです。Shapes は Excalidraw と Extras の版の組み合わせに縛られ、合わない版では失敗を知らせます。
+- Excalidraw の Embed の枠は決まった大きさ（460×480。左右の向きのフローチャートなどは 640×360）で、図に合わせて自動では縮みません。
+- Obsidian の版によって、開いている Canvas に足せないときは「Close it and try again.」と知らせます（Canvas を閉じてからもう一度送ると、ファイルに書き足します）。
 - 引用・コールアウト・リストの中のブロックと、`%%` コメントの中のブロックは、切り出しと開き直しの対象外です。
 - とても大きなノートで、ノートの構造を読むのに 1 秒を超えると、元のノートを変えずに通知を出して止まります（切り出しの途中で起きたときは、作りかけの部品ノートを、Obsidian の「削除したファイル」の設定に従って消します）。「Insert」や「Save」を押したときに起きた場合は、モーダルが開いたまま残り、組んだ図は消えません。どのくらいの大きさで起こるかは、まだ測っていません。
 - 高さ 560px 未満のウィンドウでも、図とボタンは動かず入力欄だけがスクロールします（1 列のときは図と入力欄が高さを半分ずつ分けます）。図の枠・入力欄 1 行・ボタンも入りきらないほど低いとき（1 列で高さ 400px 前後より下が目安。2 列でもさらに低ければ同じ）だけは、入力欄とボタンに届くよう中身ごとスクロールし、図が画面の外に出ることがあります。
