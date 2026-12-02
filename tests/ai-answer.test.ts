@@ -50,6 +50,14 @@ describe('extractAnswer', () => {
 		expect(extractAnswer(`Intro\n---\nMore text\n${FLOWCHART}`), 'a rule far above is not frontmatter').toBe(FLOWCHART);
 	});
 
+	it('reads the ```mermaid block inside an outer fence of another language', () => {
+		expect(extractAnswer(`Here:\n\`\`\`\`markdown\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\`\n\`\`\`\``)).toBe(FLOWCHART);
+	});
+
+	it('reads Mermaid in a fence mislabelled ```json as Mermaid', () => {
+		expect(readAnswer(`\`\`\`json\n${FLOWCHART}\n\`\`\``).kind).toBe('gui');
+	});
+
 	it('reads a fence whose language is a name every object has (constructor)', () => {
 		expect(extractAnswer(`\`\`\`constructor\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
 	});
@@ -100,6 +108,7 @@ describe('extractAnswer', () => {
 		expect(extractAnswer('Sure!\n{Note: optional}\nflowchart TB\n    n1["A"]'), 'a brace line that is not JSON').toBe('flowchart TB\n    n1["A"]');
 		expect(extractAnswer('```mermaid\n```\nflowchart TB\n    n1["A"]'), 'after an empty fence').toBe('flowchart TB\n    n1["A"]');
 		expect(extractAnswer('Here:\nxychart-beta horizontal\n    bar [1, 2]')).toBe('xychart-beta horizontal\n    bar [1, 2]');
+		expect(extractAnswer('Here:\ngitGraph LR:\n    commit')).toBe('gitGraph LR:\n    commit');
 		expect(extractAnswer('Here:\nflowchart\n    A --> B'), 'a header with no direction').toBe('flowchart\n    A --> B');
 		expect(extractAnswer('Here:\nblock-beta\n  a b'), 'other types').toBe('block-beta\n  a b');
 		const mindmap = 'mindmap\n  root((Plan))\n    {{Idea}}';
@@ -161,6 +170,9 @@ describe('readAnswer', () => {
 
 	it('finds no diagram in sentences alone (an AI that declined), and does not offer to insert them', () => {
 		expect(readAnswer('Sorry, I cannot draw that.')).toEqual({ kind: 'invalid', reasons: [NO_DIAGRAM] });
+		expect(readAnswer('I cannot draw this.\n{Note: sorry}'), 'braces in a sentence').toEqual({ kind: 'invalid', reasons: [NO_DIAGRAM] });
+		expect(readAnswer('Here:\n{ "type": "flowchart", ').kind, 'JSON cut short still says why').toBe('invalid');
+		expect(readAnswer('Here:\n{ "type": "flowchart", ')).not.toEqual({ kind: 'invalid', reasons: [NO_DIAGRAM] });
 	});
 
 	it('is Preview only for fenced text that does not draw (the drawing shows the error)', () => {
@@ -212,6 +224,7 @@ describe('looksLikeAnswer', () => {
 		expect(looksLikeAnswer('graph api key sk-secret'), 'a header word without a direction').toBe(false);
 		expect(looksLikeAnswer('pie is my password hunter2'), 'pie followed by anything').toBe(false);
 		expect(answerToPrefill(`Notes\npassword: hunter2\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``), 'only the diagram goes in the field').toBe(FLOWCHART);
+		expect(answerToPrefill(`%%{init: {"theme": "dark"}}%%\n${FLOWCHART}`), 'the same answers a hand paste reads').toBe(`%%{init: {"theme": "dark"}}%%\n${FLOWCHART}`);
 		expect(looksLikeAnswer('classDiagram\n    class A'), 'other Mermaid types').toBe(true);
 		expect(looksLikeAnswer('{"apiKey": "sk-secret"}'), 'JSON that is not a Diagram JSON').toBe(false);
 		expect(looksLikeAnswer('Run:\n```bash\nexport TOKEN=abc\n```'), 'a fence that is not mermaid or json').toBe(false);

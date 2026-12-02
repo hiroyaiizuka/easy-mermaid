@@ -58,7 +58,7 @@ export function answerToPrefill(text: string): string | null {
 	if (text.length > PREFILL_LIMIT) return null;
 	const found = locateAnswer(text);
 	if (found.text === '' || found.from === 'prompt' || found.from === 'none') return null;
-	return found.from === 'mermaid' || startsWithHeader(found.text) || isDiagramJson(found.text) ? found.text : null;
+	return found.from === 'mermaid' || found.from === 'unfenced' || startsWithHeader(found.text) || isDiagramJson(found.text) ? found.text : null;
 }
 
 /** `type` が図の種類の id の JSON オブジェクトか（鍵の入った JSON などを、答えとして見せない）。 */
@@ -72,7 +72,7 @@ function isDiagramJson(text: string): boolean {
 }
 
 /** Mermaid の図の種類の頭の行（GUI が書く 4 種と、AI がよく書くほかの種類・手書きの形）。行の全体で合わせる（`graph: token=…` は合わない）。 */
-const MERMAID_HEADER = /^(?:(?:flowchart|graph)(?:[ \t]+(?:TB|TD|BT|RL|LR)(?:[ \t;].*)?|[ \t]*;.*)?|sequenceDiagram|stateDiagram(?:-v2)?|mindmap|classDiagram(?:-v2)?|erDiagram|gantt|journey|gitGraph|timeline|quadrantChart|requirementDiagram|kanban|zenuml|[a-z]+-beta(?:[ \t]+[a-z]+)?|C4(?:Context|Container|Component|Dynamic|Deployment)|pie(?:[ \t]+(?:showData|title[ \t].*))?)$/;
+const MERMAID_HEADER = /^(?:(?:flowchart|graph)(?:[ \t]+(?:TB|TD|BT|RL|LR)(?:[ \t;].*)?|[ \t]*;.*)?|sequenceDiagram|stateDiagram(?:-v2)?|mindmap|classDiagram(?:-v2)?|erDiagram|gantt|journey|gitGraph(?:[ \t]+(?:LR|TB|BT):?)?|timeline|quadrantChart|requirementDiagram|kanban|zenuml|(?:xychart|sankey|block|packet|architecture|radar|treemap)(?:-beta)?(?:[ \t]+[a-z]+)?|[a-z]+-beta(?:[ \t]+[a-z]+)?|C4(?:Context|Container|Component|Dynamic|Deployment)|pie(?:[ \t]+(?:showData|title[ \t].*))?)$/;
 
 function startsWithHeader(text: string): boolean {
 	return MERMAID_HEADER.test(text.split('\n')[0]?.trim() ?? '');
@@ -103,25 +103,37 @@ function locateAnswer(text: string): Located {
 		// 依頼文の後ろに何も無ければ、AI の答えではなく依頼文が貼られた。
 		if (lines.every((line) => line.trim() === '')) return { from: 'prompt', text: '' };
 	}
-	// 中身のあるブロックを先に（中身の無いブロックは飛ばし、後ろのフェンスの無い図も探す）。
-	for (const from of ['mermaid', 'json', 'bare'] as const) {
-		const block = fencedBlock(lines, (language) => LANGUAGES.get(language) === from);
-		if (block && block.length > 0) return { from, text: tidy(block) };
-	}
-	// 言語の違うフェンス（```text など）でも、中身が Mermaid の頭の行で始まれば、その中身を読む。
-	const other = fencedBlock(lines, (language, body) => !LANGUAGES.has(language) && startsWithHeader(tidy(body)));
-	if (other && other.length > 0) return { from: 'bare', text: tidy(other) };
+	const fenced = fencedAnswer(lines);
+	if (fenced) return fenced;
+	// ````markdown のような別の言語のフェンスで包んだ答えは、その中のフェンスを読む。
+	let inner: Located | null = null;
+	fencedBlock(lines, (language, body) => !LANGUAGES.has(language) && (inner = fencedAnswer(body)) !== null);
+	if (inner) return inner;
 	// フェンスが無ければ、前の説明文を落とす。`{` の行が先に来ても、JSON として読めなければ図の方を取る（`{Note: …}` のような文）。
 	const header = lines.findIndex((line) => MERMAID_HEADER.test(line.trim()));
 	const start = header === -1 ? -1 : diagramStart(lines, header);
 	const brace = lines.findIndex((line) => line.trimStart().startsWith('{'));
 	if (brace !== -1 && (start === -1 || brace < start)) {
 		const json = tidy(unfencedJson(lines.slice(brace)));
-		if (start === -1 || parses(json)) return { from: 'unfencedJson', text: json };
+		// 読めない JSON は、JSON らしく始まる（`{"…` か `{` だけの行）ときだけ JSON として理由を見せる（文の中の `{…}` は図ではない）。
+		if (parses(json) || (start === -1 && /^\{\s*(?:"|$)/m.test(json.split('\n')[0] ?? ''))) return { from: 'unfencedJson', text: json };
 	}
 	if (start !== -1) return { from: 'unfenced', text: tidy(lines.slice(start)) };
 	// 図の無い説明文だけ。依頼文の後ろなら、依頼文が（欲しい図を書いた行ごと）貼られた。
 	return { from: last !== -1 ? 'prompt' : 'none', text: '' };
+}
+
+/** フェンスの中の答え：中身のある最初の ```mermaid、```json、言語の無い ```、言語の違うフェンスで中身が Mermaid の頭の行で始まる物、の順。 */
+function fencedAnswer(lines: readonly string[]): Located | null {
+	for (const from of ['mermaid', 'json', 'bare'] as const) {
+		const block = fencedBlock(lines, (language) => LANGUAGES.get(language) === from);
+		if (!block || block.length === 0) continue;
+		const text = tidy(block);
+		// ```json と書いてあっても中身が Mermaid なら、Mermaid として読む（AI がフェンスの言語を誤った）。
+		return { from: from === 'json' && startsWithHeader(text) ? 'bare' : from, text };
+	}
+	const other = fencedBlock(lines, (language, body) => !LANGUAGES.has(language) && startsWithHeader(tidy(body)));
+	return other && other.length > 0 ? { from: 'bare', text: tidy(other) } : null;
 }
 
 /** 頭の行のすぐ上に続く `%%` の行（複数行の `%%{init: …}%%` も）と frontmatter（`---` で挟んだ行）も図に含める。離れた行は含めない。 */
