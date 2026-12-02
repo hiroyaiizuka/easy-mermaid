@@ -127,6 +127,15 @@ test("Copy AI prompt shows the prompt to copy by hand when the clipboard refuses
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: () => Promise.reject(new Error("denied")) })
   })
+  try {
+    await copyWhenRefused(page)
+  } finally {
+    await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, "writeText"))
+  }
+})
+
+/** Runs Copy AI prompt while navigator.clipboard.writeText refuses, then lets it write (the caller removes the stub). */
+async function copyWhenRefused(page: Page): Promise<void> {
   await run(page, COPY)
   await page.locator(".easy-mermaid-prompt-type .suggestion-item", { hasText: "Flowchart" }).click()
 
@@ -147,7 +156,7 @@ test("Copy AI prompt shows the prompt to copy by hand when the clipboard refuses
   await expect(page.locator(".notice", { hasText: PROMPT_COPIED })).toBeVisible()
   await expect.poll(() => clipboard(page)).toBe(expected)
   expect(await noteText(page)).toBe("Text\n")
-})
+}
 
 test("pastes Mermaid the GUI writes from the clipboard, opens it in the Insert modal, and inserts a block that reopens in the GUI", async ({ obsidian }) => {
   const { page } = obsidian

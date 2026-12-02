@@ -1,5 +1,6 @@
 import { type Diagram, type DiagramDefinition, type DiagramNode, findById, treeOrder } from './diagram';
 import { diagramDefinition } from './diagrams';
+import { fenceFor } from './mermaid-block';
 
 export const INDENT = '    ';
 export const TREE_INDENT = '  ';
@@ -29,10 +30,4 @@ function bodyLines(definition: DiagramDefinition, diagram: Diagram): string[] {
 export function toCodeBlock(source: string): string {
 	const fence = fenceFor(source);
 	return `${fence}mermaid\n${source}\n${fence}`;
-}
-
-/** 中身の行頭のどのバッククォートの並びより長いフェンス（3 つ以上）。 */
-export function fenceFor(source: string): string {
-	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
-	return '`'.repeat(Math.max(3, longest + 1));
 }

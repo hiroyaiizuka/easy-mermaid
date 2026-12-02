@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractAnswer, looksLikeAnswer, NO_DIAGRAM, PROMPT_NOT_ANSWER, readAnswer, shortReasons } from '../src/core/ai-answer';
+import { extractAnswer, looksLikeAnswer, NO_DIAGRAM, NOT_ONE_OBJECT, PROMPT_NOT_ANSWER, readAnswer, shortReasons } from '../src/core/ai-answer';
 import { aiPrompt } from '../src/core/ai-prompt';
 import { diagramDefinition } from '../src/core/diagrams';
 
@@ -59,6 +59,9 @@ describe('extractAnswer', () => {
 		const json = '{\n  "type": "flowchart"\n}';
 		expect(extractAnswer(`Here is the JSON:\n${json}\nHope it helps.`)).toBe(json);
 		expect(extractAnswer(`${json}\n\nHope it helps.`)).toBe(json);
+		expect(extractAnswer(`Here:\n${json}\nYou can rename {labels}`), 'prose after the JSON that ends in a brace').toBe(json);
+		expect(extractAnswer('{ "label": "a } b" }\nok'), 'braces inside strings').toBe('{ "label": "a } b" }');
+		expect(extractAnswer('{ "label": "say \\" } " }\nok'), 'an escaped quote inside a string').toBe('{ "label": "say \\" } " }');
 		expect(extractAnswer(json)).toBe(json);
 	});
 
@@ -79,6 +82,10 @@ describe('readAnswer', () => {
 	it('is empty for nothing or blanks', () => {
 		expect(readAnswer('')).toEqual({ kind: 'empty' });
 		expect(readAnswer(' \n\t\n')).toEqual({ kind: 'empty' });
+	});
+
+	it('reads a ```json block as JSON only, never as Preview only Mermaid', () => {
+		expect(readAnswer('```json\n[{ "type": "flowchart" }]\n```')).toEqual({ kind: 'invalid', reasons: [NOT_ONE_OBJECT] });
 	});
 
 	it('says why when the text has no diagram in it (only an empty block)', () => {
@@ -153,6 +160,9 @@ describe('looksLikeAnswer', () => {
 		expect(looksLikeAnswer(FLOWCHART)).toBe(true);
 		expect(looksLikeAnswer('graph TD; A-->B')).toBe(true);
 		expect(looksLikeAnswer('{ "type": "flowchart" }')).toBe(true);
+		expect(looksLikeAnswer('```json\n{ "type": "mindmap", "nodes": [] }\n```')).toBe(true);
+		expect(looksLikeAnswer('{ "type": "service_account", "private_key": "-----BEGIN PRIVATE KEY-----" }'), 'a key file').toBe(false);
+		expect(looksLikeAnswer('```json\n{ "token": "abc" }\n```'), 'a JSON config in a fence').toBe(false);
 		expect(looksLikeAnswer('hunter2')).toBe(false);
 		expect(looksLikeAnswer('{"apiKey": "sk-secret"}'), 'JSON that is not a Diagram JSON').toBe(false);
 		expect(looksLikeAnswer('Run:\n```bash\nexport TOKEN=abc\n```'), 'a fence that is not mermaid or json').toBe(false);

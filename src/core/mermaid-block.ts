@@ -1,4 +1,3 @@
-import { fenceFor } from './generate';
 import type { NoteStructure, Region } from './insertion';
 
 /** ノートの最上位にある ```mermaid ブロック（Obsidian が図として描く物）。 */
@@ -106,6 +105,12 @@ export function locateFirstMermaidBlock(text: string): { block: string; source: 
 /** 部品ノートの中身から、最初の ```mermaid ブロックのフェンスの間の Mermaid テキスト。無いか閉じていなければ null。 */
 export function firstMermaidSource(text: string): string | null {
 	return locateFirstMermaidBlock(text)?.source ?? null;
+}
+
+/** 中身の行頭のどのバッククォートの並びより長いフェンス（3 つ以上）。部品ノートと ```mermaid ブロックを書くときに使う。 */
+export function fenceFor(source: string): string {
+	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
+	return '`'.repeat(Math.max(3, longest + 1));
 }
 
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */

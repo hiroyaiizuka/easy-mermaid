@@ -188,12 +188,14 @@ function embedAt(app: App, editor: Editor, cm: EditorView, cursor: Position | nu
 
 /**
  * Mermaid テキスト（「Paste diagram from AI」の Preview only の図）を、名前を聞いて部品ノートにし、カーソル位置に埋め込む。
- * 中身は書き換えない。`tracker` は呼んだ側が開いたときのカーソルで作った物で、ここで止める。
- * 名前のモーダルを閉じたら何も作らず、`onCancel` を呼ぶ（Preview only の画面に戻す）。部品ノートを作った後に埋め込めなければ、部品ノートは残して知らせる（部品が貯まる側に倒す）。
+ * 中身は書き換えない。`tracker` は呼んだ側が開いたときのカーソルで作った物。
+ * 名前が決まって名前のモーダルが閉じたら `onNamed` を呼ぶ（呼んだ側は、ここから `tracker` を止めない。保存と埋め込みが終わったらここで止める）。
+ * 名前のモーダルを閉じただけなら何も作らず、`tracker` も止めない（呼んだ側の画面に戻る）。
+ * 部品ノートを作った後に埋め込めなければ、部品ノートは残して知らせる（部品が貯まる側に倒す）。
  */
 export function saveSourceAsPart(
 	app: App, editor: Editor, view: NoteView, cm: EditorView, tracker: PositionTracker, setting: string, source: string, openModal: OpenModal,
-	onCancel: () => void,
+	onNamed: () => void,
 ): void {
 	const folder = resolveFolder(app, setting);
 	const note = view.file;
@@ -211,9 +213,7 @@ export function saveSourceAsPart(
 			new Notice(`The diagram was saved as a part, but it could not be embedded: ${messageOf(error)}`);
 		}).finally(() => tracker.stop());
 	}, (submitted) => {
-		if (submitted) return;
-		tracker.stop();
-		onCancel();
+		if (submitted) onNamed();
 	});
 }
 

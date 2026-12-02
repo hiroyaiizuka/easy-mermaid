@@ -1,5 +1,7 @@
 import { PROMPT_REQUEST } from './ai-prompt';
 import type { Diagram } from './diagram';
+import { DIAGRAMS } from './diagrams';
+import { isObject } from './json';
 import type { Problem } from './parse';
 import { receiveDiagram } from './receive';
 
@@ -22,6 +24,9 @@ export const NO_DIAGRAM = 'No diagram was found in the pasted text. Paste the ``
 /** 貼った文が、AI の答えではなく「Copy AI prompt」の依頼文のとき。 */
 export const PROMPT_NOT_ANSWER = 'This is the prompt from “Copy AI prompt”, not the AI’s answer. Send it to your AI, then copy the answer and paste it here.';
 
+/** ```json のブロックの中身が、JSON のオブジェクト 1 つでないとき（配列で包んだ・前に注釈がある、など）。 */
+export const NOT_ONE_OBJECT = 'The ```json block must hold one Diagram JSON object, starting with "{".';
+
 /** 開いたときに clipboard から欄に入れる文の長さの上限（大きな文書を、答えか見るためだけに読まない）。 */
 const PREFILL_LIMIT = 100_000;
 
@@ -30,6 +35,8 @@ export function readAnswer(text: string): PastedAnswer {
 	const found = locateAnswer(text);
 	if (found.from === 'prompt') return { kind: 'invalid', reasons: [PROMPT_NOT_ANSWER] };
 	if (found.text === '') return { kind: 'invalid', reasons: [NO_DIAGRAM] };
+	// ```json の中身は JSON として読む（Mermaid として Preview only にしない）。
+	if (found.from === 'json' && !found.text.trimStart().startsWith('{')) return { kind: 'invalid', reasons: [NOT_ONE_OBJECT] };
 	const reception = receiveDiagram(found.text);
 	switch (reception.status) {
 		case 'ok':
@@ -45,19 +52,28 @@ export function readAnswer(text: string): PastedAnswer {
 
 /**
  * clipboard の文字を、開いたときに欄に入れてよいか。AI の答えらしい物だけにする（パスワードや鍵などを見せない）：
- * ```mermaid か ```json のブロック、Mermaid の図の種類の頭の行で始まる物、Diagram JSON の欄（`type`・`nodes`）を持つ JSON。
+ * ```mermaid のブロックか Mermaid の図の種類の頭の行で始まる物、または `type` が図の種類の id の Diagram JSON（```json の中でも）。
  */
 export function looksLikeAnswer(text: string): boolean {
 	if (text.length > PREFILL_LIMIT) return false;
 	const found = locateAnswer(text);
 	switch (found.from) {
 		case 'mermaid':
-		case 'json':
 			return found.text !== '';
 		case 'prompt':
 			return false;
 		default:
-			return MERMAID_HEADER.test(found.text) || (found.text.startsWith('{') && /"(?:type|nodes)"\s*:/.test(found.text));
+			return MERMAID_HEADER.test(found.text) || isDiagramJson(found.text);
+	}
+}
+
+/** `type` が図の種類の id の JSON オブジェクトか（鍵の入った JSON などを、答えとして見せない）。 */
+function isDiagramJson(text: string): boolean {
+	try {
+		const value: unknown = JSON.parse(text);
+		return isObject(value) && DIAGRAMS.some((definition) => definition.id === value.type);
+	} catch {
+		return false;
 	}
 }
 
@@ -98,12 +114,28 @@ function tidy(lines: readonly string[]): string {
 	return lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
 }
 
-/** フェンスの無い JSON（前後に説明文があってもよい）：`{` で始まる行から、`}` で終わる最後の行まで。 */
+/** フェンスの無い JSON（前後に説明文があってもよい）：`{` で始まる行の `{` から、対になる `}` まで（文字列の中の括弧は数えない）。 */
 function unfencedJson(lines: readonly string[]): string[] | null {
 	const start = lines.findIndex((line) => line.trimStart().startsWith('{'));
-	const fromEnd = [...lines].reverse().findIndex((line) => line.trimEnd().endsWith('}'));
-	const end = fromEnd === -1 ? -1 : lines.length - 1 - fromEnd;
-	return start !== -1 && end >= start ? lines.slice(start, end + 1) : null;
+	if (start === -1) return null;
+	const text = lines.slice(start).join('\n').trimStart();
+	let depth = 0;
+	let inString = false;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if (inString) {
+			if (c === '\\') i++;
+			else if (c === '"') inString = false;
+		} else if (c === '"') {
+			inString = true;
+		} else if (c === '{') {
+			depth++;
+		} else if (c === '}' && --depth === 0) {
+			return text.slice(0, i + 1).split('\n');
+		}
+	}
+	// 閉じていなければ（答えが途中で切れた）全部を JSON として渡し、読めない理由を見せる。
+	return text.split('\n');
 }
 
 // 答えはノートではないので、リストの中のように字下げした（空白かタブの）フェンスも読む。字下げは中身の行から同じ幅だけ落とす。

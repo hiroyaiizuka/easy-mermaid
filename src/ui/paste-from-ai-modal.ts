@@ -2,6 +2,7 @@ import { App, ButtonComponent, Modal, Platform, Setting, TextAreaComponent } fro
 import { looksLikeAnswer, readAnswer, shortReasons } from '../core/ai-answer';
 import type { Diagram } from '../core/diagram';
 import { PREVIEW_ONLY } from '../core/notices';
+import type { OpenModal } from '../parts';
 import { MermaidPreview } from '../preview';
 
 /** 貼った答えの行き先。どれも呼んだ側（src/paste-from-ai.ts）がノートとモーダルを扱う。 */
@@ -10,8 +11,11 @@ export interface PasteActions {
 	openInGui(diagram: Diagram): void;
 	/** Preview only の図を、そのまま ```mermaid ブロックとしてカーソル位置に入れる。入れたら true（閉じる）。 */
 	insert(source: string): boolean;
-	/** Preview only の図を、名前を聞いて部品ノートにし、カーソル位置に埋め込む（このモーダルは閉じられる）。`pasted` は貼った文（名前を聞くのをやめたら、これで戻す）。 */
-	saveAsPart(source: string, pasted: string): void;
+	/**
+	 * Preview only の図を、名前を聞いて部品ノートにし、カーソル位置に埋め込む。名前のモーダルは `openChild` でこのモーダルの上に重ねる。
+	 * 名前が決まったら `named` を呼ぶ（このモーダルを閉じる）。名前を聞くのをやめたら、このモーダルに戻る。
+	 */
+	saveAsPart(source: string, openChild: OpenModal, named: () => void): void;
 }
 
 /**
@@ -24,13 +28,21 @@ export class PasteFromAiModal extends Modal {
 	private openButton!: ButtonComponent;
 	private reasonsEl!: HTMLElement;
 	private preview: MermaidPreview | null = null;
+	/** このモーダルの上に重ねたモーダル（Save as part の名前）。このモーダルを閉じたら一緒に閉じる。 */
+	private child: Modal | null = null;
+	private readonly openChild: OpenModal = (create) => {
+		this.child?.close();
+		const child = create(() => {
+			if (this.child === child) this.child = null;
+		});
+		this.child = child;
+		child.open();
+	};
 
 	constructor(
 		app: App,
 		private readonly actions: PasteActions,
 		private readonly onClosed: () => void,
-		/** 開いてすぐ「Open in GUI」を押した形で読む文（Save as part をやめて Preview only に戻るとき）。 */
-		private readonly pasted = '',
 	) {
 		super(app);
 	}
@@ -56,15 +68,13 @@ export class PasteFromAiModal extends Modal {
 			});
 		this.update();
 		this.input.inputEl.focus();
-		if (this.pasted) {
-			this.input.setValue(this.pasted);
-			this.openAnswer();
-			return;
-		}
 		void this.fillFromClipboard();
 	}
 
 	onClose(): void {
+		const child = this.child;
+		this.child = null;
+		child?.close();
 		this.preview?.unload();
 		this.preview = null;
 		this.contentEl.empty();
@@ -120,7 +130,6 @@ export class PasteFromAiModal extends Modal {
 	/** GUI で開けない Mermaid：印・理由・描画と、そのまま入れるか部品にするか。 */
 	private showPreviewOnly(source: string, reasons: readonly string[]): void {
 		const { contentEl } = this;
-		const pasted = this.input.getValue();
 		contentEl.empty();
 		this.modalEl.addClass('is-preview-only');
 		contentEl.createDiv({ cls: 'easy-mermaid-preview-only', text: PREVIEW_ONLY });
@@ -133,7 +142,7 @@ export class PasteFromAiModal extends Modal {
 		void this.preview.render(source);
 		new Setting(contentEl)
 			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
-			.addButton((button) => button.setButtonText('Save as part').onClick(() => this.actions.saveAsPart(source, pasted)))
+			.addButton((button) => button.setButtonText('Save as part').onClick(() => this.actions.saveAsPart(source, this.openChild, () => this.close())))
 			.addButton((button) => button.setButtonText('Insert').setCta().onClick(() => {
 				if (this.actions.insert(source)) this.close();
 			}));

@@ -3,6 +3,7 @@ import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPositi
 import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, type TreeEntry, treeOrder } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
+import { NO_EDITOR } from '../core/notices';
 import { isUntouchedSample, nextNodeNumber, sampleDiagram } from '../core/sample';
 import { editorView, type PositionTracker, trackPosition } from '../editor-structure';
 import { insertAt } from '../insert-block';
@@ -88,7 +89,7 @@ export class InsertDiagramModal extends Modal {
 			return;
 		}
 		// 構文木が読めないと、コードブロックや frontmatter の中に入れてしまうかもしれない。開かずに知らせる。
-		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a diagram can go.');
+		new Notice(NO_EDITOR);
 		this.onClosed();
 	}
 
