@@ -51,20 +51,14 @@ export function readAnswer(text: string): PastedAnswer {
 }
 
 /**
- * clipboard の文字を、開いたときに欄に入れてよいか。AI の答えらしい物だけにする（パスワードや鍵などを見せない）：
- * ```mermaid のブロックか Mermaid の図の種類の頭の行で始まる物、または `type` が図の種類の id の Diagram JSON（```json の中でも）。
+ * 開いたときに clipboard から欄に入れる文：取り出した図だけ（clipboard のほかの文は見せない）。AI の答えらしくなければ null（パスワードや鍵などを見せない）。
+ * 答えらしい物は、```mermaid のブロックか Mermaid の図の種類の頭の行で始まる物、または `type` が図の種類の id の Diagram JSON（```json の中でも）。
  */
-export function looksLikeAnswer(text: string): boolean {
-	if (text.length > PREFILL_LIMIT) return false;
+export function answerToPrefill(text: string): string | null {
+	if (text.length > PREFILL_LIMIT) return null;
 	const found = locateAnswer(text);
-	switch (found.from) {
-		case 'mermaid':
-			return found.text !== '';
-		case 'prompt':
-			return false;
-		default:
-			return startsWithHeader(found.text) || isDiagramJson(found.text);
-	}
+	if (found.text === '' || found.from === 'prompt' || found.from === 'none') return null;
+	return found.from === 'mermaid' || startsWithHeader(found.text) || isDiagramJson(found.text) ? found.text : null;
 }
 
 /** `type` が図の種類の id の JSON オブジェクトか（鍵の入った JSON などを、答えとして見せない）。 */
@@ -78,7 +72,7 @@ function isDiagramJson(text: string): boolean {
 }
 
 /** Mermaid の図の種類の頭の行（GUI が書く 4 種と、AI がよく書くほかの種類・手書きの形）。行の全体で合わせる（`graph: token=…` は合わない）。 */
-const MERMAID_HEADER = /^(?:(?:flowchart|graph)(?:[ \t]+(?:TB|TD|BT|RL|LR)(?:[ \t;].*)?|[ \t]*;.*)?|sequenceDiagram|stateDiagram(?:-v2)?|mindmap|classDiagram(?:-v2)?|erDiagram|gantt|journey|gitGraph|timeline|quadrantChart|requirementDiagram|kanban|zenuml|(?:block|xychart|sankey|packet|architecture)-beta|C4(?:Context|Container|Component|Dynamic|Deployment)|pie(?:[ \t].*)?)$/;
+const MERMAID_HEADER = /^(?:(?:flowchart|graph)(?:[ \t]+(?:TB|TD|BT|RL|LR)(?:[ \t;].*)?|[ \t]*;.*)?|sequenceDiagram|stateDiagram(?:-v2)?|mindmap|classDiagram(?:-v2)?|erDiagram|gantt|journey|gitGraph|timeline|quadrantChart|requirementDiagram|kanban|zenuml|[a-z]+-beta(?:[ \t]+[a-z]+)?|C4(?:Context|Container|Component|Dynamic|Deployment)|pie(?:[ \t]+(?:showData|title[ \t].*))?)$/;
 
 function startsWithHeader(text: string): boolean {
 	return MERMAID_HEADER.test(text.split('\n')[0]?.trim() ?? '');
@@ -88,7 +82,8 @@ function startsWithHeader(text: string): boolean {
  * AI の答えから図だけを取り出す。フェンスと前後の説明文は落とす。
  * 中身のある最初の ```mermaid（か ```mmd）ブロック（閉じていなければ最後まで）、無ければ ```json ブロック、無ければ言語の無い ``` ブロックの中身。
  * 言語の違うフェンスでも、中身が Mermaid の頭の行で始まれば、その中身。
- * フェンスが無ければ、前後の説明文を落として、Mermaid の頭の行（すぐ上の `%%` の行と frontmatter も）から図の終わりまで、か、`{` の行から対になる `}` まで。
+ * フェンスが無ければ、前の説明文を落として、図の始まりの行（Mermaid の頭の行・`%%` の行・frontmatter の `---`）から最後まで、
+ * か、`{` の行から対になる `}` まで（JSON として読める物）。図の終わりは推さない（後ろに説明文があれば、Preview only のコードと描画に見える）。
  * どちらも無ければ図は無い（説明文だけ。AI が断った答えなど）。
  */
 export function extractAnswer(text: string): string {
@@ -108,42 +103,56 @@ function locateAnswer(text: string): Located {
 		// 依頼文の後ろに何も無ければ、AI の答えではなく依頼文が貼られた。
 		if (lines.every((line) => line.trim() === '')) return { from: 'prompt', text: '' };
 	}
-	// 中身のあるブロックを先に。中身の無いブロックしか無ければ、図が無い（全体を図として読まない）。
-	let empty: Located | null = null;
+	// 中身のあるブロックを先に（中身の無いブロックは飛ばし、後ろのフェンスの無い図も探す）。
 	for (const from of ['mermaid', 'json', 'bare'] as const) {
 		const block = fencedBlock(lines, (language) => LANGUAGES.get(language) === from);
 		if (block && block.length > 0) return { from, text: tidy(block) };
-		empty ??= block ? { from, text: '' } : null;
 	}
 	// 言語の違うフェンス（```text など）でも、中身が Mermaid の頭の行で始まれば、その中身を読む。
 	const other = fencedBlock(lines, (language, body) => !LANGUAGES.has(language) && startsWithHeader(tidy(body)));
 	if (other && other.length > 0) return { from: 'bare', text: tidy(other) };
-	if (empty) return empty;
-	// フェンスが無ければ、前の説明文を落とす：Mermaid の頭の行か `{` の行（先に来た方）から。
+	// フェンスが無ければ、前の説明文を落とす。`{` の行が先に来ても、JSON として読めなければ図の方を取る（`{Note: …}` のような文）。
 	const header = lines.findIndex((line) => MERMAID_HEADER.test(line.trim()));
-	const json = lines.findIndex((line) => line.trimStart().startsWith('{'));
-	if (json !== -1 && (header === -1 || json < header)) return { from: 'unfencedJson', text: tidy(unfencedJson(lines.slice(json))) };
-	if (header !== -1) return { from: 'unfenced', text: tidy(lines.slice(diagramStart(lines, header), diagramEnd(lines, header))) };
+	const start = header === -1 ? -1 : diagramStart(lines, header);
+	const brace = lines.findIndex((line) => line.trimStart().startsWith('{'));
+	if (brace !== -1 && (start === -1 || brace < start)) {
+		const json = tidy(unfencedJson(lines.slice(brace)));
+		if (start === -1 || parses(json)) return { from: 'unfencedJson', text: json };
+	}
+	if (start !== -1) return { from: 'unfenced', text: tidy(lines.slice(start)) };
 	// 図の無い説明文だけ。依頼文の後ろなら、依頼文が（欲しい図を書いた行ごと）貼られた。
 	return { from: last !== -1 ? 'prompt' : 'none', text: '' };
 }
 
-/** 頭の行のすぐ上の `%%` の行（`%%{init: …}%%` など）と frontmatter（`---` で挟んだ行）も図に含める。 */
+/** 頭の行のすぐ上に続く `%%` の行（複数行の `%%{init: …}%%` も）と frontmatter（`---` で挟んだ行）も図に含める。離れた行は含めない。 */
 function diagramStart(lines: readonly string[], header: number): number {
+	const back = (from: number, isOpen: (line: string) => boolean) => {
+		let open = from;
+		while (open >= 0 && !isOpen((lines[open] ?? '').trim())) open--;
+		return open;
+	};
 	let start = header;
-	while (start > 0 && (lines[start - 1] ?? '').trim().startsWith('%%')) start--;
-	if ((lines[start - 1] ?? '').trim() === '---') {
-		let open = start - 2;
-		while (open >= 0 && (lines[open] ?? '').trim() !== '---') open--;
-		if (open >= 0) start = open;
+	for (;;) {
+		const above = (lines[start - 1] ?? '').trim();
+		const open = above.startsWith('%%')
+			? start - 1
+			: above.endsWith('}%%')
+				? back(start - 1, (line) => line.startsWith('%%{'))
+				: above === '---' && start > 1
+					? back(start - 2, (line) => line === '---')
+					: -1;
+		if (open < 0) return start;
+		start = open;
 	}
-	return start;
 }
 
-/** 図の終わり：空行の後に字下げの無い行が来たら、そこからは図の後の説明文。 */
-function diagramEnd(lines: readonly string[], header: number): number {
-	const end = lines.findIndex((line, i) => i > header + 1 && (lines[i - 1] ?? '').trim() === '' && line.trim() !== '' && !/^\s/.test(line));
-	return end === -1 ? lines.length : end;
+function parses(json: string): boolean {
+	try {
+		JSON.parse(json);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /** 前後の空行は落とす。最初の行の字下げは残す（受け口が、GUI の形でないと断れるように）。 */

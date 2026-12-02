@@ -1,5 +1,5 @@
 import { App, ButtonComponent, Modal, Platform, Setting, TextAreaComponent } from 'obsidian';
-import { extractAnswer, looksLikeAnswer, readAnswer, shortReasons } from '../core/ai-answer';
+import { answerToPrefill, readAnswer, shortReasons } from '../core/ai-answer';
 import type { Diagram } from '../core/diagram';
 import { PREVIEW_ONLY } from '../core/notices';
 import type { OpenModal } from '../parts';
@@ -93,9 +93,9 @@ export class PasteFromAiModal extends Modal {
 		} catch {
 			return;
 		}
-		if (this.preview || this.input.getValue() !== '' || !looksLikeAnswer(text)) return;
-		// 欄には、取り出した図だけを入れる（clipboard のほかの文は見せない）。
-		this.input.setValue(extractAnswer(text));
+		const answer = answerToPrefill(text);
+		if (this.preview || this.input.getValue() !== '' || answer === null) return;
+		this.input.setValue(answer);
 		this.input.inputEl.select();
 		this.update();
 	}
