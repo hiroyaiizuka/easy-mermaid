@@ -196,7 +196,7 @@ release.yml（タグが指すコミットの物が動く）が見るのは、タ
 3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に、末尾の比較リンクの `HEAD` を `<version>` に直す PR を main に入れる。日付の PR はタグより先に main に入れる。逆にすると、タグの中の `CHANGELOG.md` が「未リリース」「...HEAD」のまま残る（0.2.0 がそうなった。配布物には影響しない）。タグを打つ日がずれたら、日付も直してから打つ。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
 4. `git tag <version> <SHA>` → `git push origin <version>`。
 
-release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、Release は無く、タグだけが origin に残る。理由が何でも（一時的な失敗でも）回し直さず、タグを消して打ち直す（日付と SHA を、いつものタグ前の確かめで見直せるので）。タグを消すのも打ち直すのも、本人の指示があるときだけ（AGENTS.md）。下の `<tag>` は実際に push したタグの名前で、ふつうは出したい版と同じ。
+release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、それより前で落ちれば Release は無く、タグだけが origin に残る。理由が何でも（一時的な失敗でも）回し直さず、タグを消して打ち直す（日付と SHA を、いつものタグ前の確かめで見直せるので）。タグを消すのも打ち直すのも、本人の指示があるときだけ（AGENTS.md）。下の `<tag>` は実際に push したタグの名前で、ふつうは出したい版と同じ。
 
 1. 実行が終わるのを待ち、理由を読む：`gh run list --workflow Release --branch <tag> --limit 1`（タグの push の実行は、タグ名がブランチの欄に出る）が `completed` になってから、`gh run view <run-id> --log-failed`。スクリプトが `::error::` で出した理由は、ログでは `##[error]` の行になる。動いている間はタグを消さない（`gh release create` は、タグが無いと main の先頭に作り直す）。少し待っても実行が出てこなければ、release.yml が動いていない（名前が `X.Y.Z` でない・一度に 4 つ以上のタグを push した、など）。
 2. Release が無いことを確かめる：`gh release view <tag>` が `release not found` で終わる。Release があれば（下書きも入る）、タグを消さずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
