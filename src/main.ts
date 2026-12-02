@@ -1,4 +1,6 @@
-import { Editor, MarkdownFileInfo, MarkdownView, Modal, Plugin } from 'obsidian';
+import { Editor, MarkdownFileInfo, MarkdownView, Modal, Platform, Plugin } from 'obsidian';
+import { askClaudeCode } from './ask-claude-code';
+import { ClaudeCode } from './claude-code';
 import { copyAiPrompt } from './copy-ai-prompt';
 import { editBlockAtCursor } from './edit-block';
 import { positionTracking } from './editor-structure';
@@ -7,19 +9,25 @@ import { pasteFromAi } from './paste-from-ai';
 import { libraryPartSender, sendBlockToCanvas } from './send-to-canvas';
 import { libraryPartToExcalidraw, sendBlockToExcalidraw } from './send-to-excalidraw';
 import { partsFolderOf } from './core/parts-folder';
-import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings } from './settings';
+import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, type SettingsHost } from './settings';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
 // main.ts は登録とライフサイクルだけ。機能は src/ の下のモジュールに置く。
-export default class EasyMermaidPlugin extends Plugin {
+export default class EasyMermaidPlugin extends Plugin implements SettingsHost {
 	settings!: EasyMermaidSettings;
 	private openModal: Modal | null = null;
+	private claudeCode!: ClaudeCode;
+	/** 「Ask Claude Code for a diagram」を今登録しているか（設定で出し入れする）。 */
+	private askRegistered = false;
 
 	async onload() {
 		await this.loadSettings();
 		// プラグインを止めたら、開いているモーダルも閉じてタイマーと描画を片付ける。
 		this.register(() => this.openModal?.close());
 		this.registerEditorExtension(positionTracking);
+		this.claudeCode = new ClaudeCode(() => this.settings.claudeCodePath);
+		// プラグインを止めたら、走っている Claude Code も止める（SIGTERM → 2 秒後に SIGKILL）。
+		this.register(() => this.claudeCode.stop());
 
 		this.addCommand({
 			id: 'insert-diagram',
@@ -89,7 +97,34 @@ export default class EasyMermaidPlugin extends Plugin {
 			},
 		});
 
+		this.syncAskClaudeCode();
 		this.addSettingTab(new EasyMermaidSettingTab(this.app, this));
+	}
+
+	/** 設定タブで値が変わったとき。Claude Code の設定なら覚えた claude の場所を捨て、コマンドを出し入れする（再読み込みは要らない）。 */
+	settingsChanged(key: string): void {
+		if (key === 'useClaudeCode' || key === 'claudeCodePath') this.claudeCode.forget();
+		// オプトインを取り下げたら、走っている Ask も止める（その答えをノートに入れない）。
+		if (!this.settings.useClaudeCode) this.claudeCode.stop();
+		this.syncAskClaudeCode();
+	}
+
+	/** 「Ask Claude Code for a diagram」は、設定 `useClaudeCode` が on で、デスクトップアプリの時だけ登録する（モバイルでは on でも出さない）。 */
+	private syncAskClaudeCode(): void {
+		const wanted = this.settings.useClaudeCode && Platform.isDesktopApp;
+		if (wanted === this.askRegistered) return;
+		this.askRegistered = wanted;
+		if (!wanted) {
+			this.removeCommand('ask-claude-code');
+			return;
+		}
+		this.addCommand({
+			id: 'ask-claude-code',
+			name: 'Ask Claude Code for a diagram',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				askClaudeCode(this.app, editor, view, this.partsFolder, this.settings.defaultDirection, this.claudeCode, (create) => this.showModal(create));
+			},
+		});
 	}
 
 	/** 設定タブは入力をそのまま書くので、使うときに整える。 */

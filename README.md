@@ -2,7 +2,7 @@
 
 Build Mermaid diagrams from a GUI and reuse them like building blocks.
 
-Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or send it to a Canvas or an Excalidraw drawing (Excalidraw and Excalidraw Extras required). A Canvas file node and an Excalidraw embed follow edits to the part; a Canvas text node and Excalidraw shapes are copies. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests.
+Easy Mermaid is an Obsidian plugin. Pick shapes and arrows in a form, watch the diagram redraw next to the form (above it in narrow windows) as you go, and insert it into your note as a plain ```mermaid block. Extract a top-level block (not one inside a quote, callout, list or comment) into its own note, then embed it anywhere from a library of parts, or send it to a Canvas or an Excalidraw drawing (Excalidraw and Excalidraw Extras required). A Canvas file node and an Excalidraw embed follow edits to the part; a Canvas text node and Excalidraw shapes are copies. Your notes stay plain Markdown: the plugin ships no renderer of its own (Obsidian draws the diagrams), and its code makes no network requests. On desktop, an opt-in setting lets it run your local Claude Code, which talks to Anthropic on its own.
 
 ---
 
@@ -17,7 +17,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 
 - Obsidian 1.15.0 以上。自動の実機テストで確かめているのは Linux のデスクトップ版の 1.15.1 です（macOS・Windows・1.15.0・モバイルは、まだ自動では確かめていません）。
 - 図を描くのは Obsidian 標準の Mermaid 描画です（1.15 以降は Pele）。プラグインは描画エンジンを同梱しません。
-- このプラグインのコードは通信しません。部品ノートは Vault の中の普通の Markdown ノートとして保存します。
+- このプラグインのコードは通信しません。部品ノートは Vault の中の普通の Markdown ノートとして保存します。設定「Use local Claude Code」をオンにしたときだけ、手元の Claude Code（外部のプログラム）を実行します（通信するのは Claude Code です。「AI で作る」）。
 
 ## できること
 
@@ -33,10 +33,11 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | **Send Mermaid block to Excalidraw** | カーソルのある ```mermaid ブロックを Excalidraw の図面に置きます。[Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要があります（無ければ何も変えずにそう知らせます）。部品でないブロックは、先に部品ノートに切り出します（元の場所は埋め込みに替わります）。送り先は開いている図面・Vault の図面・「New drawing next to this note」（ノートの隣に `<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置きます。Shapes は Excalidraw の図形にして置き、手で直せますが写しです（部品を直しても変わりません。マインドマップなど一部の種類は画像 1 枚になります）。Embed は部品ノートの埋め込みで、部品を直すと図面の中の図も変わります。 |
 | **Copy AI prompt** | 図の種類を選ぶと、AI（ブラウザのチャットなど）に渡す依頼文（英語）をクリップボードにコピーします。依頼文には、その種類で GUI が書く形・見本・Diagram JSON の形が入っていて、最後の「Describe the diagram you want:」の後に欲しい図を書いて AI に送ります。ノートは変わりません。クリップボードに書けないときは、依頼文を見せる画面が開き、手でコピーできます。 |
 | **Paste diagram from AI** | AI の答え（```mermaid ブロック・Mermaid の文・Diagram JSON。前後の説明文は落とします）を貼り、「Open in GUI」で開きます。GUI が書く形なら、いつもの Insert のモーダルで図を見ながら直してから入れます。GUI の形でない Mermaid は「Preview only」の印と描画が出て、そのまま入れる（Insert）か部品ノートにする（Save as part）ことができますが、GUI では直せません。クリップボードの文字は、開いたときに欄に入れておきます。 |
+| **Ask Claude Code for a diagram** | 設定「Use local Claude Code」をオンにしたとき（デスクトップ版だけ）に出ます。図の種類を選び、欲しい図を書いて「Ask」を押すと、手元の Claude Code に Copy AI prompt と同じ依頼文を渡して図を作らせます。待っている間は経過秒と「Cancel」が出ます（2 分で止めます）。答えは Paste diagram from AI と同じく、GUI で開ければいつもの Insert のモーダルで、開けなければ「Preview only」で見てから入れます。失敗したら理由と「Copy prompt instead」（依頼文をコピーして、チャットの AI に渡す）が出ます。 |
 
 ## AI で作る
 
-AI に図を作らせる道は 2 つあります。どちらも、プラグインは AI と通信しません。
+AI に図を作らせる道は 3 つあります。どれも、プラグイン自身は AI と通信しません。
 
 ### エージェントで作る
 
@@ -58,12 +59,37 @@ Claude Code などのエージェントに、部品ノートを書かせられ�
 - クリップボードを使うのはこの 2 つのコマンドだけです（Copy AI prompt が依頼文を書き、Paste diagram from AI が開いたときに読んで欄に入れます）。
 - AI の答えは、必ずモーダルで図を見てからノートに入ります。
 
+### 手元の Claude Code に頼む（Ask Claude Code for a diagram）
+
+[Claude Code](https://claude.com/claude-code) を入れているなら、コピーと貼り戻しの代わりに、ボタン 1 つで頼めます。デスクトップ版の Obsidian だけで、既定ではオフです。
+
+1. 設定 → Easy Mermaid → **Use local Claude Code** をオンにする。コマンドパレットに **Ask Claude Code for a diagram** が出ます（オフにすると消えます）。
+2. ノートの図を入れたい所にカーソルを置いて実行し、図の種類を選び、欲しい図を書いて「Ask」を押す。
+3. 答えが GUI で開ければ、いつもの Insert のモーダルで直してから「Insert」。GUI の形でなければ「Preview only」で、そのまま入れるか部品ノートにできます。
+
+オンにする前に知っておいてほしいこと：
+
+- **プラグイン自身は通信しません。** プラグインは、あなたのパソコンの Claude Code（外部のプログラム）を実行するだけです。
+- **Claude Code が Anthropic に送ります。** 送るのは、Copy AI prompt と同じ依頼文（図の書き方の説明と見本）と、あなたが書いた言葉だけです。
+- **あなたの Claude の契約の使用量を使います**（Claude Code にログインしているアカウント・プラン）。答えの Notice に出る金額は Claude Code が報告する数字で、サブスクのプランでは請求額ではありません。
+- **Vault の中身は送りません。** Claude Code は空の一時フォルダで動き、道具（ファイルの読み書き・シェル）は全部切ってあります。
+- **外部のプログラム（Claude Code）を実行します。** 実行するのは、下の 1 行だけです（依頼文は標準入力で渡します）。Claude Code の hooks・MCP サーバー・設定ファイルは読ませず、会話も残しません。
+
+```sh
+claude -p --output-format json --tools "" --strict-mcp-config --permission-prompts none --no-session-persistence --setting-sources "" --settings '{"disableAllHooks":true}'
+```
+
+- claude の場所は、設定 **Claude Code path** が空なら自動で探します（ログインシェルの `command -v claude` → `~/.local/bin`・`/opt/homebrew/bin`・`/usr/local/bin`・`~/.npm-global/bin`・`~/.claude/local` の順）。見つからなければ「Claude Code was not found. …」と出るので、場所を設定に書いてください。
+- 答えを待つのは 2 分までです。「Cancel」・モーダルを閉じる・プラグインを止める、でも Claude Code を止めます。
+
 ## 設定
 
 | 設定 | 既定 | 何に効くか |
 | --- | --- | --- |
 | Default direction | Top to bottom | 向きのある図（Flowchart・State diagram）を新しく作るときの最初の向き。 |
 | Parts folder | `Mermaid` | 部品ノートを保存するフォルダ。このフォルダ（とその下のフォルダ）のノートが一覧に出ます。 |
+| Use local Claude Code | オフ | オンにすると、コマンド「Ask Claude Code for a diagram」が出ます（デスクトップ版だけ）。手元の Claude Code を実行します（「AI で作る」の「手元の Claude Code に頼む」）。 |
+| Claude Code path | 空（自動で探す） | claude の場所。自動で見つからないときに書きます。Use local Claude Code がオンのときだけ出ます。 |
 
 ## 入れ方
 
@@ -78,6 +104,7 @@ Claude Code などのエージェントに、部品ノートを書かせられ�
 ## 分かっている制限（0.2.0）
 
 - ラベルの欄は 1 行で、改行は書けません。
+- Ask Claude Code for a diagram は macOS でだけ確かめています。Windows では npm 版の Claude Code（`claude.cmd`）を起こせず、動かない見込みです。
 - State diagram の Choice は Mermaid の記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になります。
 - 手書きの Mermaid（ほかのツールで作った物や、GUI で作ったあと行を足すなど形を崩した物、ラベルに改行 `<br>` を手で入れた物を含む）は GUI で開けません。コードはそのまま残ります。
 - 線の行の始点・終点のドロップダウンは、長い名前を「…」で切って見せます（どこで切れるかはウィンドウの幅と文字で変わります）。開いた選択肢では全部読めます。

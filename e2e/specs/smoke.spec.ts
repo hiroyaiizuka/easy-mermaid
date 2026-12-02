@@ -6,6 +6,8 @@ import { PLUGIN_ID } from "../obsidian/paths"
 
 // The command IDs the plugin registers. Once released they are stable API:
 // add to this list, never rename. Keep it in sync with src/.
+// "ask-claude-code" is not here: it is registered only once the setting
+// "Use local Claude Code" is on (off by default). ask-claude-code.spec.ts checks it.
 const COMMAND_IDS = ["insert-diagram", "extract-block", "edit-block", "insert-from-library", "send-to-canvas", "send-to-excalidraw", "copy-ai-prompt", "paste-from-ai"].map((id) => `${PLUGIN_ID}:${id}`)
 
 test("loads the plugin outside restricted mode", async ({ obsidian }) => {

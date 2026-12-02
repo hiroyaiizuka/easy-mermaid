@@ -13,6 +13,8 @@ src/
 ├─ insert-block.ts            ```mermaid ブロックを、開いたときのカーソル位置（写した物）に入れる（Insert のモーダルと Preview only の Insert）
 ├─ copy-ai-prompt.ts          「Copy AI prompt」：図の種類を選ばせ、依頼文を clipboard に置く（書けなければ逃げ道のモーダル）
 ├─ paste-from-ai.ts           「Paste diagram from AI」：貼った答えを受け口に通し、Insert のモーダルか Preview only の画面へ
+├─ answer-actions.ts          AI の答えの行き先（Insert のモーダル・Preview only の Insert と Save as part）。開いたときのカーソルの位置を写し続ける。Paste と Ask が使う
+├─ ask-claude-code.ts         「Ask Claude Code for a diagram」：依頼のモーダルを開き、答えを Paste と同じ行き先へ
 ├─ claude-code.ts             手元の Claude Code（`claude -p`）を子プロセスで呼ぶ。src の中で Node（child_process・fs・os・path・process）を触るのは、ここだけ（デスクトップアプリの時だけ、使う直前に読み込む）。claude の場所を探す・一時フォルダ・止める
 ├─ send-to-canvas.ts          ブロックか部品を Canvas に送る流れ（部品でなければ先に切り出す → 送り先 → ノードの形 → 置く）
 ├─ send-to-excalidraw.ts      ブロックか部品を Excalidraw に送る流れ（Excalidraw と Extras の有無 → 部品でなければ先に切り出す → 送り先 → 形 → 図面を開く → 置く）
@@ -24,6 +26,8 @@ src/
 │  ├─ part-name-modal.ts      切り出す部品ノートの名前を聞くモーダル（Preview only の「Save as part」も）
 │  ├─ paste-from-ai-modal.ts  AI の答えを貼る欄と「Open in GUI」。GUI で開けない Mermaid は同じモーダルの中で Preview only（印・理由・描画・Insert／Save as part）
 │  ├─ ai-prompt-modal.ts      clipboard に書けないとき、依頼文を見せて手でコピーしてもらうモーダル
+│  ├─ ask-claude-code-modal.ts 図の種類・依頼の欄・「Ask」。待つ間の経過秒と Cancel、失敗の理由と「Copy prompt instead」、Preview only
+│  ├─ preview-only.ts         Preview only の画面（印・理由・Mermaid code・描画・Insert／Save as part）と、上に重ねる名前のモーダル。Paste と Ask が使う
 │  ├─ part-library-modal.ts   部品ノートを選ぶ一覧（FuzzySuggestModal）。選ぶと行き先（Insert here／Send to canvas／Send to Excalidraw）の選択に進む
 │  └─ pick-modal.ts           並べた物から 1 つ選ぶ一覧（部品の行き先、送り先の Canvas・図面、置く形）
 └─ core/                      Obsidian に依存しない処理（単体テストの主な対象）

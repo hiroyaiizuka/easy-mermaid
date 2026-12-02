@@ -302,3 +302,27 @@ body:not(.is-phone) .easy-mermaid-paste-modal.is-preview-only {
 	margin-block: var(--size-4-1) 0;
 	user-select: text;
 }
+
+/* 「Ask Claude Code for a diagram」：依頼の欄、待っている間の経過秒、失敗の理由と Claude Code の答え。 */
+.easy-mermaid-ask-modal .easy-mermaid-ask-input {
+	width: 100%;
+	min-height: 6em;
+	font-size: var(--font-ui-small);
+	resize: vertical;
+}
+
+.easy-mermaid-ask-modal .easy-mermaid-ask-status {
+	margin-block: var(--size-4-2);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.easy-mermaid-ask-modal .easy-mermaid-ask-status:empty,
+.easy-mermaid-ask-modal .easy-mermaid-ask-failure:empty {
+	display: none;
+}
+
+.easy-mermaid-ask-modal .easy-mermaid-ask-failure-title {
+	margin-block-start: var(--size-4-2);
+	font-weight: var(--font-semibold);
+}

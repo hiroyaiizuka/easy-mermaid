@@ -57,6 +57,13 @@ export default defineConfig(
 		files: ['cli/check-part.ts', 'tests/check-part.test.ts'],
 		rules: { 'obsidianmd/hardcoded-config-path': 'off' },
 	},
+	// 「Claude Code」は製品の名前（Anthropic の Claude Code）。コマンド名「Ask Claude Code for a diagram」はオーナーが決めた（2026-12-02）。
+	// 製品の名前の一覧には「Claude」しか無く、「Code」を小文字にせよと出るので、「Claude Code」を含む文は見ない（一覧を差し替えると
+	// 既定の一覧をプラグインの内部から読むことになるため）。審査（eslint.review.config.mjs）は既定のままなので、そちらには警告が出る（落ちない）。
+	{
+		files: ['src/**/*.ts'],
+		rules: { 'obsidianmd/ui/sentence-case': ['warn', { enforceCamelCaseLower: true, ignoreRegex: ['\\bClaude Code\\b'] }] },
+	},
 	{
 		files: ['src/**/*.ts', 'tests/**/*.ts', 'cli/**/*.ts', 'scripts/check-part.mjs'],
 		...stylistic.configs.customize({

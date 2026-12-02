@@ -4,3 +4,4 @@ export class Notice {}
 export class Plugin {}
 export class PluginSettingTab {}
 export class SettingDefinitionItem {}
+export const Platform = { isDesktopApp: true };
