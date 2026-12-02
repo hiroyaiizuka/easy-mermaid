@@ -6,7 +6,7 @@ import {
 import { COPY_NOTICE } from '../src/core/notices';
 
 describe('placementOrder', () => {
-	it('puts the default first (shapes until the owner decides)', () => {
+	it('puts the default (shapes) first', () => {
 		expect(DEFAULT_EXCALIDRAW_PLACEMENT).toBe('shapes');
 		expect(placementOrder()).toEqual(['shapes', 'embed']);
 	});

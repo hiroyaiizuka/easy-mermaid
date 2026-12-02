@@ -191,7 +191,7 @@ test("extracts a GUI block, makes a drawing next to the note and places editable
   await name.press("Enter")
 
   await pick(page, PICKER, "New drawing next to this note")
-  await expect(page.locator(`${KIND} .suggestion-title`), "the default (shapes, for now) comes first").toHaveText(["Shapes", "Embed"])
+  await expect(page.locator(`${KIND} .suggestion-title`), "the default (shapes) comes first").toHaveText(["Shapes", "Embed"])
   await page.keyboard.press("Enter")
   await expect(page.locator(KIND)).toHaveCount(0)
 
