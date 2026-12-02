@@ -42,7 +42,7 @@ jobs:
       # ここで落ちたら Release は作られない（Obsidian の審査で落ちるものを先に止める）
       - run: npm run check
       # 実行中にタグが消されたり別の SHA に打ち直されたりしていたら、attestation も Release も作らずに落ちる。
-      # commits/refs/tags/<tag> は名前ぴったりで引き、注釈付きタグも指すコミットまでたどる。タグが無ければ空になる。
+      # commits/refs/tags/<tag> は名前ぴったりで引き、注釈付きタグも指すコミットまでたどる。タグが無ければ HTTP 422 で gh が落ちる。
       - name: タグがまだこの実行のコミットを指しているか確かめる
         env:
           GH_TOKEN: ${{ github.token }}
