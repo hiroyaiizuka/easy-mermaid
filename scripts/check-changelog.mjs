@@ -4,7 +4,7 @@
 // 確かめる物：
 //   - `## [<version>] - YYYY-MM-DD` の見出しが 1 つ（`未リリース` のままや、ありえない日付なら落ちる）。今日の日付かまでは見ない。
 //   - 末尾のリンク `[<version>]: https://github.com/<owner>/<repo>/compare/<前の版>...<version>` が 1 つ
-//     （Markdown は同じ名前のリンクの最初の 1 つを使うので、古い `...HEAD` の行が上に残っていても落とす）。
+//     （Markdown は同じ名前のリンクの最初の 1 つを使い、3 字までの字下げも定義と読むので、古い `...HEAD` の行が上に残っていても落とす）。
 //     前の版は、その見出しの 1 つ下にある版の見出し。下に版が無い最初の版は `.../releases/tag/<version>`。
 // 落ちたら GitHub Actions の `::error::` で理由を出し、exit 1。
 import fs from 'node:fs';
@@ -20,9 +20,14 @@ const [version, file = 'CHANGELOG.md'] = process.argv.slice(2);
 if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
 	fail([`version must be X.Y.Z without "v", got "${version ?? ''}" (usage: node scripts/check-changelog.mjs <version> [path])`]);
 }
-if (!fs.existsSync(file)) fail([`${file} not found`]);
+let text = '';
+try {
+	text = fs.readFileSync(file, 'utf8');
+} catch (error) {
+	fail([`cannot read ${file}: ${error.message}`]);
+}
 
-const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+const lines = text.split(/\r?\n/);
 const sections = lines.flatMap((line) => {
 	const found = line.match(/^## \[(\d+\.\d+\.\d+)\]/);
 	return found ? [{ version: found[1], line }] : [];
@@ -43,7 +48,7 @@ if (!date || Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !==
 const previous = sections[sections.indexOf(mine[0]) + 1]?.version;
 const target = previous ? `compare/${previous}...${version}` : `releases/tag/${version}`;
 const expected = `[${version}]: https://github.com/<owner>/<repo>/${target}`;
-const links = lines.filter((line) => line.startsWith(`[${version}]:`));
+const links = lines.filter((line) => line.replace(/^ {0,3}/, '').startsWith(`[${version}]:`)).map((line) => line.trim());
 if (links.length === 0) {
 	errors.push(`${file}: no "${expected}" link`);
 } else if (links.length > 1) {

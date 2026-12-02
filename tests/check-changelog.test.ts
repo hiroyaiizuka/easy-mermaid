@@ -77,7 +77,7 @@ describe('check-changelog', () => {
 	});
 
 	it('fails a stale HEAD link left above the right one, because Markdown uses the first', () => {
-		const result = run('0.2.0', { ...RELEASED, link: `[0.2.0]: ${REPO}/compare/0.1.0...HEAD\n${RELEASED.link}` });
+		const result = run('0.2.0', { ...RELEASED, link: `  [0.2.0]: ${REPO}/compare/0.1.0...HEAD\n${RELEASED.link}` });
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain('2 links for 0.2.0');
 	});
