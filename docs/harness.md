@@ -59,7 +59,7 @@
 2. `test-vault/` を Obsidian で開く（git 管理外。本番の Vault は使わない）。
 3. `npm run dev` を回したまま編集する。保存のたびに 3 ファイルがそこへ書き出される。
 
-版ごとの確認は、下の「0.1.0 の確認」「0.2.0 の確認」「0.3.0 の確認」（AI に図を作らせる。エージェントと、チャットの AI との往復）。
+版ごとの確認は、下の「0.1.0 の確認」「0.2.0 の確認」「0.3.0 の確認」（AI に図を作らせる。エージェントと、チャットの AI との往復と、手元の Claude Code）。
 
 ### 0.1.0 の確認（10 分）
 
@@ -169,35 +169,36 @@
 
 11. 開発者ツールの Console に赤いエラーが無いこと。気になった所を、どの手順の何かをメモして開発マスターへ（Excalidraw の形の既定は、0.2.0 を出す前にオーナーが Shapes に決めた。2026-12-02）。
 
-### 0.3.0 の確認（10 分）
+### 0.3.0 の確認（13 分）
 
-入口 (iii)（Ask Claude Code。3 分）を足したので、合計は 13 分（下の時間配分は入口 (i)・(ii) のときのまま）。
+準備 2 分＋入口 (i) 4 分＋入口 (ii) 3 分＋入口 (iii) 3 分＋最後に 1 分。
 
-0.1.0・0.2.0 の確認と同じく、オーナーが自分の手で `test-vault/` で通す（エージェントは代わりに行わない）。AI に図を作らせる 2 つの入口（エージェントに部品ノートを書かせる・チャットの AI とコピーで往復する）を、本物の AI で 1 回ずつ通す。コマンド名・ボタン名・通知の文は、`f3cf469a`（PR #32 のマージ）の実装の英語のまま書いた。プラグインは AI と通信しない。AI に送るのは、オーナーのコピーと貼り付けか、オーナーが起動したエージェントだけ。
+0.1.0・0.2.0 の確認と同じく、オーナーが自分の手で `test-vault/` で通す（エージェントは代わりに行わない）。AI に図を作らせる 3 つの入口（エージェントに部品ノートを書かせる・チャットの AI とコピーで往復する・手元の Claude Code にプラグインから頼む）を、本物の AI で 1 回ずつ通す。コマンド名・ボタン名・モーダルの題・通知の文・設定の名前と説明は、`a3a3410d`（PR #35 のマージ）の実装の英語のまま書いた。プラグインは AI と通信しない。AI に送るのは、オーナーのコピーと貼り付けか、オーナーが起動したエージェントか、オーナーが設定でオンにした手元の Claude Code（入口 (iii)。通信するのは Claude Code）だけ。
 
-下の sha1・SHA・「版は 0.2.0」は、版を上げる前（2026-12-02）に通すための物。ビルドの差し替えは、開発マスターの指示でワーカーが行った（`test-vault/` のプラグインの 3 ファイルだけ。Obsidian は起動も操作もしていない）。版上げの PR の後に通すときは、手順 2 の作り直しをして、「0.2.0」を出す版に読み替える。版上げの PR は `manifest.json` などを変えるので、この確認を出す前の条件に入れるなら、リリース手順のとおり版上げの後の先頭でやり直す。版上げの前に通す今回の確認は、本物の AI の答えを集め、出す前に直す所を見つけるための物。
+下の sha1・SHA・「版は 0.2.0」は、版を上げる前（2026-12-02）に通すための物。ビルドの差し替えは、開発マスターの指示でオーケストレーターが行った（`test-vault/` のプラグインの 3 ファイルだけ。Obsidian は起動も操作もしていない）。版上げの PR の後に通すときは、手順 2 の作り直しをして、「0.2.0」を出す版に読み替える。版上げの PR は `manifest.json` などを変えるので、この確認を出す前の条件に入れるなら、リリース手順のとおり版上げの後の先頭でやり直す。版上げの前に通す今回の確認は、本物の AI の答えを集め、出す前に直す所を見つけるための物。
 
 #### 準備（2 分）
 
-1. ビルドは差し替え済み（2026-12-02。この節を足した PR の作業の中で。`test-vault/` は git 管理外なので、PR には入らない）。`f3cf469a` を Node 22 で `npm ci && npm run build` し、3 ファイルだけを `test-vault/.obsidian/plugins/easy-mermaid/` に上書きした。`test-vault/` は空にしていない（前の確認のノートと Excalidraw・Extras は残っていてよい）。`npm run dev` を回していたら止める（回したままだと、開発用のビルドが書き戻される）。
+1. ビルドは差し替え済み（2026-12-02。`test-vault/` は git 管理外なので、PR には入らない）。main の先頭 `a3a3410d`（PR #35 のマージ。入口 (iii) 入り）を Node 22 で `npm ci && npm run build` し、3 ファイルだけを `test-vault/.obsidian/plugins/easy-mermaid/` に上書きした（同じ SHA を別の作業コピーでビルドし直しても、3 ファイルの sha1 は下と同じになった）。`test-vault/` は空にしていない（前の確認のノートと Excalidraw・Extras は残っていてよい）。`npm run dev` を回していたら止める（回したままだと、開発用のビルドが書き戻される）。
    ```sh
    cd /Users/hiroyaiizuka/orca/easy-mermaid
    shasum test-vault/.obsidian/plugins/easy-mermaid/{main.js,manifest.json,styles.css}
    ```
-   - 見える物：`7aa453e90059c5535b48fc59d1f7d1e2576b426c`（main.js）・`ab06042dc1a7a06510a48d6aaf7e677c47dbd727`（manifest.json）・`a246afd8f4dbf8930ac18402a566bb9fe2329cc1`（styles.css）。違えば（`npm run dev` が書き戻した、など）、手順 2 の後で作り直す。
+   - 見える物：`cb8bd833614143d9f67484db0665093ca0a6dc40`（main.js）・`ab06042dc1a7a06510a48d6aaf7e677c47dbd727`（manifest.json）・`7f36f383608d57184e9440cebfb0b4bc7d1fbdd9`（styles.css）。違えば（`npm run dev` が書き戻した、など）、手順 2 の後で作り直す。
    - main の `manifest.json` の version は 0.2.0 のまま（版を上げるのは出す時の PR）。設定には 0.2.0 と出るが、中身は main の先頭（0.3.0 の機能入り）。
-2. 同じ clone（`/Users/hiroyaiizuka/orca/easy-mermaid`。main を開いている作業コピー）を最新にする。入口 (i) のエージェントは、この clone のスキルと検証コマンド（`skills/easy-mermaid/SKILL.md`・`scripts/check-part.mjs`）を使う。どちらも main に入ったばかりで、古い main には無い。Node 22 以上が要る。
+2. 同じ clone（`/Users/hiroyaiizuka/orca/easy-mermaid`。main を開いている作業コピー）は、もう `a3a3410d` に合わせて `npm ci` も済んでいる（2026-12-02、手順 1 と同じ時にオーケストレーターが済ませた）。入口 (i) のエージェントは、この clone のスキルと検証コマンド（`skills/easy-mermaid/SKILL.md`・`scripts/check-part.mjs`）を使う。どちらも main に入ったばかりで、古い main には無い。Node 22 以上が要る。合っているかだけ確かめる。
    ```sh
-   git pull --ff-only
+   cd /Users/hiroyaiizuka/orca/easy-mermaid
+   git fetch
    git rev-parse HEAD origin/main
-   npm ci
-   git log --oneline f3cf469a..HEAD -- src cli scripts/check-part.mjs skills/easy-mermaid styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
+   git log --oneline a3a3410d..HEAD -- src cli scripts/check-part.mjs skills/easy-mermaid styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
    ```
-   - 見える物：`git rev-parse` の 2 行が同じ SHA。この SHA を控える（どのコードで確かめたかの記録）。違えば、main でないブランチを開いているか（`git switch main` してからやり直す）、手元の main に push していないコミットがある。最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器、スキルが変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` と新しい sha1 を控える（このときは、下に写した英語の文や版が今のビルドと違うことがある。違った所はメモに書く）。
+   - 見える物：`git rev-parse` の 2 行が同じ SHA で、どちらも `a3a3410d72b1172c675a855f53511b63bac34ef7`。最後の行は何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器、スキルが変わっていない）。
+   - 違ったとき（main がその後に進んだ、など）は、`git pull --ff-only` と `npm ci` をしてから上をやり直し、出た SHA を控える（どのコードで確かめたかの記録）。2 行の SHA が違えば、main でないブランチを開いているか（`git switch main` してからやり直す）、手元の main に push していないコミットがある。最後の行が何か出したとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` と新しい sha1 を控える（このときは、下に写した英語の文や版が今のビルドと違うことがある。違った所はメモに書く）。
    - スキルの 1（準備）の「入っている版のタグに clone をそろえる」は、この確認では飛ばす。入っているプラグインも clone も manifest が 0.2.0 なので、`check-part --vault` の版の照合は通る（0.2.0 のタグには `check-part` が無い）。
 3. Obsidian で `test-vault` を開く。開いていたら、設定 → コミュニティプラグインで Easy Mermaid を一度オフにしてオンにし、新しいビルドを読み込む。ノート（`Try.md` など）をエディタで開いておく（コマンドはエディタでしか出ない。既定の編集モードは「0.1.0 の確認」のとおりソースモード）。
    - 前の確認で Easy Mermaid の設定（Default direction・Parts folder）を変えていたら、既定（Top to bottom・`Mermaid`）に戻す（下の見える物は既定で書いた）。
-   - 見える物：インストール済みの一覧で Easy Mermaid の版が 0.2.0。コマンドパレットに **Copy AI prompt** と **Paste diagram from AI** が出る（これが新しいビルドの印。古いビルドには無い）。
+   - 見える物：インストール済みの一覧で Easy Mermaid の版が 0.2.0。コマンドパレットに **Copy AI prompt** と **Paste diagram from AI** が出て、設定 → Easy Mermaid に **Use local Claude Code** のトグル（既定はオフ）がある（これが新しいビルドの印。トグルが無ければ PR #35 より前のビルドで、入口 (iii) は通せない）。
 4. 使う AI を決める：Claude（claude.ai）か ChatGPT の、ブラウザのチャット。片方だけでも、両方でもよい。
 
 #### 入口 (i)：エージェント（Claude Code）に部品を書かせる（4 分）
@@ -231,32 +232,33 @@
 
 #### 入口 (iii)：Ask Claude Code（3 分）
 
-手元の Claude Code をプラグインが裏で呼ぶ入口。本物の `claude` が動くのはここだけで、オーナーが 1〜2 回動かす（エージェントも CI も本物は動かさない。CI は偽の claude で通している）。Claude Code の契約の使用量を使う。新しいビルド（この入口の入った物）を、手順 1〜3 と同じやり方で入れておく。
+手元の Claude Code をプラグインが裏で呼ぶ入口。本物の `claude` が動くのはここだけで、オーナーが 1〜2 回動かす（エージェントも CI も本物は動かさない。CI は偽の claude で通している）。Claude Code の契約の使用量を使う。デスクトップ版の Obsidian だけで動く（モバイルでは設定のトグルもコマンドも出ない）。手順 1 で入れたビルド（`a3a3410d`）に、この入口は入っている。
 
 14. ターミナルで、Ask の前の印を作っておく（下の 17 で、Ask の間に何が変わったかを見るため）。
     ```sh
     touch "${TMPDIR:-/tmp}/em-ask-start"
     ```
-    Obsidian の設定 → Easy Mermaid → **Use local Claude Code** をオンにする。
-    - 見える物：トグルの説明「Runs your local Claude Code (claude -p). The plugin itself makes no network calls; Claude Code sends the prompt and your request to Anthropic and uses your own Claude plan. Nothing from your vault is sent.」。オンにすると、下に **Claude Code path**（「The full path to the claude program. Leave empty to find it automatically.」）が出る。空のままにする。設定を閉じると、コマンドパレットに **Ask Claude Code for a diagram** が出る（再読み込みは要らない）。
+    Obsidian の設定 → Easy Mermaid → **Use local Claude Code** をオンにする（既定はオフ）。
+    - 見える物：トグルの説明「Runs your local Claude Code (claude -p). The plugin itself makes no network calls; Claude Code sends the prompt and your request to Anthropic and uses your own Claude plan. Nothing from your vault is sent.」。オンにすると、すぐ下に **Claude Code path**（説明「The full path to the claude program. Leave empty to find it automatically.」、空の欄に薄く「Find automatically」）が出る。空のままにする（claude の場所は自動で探す：ログインシェルの `command -v claude`、だめなら `~/.local/bin` などのよくある場所。この Mac の claude は mise が入れた `~/.local/share/mise/installs/…/bin/claude` で、よくある場所には無い。見つかるのはログインシェルに聞けたときだけなので、ここも確かめる所）。設定を閉じると、コマンドパレットに **Ask Claude Code for a diagram** が出る（再読み込みは要らない）。
 15. ノート（`Try.md` など）の空行にカーソルを置き、**Ask Claude Code for a diagram**。題が Ask Claude Code for a diagram のモーダルで、Diagram type は Flowchart のまま、欄に `a login flow: start, enter password, check it, then success or an error` と書いて「Ask」。
-    - 見える物：欄と種類が押せなくなり、「Looking for Claude Code…」（ログインシェルに聞く間。3 秒まで）の後に「Asking Claude Code… 1 s」と経過秒が 1 秒ずつ増え、「Cancel」が押せる。
-    - 「Claude Code was not found. Install it (https://claude.com/claude-code) or set its path in Settings → Easy Mermaid → Claude Code path. Copy AI prompt still works without it.」が出たら、ターミナルの `command -v claude` の答えを Claude Code path に書いて、もう一度「Ask」。
-    - 失敗の文（「Claude Code could not make the diagram.」の下の理由）が出たら、その文をメモ欄に写す。「Copy prompt instead」を押すと、送ろうとした依頼文がコピーされ、入口 (ii) の手順 9 から続けられる。
-16. 答えが来ると、「Claude Code answered in N s ($0.0X).」の通知（費用は Claude Code が報告する数字。サブスクのプランでは請求額ではない）と、次のどちらか。どちらになったかを、秒数・費用と一緒にメモ欄に書く。
+    - 見える物：欄と種類と「Ask」が押せなくなり、「Looking for Claude Code…」（ログインシェルに聞く間。3 秒まで）の後に「Asking Claude Code… 0 s」と経過秒が 1 秒ずつ増え、「Cancel」が押せる（押すと止まって「Cancelled.」。答えは 2 分まで待つ）。
+    - 見つからないとき：「Claude Code was not found. Install it (https://claude.com/claude-code) or set its path in Settings → Easy Mermaid → Claude Code path. Copy AI prompt still works without it.」の通知が出て、モーダルの中にも「Claude Code could not be run.」の下に同じ文が出る。そのときは「Cancel」でモーダルを閉じ、ターミナルの `command -v claude` の答え（1 行のフルパス）を設定の Claude Code path に書いて、手順 15 をやり直す。書いた場所で動かせなければ「Claude Code could not be run from <書いた場所>. Fix Settings → Easy Mermaid → Claude Code path, or leave it empty to find it automatically.」が出る。どちらも、メモ欄に書く（自動で見つからなかったこと自体が、直す材料）。
+    - 失敗の文（「Claude Code could not make the diagram.」の下の理由。答えが図として読めなかったときは、その下の畳み「The answer」に答えの全文）が出たら、その文をメモ欄に写す。「Copy prompt instead」を押すと、送ろうとした依頼文がコピーされ（「Copied. Paste it into your AI, then run “Paste diagram from AI”.」の通知）、入口 (ii) の手順 9 から続けられる。
+16. 答えが来ると、「Claude Code answered in N s ($X).」の通知（例：`Claude Code answered in 23 s ($0.05).`。費用は 1 セント未満なら小数 4 桁（`$0.0045`）、それ以上は 2 桁。Claude Code が費用を報告しなければ括弧ごと出ない。Claude Code が報告する数字で、サブスクのプランでは請求額ではない）と、次のどちらか。どちらになったかを、秒数・費用と一緒にメモ欄に書く。
     - A：このモーダルが閉じ、題が Insert Mermaid diagram のいつものモーダルに、左に Claude Code が書いたノードと線、右に図。
-    - B：同じモーダルの中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる（入口 (ii) の B と同じ）。
+    - B：同じモーダル（題は Ask Claude Code for a diagram のまま）の中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる。理由・「Mermaid code」の畳み・描画・「Cancel」「Save as part」「Insert」は、入口 (ii) の B と同じ。
 17. 「Insert」を押す前に、ターミナルで 3 つ確かめる。
     ```sh
-    # (1) hooks が動かなかった：Claude Code の Stop フックの印が出ていない（下の文を読む）。会話も残っていない
-    ls -d ~/.claude/projects/*easy-mermaid-* 2>/dev/null
+    # (1) 会話が残っていない（Ask の claude は一時フォルダ <TMPDIR>/easy-mermaid-XXXXXX で動くので、残れば名前が -T-easy-mermaid- か -tmp-easy-mermaid- を含む）
+    ls ~/.claude/projects | grep -E -- '-(T|tmp)-easy-mermaid-'
     # (2) 一時フォルダが残っていない
     ls -d "${TMPDIR:-/tmp}"/easy-mermaid-* 2>/dev/null
     # (3) ノートも Vault も Ask の前後で変わっていない（Obsidian の設定フォルダは除く）
     find /Users/hiroyaiizuka/orca/easy-mermaid/test-vault -newer "${TMPDIR:-/tmp}/em-ask-start" -not -path '*/.obsidian/*'
     ```
-    - 見える物：3 つとも何も出ない。(1) は、ふだんの Claude Code の Stop フックが出す macOS の通知（「Claude Code」「処理終了」「タスクが完了しました」と Hero の音）が、Ask の間に出なかったことでも見る（出たら hooks が動いている。メモ欄に書く）。Ask が Stop フックの判定で止まらず、数十秒で答えが来たことも、hooks が切れている印。
-18. 「Insert」で、手順 15 のカーソルの所にブロックが入る（A ならその後「Edit Mermaid block in GUI」で開き直せる）。設定の Use local Claude Code をオフに戻すと、コマンドパレットから消える。
+    - 見える物：3 つとも何も出ない。(1) を `ls ~/.claude/projects | grep easy-mermaid-` で見ない（この repo の作業コピーで動かした Claude Code の会話 `-Users-hiroyaiizuka-orca-workspaces-easy-mermaid-…` が当たり、いつも何か出る）。
+    - hooks が動かなかったことは、通知で見る。ふだんの Claude Code の Stop フック（`~/.claude/settings.json` の macOS の通知・判定役・Addness と Orca のフック）には、ここで確かめられるファイルの記録が無い（Addness のフックが書く `~/.addness/agent-hook/reminded` は、道具を切った Ask の会話では、動いても書かれない）。だから印は、Stop フックが出す macOS の通知（「Claude Code」「処理終了」「タスクが完了しました」と Hero の音）が、Ask の間に出なかったこと。出たら hooks が動いている。メモ欄に書く。Ask が Stop フックの判定（「メモリ保存中...」）で止まらず、数十秒で答えが来たことも、hooks が切れている印。
+18. 「Insert」で、手順 15 のカーソルの所にブロックが入る（A ならその後「Edit Mermaid block in GUI」で開き直せる）。確かめ終わったら、設定の Use local Claude Code をオフに戻すかはオーナーの好みでよい。オフにするとコマンドパレットから消える（再読み込みは要らない）。オンのままでも、「Ask」を押さない限り Claude Code は動かない。
 
 #### 最後に（1 分）
 
@@ -268,6 +270,8 @@
 
 入口 (i) の結果（`check-part` の `problems`、開けなかったノートの中身）は、表には入れず、表の下に「入口 (i)：」として書く（コードのブロックにしてよい）。表の中で Mermaid の行に `|` があれば `\|` と書く（`A -->|Yes| B` は `A -->\|Yes\| B`。そのままだと表の列が崩れる）。
 
+入口 (iii) の行は、AI が Claude Code。結果は A か B で、失敗の文（「Claude Code could not make the diagram.」や「Claude Code could not be run.」）が出たときは、結果の列に「失敗」、理由の列にその下の文を書く。秒数と費用は手順 16 の通知の数字。
+
 | 日付 | AI（Claude・ChatGPT） | 図の種類 | 結果（A：GUI で開けた・B：Preview only・C：貼る画面で止まった） | B・C のとき：出た理由（1 行目だけでよい） | AI が書いた Mermaid の最初の 2 行（頭の行と最初のノードの行。例：`flowchart TD` と `A[Start] --> B[Enter password]`） | メモ |
 | --- | --- | --- | --- | --- | --- | --- |
 | | | | | | | |
@@ -276,8 +280,8 @@
 | | | | | | | |
 | | | | | | | |
 | | | | | | | |
-| | Claude Code（(iii) の結果） | Flowchart | | | | 秒数：　費用：　hooks の通知：出なかった／出た |
-| | Claude Code（(iii) の結果） | | | | | 秒数：　費用：　hooks の通知：出なかった／出た |
+| | Claude Code（(iii) の結果） | Flowchart | | | | 秒数：　費用：　claude：自動で見つかった／パスを書いた　hooks の通知：出なかった／出た |
+| | Claude Code（(iii) の結果） | | | | | 秒数：　費用：　claude：自動で見つかった／パスを書いた　hooks の通知：出なかった／出た |
 
 入口 (i)：
 
