@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { extractAnswer, readAnswer, shortReasons } from '../src/core/ai-answer';
+
+// 「Paste diagram from AI」に貼られた AI の答え：フェンスと説明文を落とし、GUI で開くか、Preview only か、理由だけかを決める。
+
+const FLOWCHART = ['flowchart LR', '    n1["Start"]', '    n2["Done"]', '    n1 --> n2'].join('\n');
+
+describe('extractAnswer', () => {
+	it('takes the first ```mermaid block and drops the text around it', () => {
+		const text = ['Sure! Here is your diagram:', '', '```mermaid', FLOWCHART, '```', '', 'Let me know if you want changes.', '```mermaid', 'mindmap', '```'].join('\n');
+		expect(extractAnswer(text)).toBe(FLOWCHART);
+	});
+
+	it('reads ~~~ fences, longer fences, info after the language, and \\r\\n', () => {
+		expect(extractAnswer(`~~~mermaid\n${FLOWCHART}\n~~~`)).toBe(FLOWCHART);
+		expect(extractAnswer(`\`\`\`\`mermaid title\n${FLOWCHART}\n\`\`\`\nstill inside\n\`\`\`\``)).toBe(`${FLOWCHART}\n\`\`\`\nstill inside`);
+		expect(extractAnswer(`text\r\n\`\`\`mermaid\r\n${FLOWCHART.replace(/\n/g, '\r\n')}\r\n\`\`\`\r\n`)).toBe(FLOWCHART);
+	});
+
+	it('reads an unclosed block to the end (an answer cut short)', () => {
+		expect(extractAnswer(`Here:\n\`\`\`mermaid\n${FLOWCHART}\n`)).toBe(FLOWCHART);
+	});
+
+	it('takes the first ```json block when there is no ```mermaid block', () => {
+		expect(extractAnswer('Here:\n```json\n{ "type": "flowchart" }\n```\nDone.')).toBe('{ "type": "flowchart" }');
+	});
+
+	it('prefers a ```mermaid block to an earlier ```json block', () => {
+		expect(extractAnswer(`\`\`\`json\n{}\n\`\`\`\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
+	});
+
+	it('takes the whole text, without blank lines around it, when there is no such block', () => {
+		expect(extractAnswer(`\n\n${FLOWCHART}\n\n`)).toBe(FLOWCHART);
+		expect(extractAnswer('  \n')).toBe('');
+		expect(extractAnswer('﻿graph TD; A-->B')).toBe('graph TD; A-->B');
+	});
+});
+
+describe('readAnswer', () => {
+	it('is empty for nothing or blanks', () => {
+		expect(readAnswer('')).toEqual({ kind: 'empty' });
+		expect(readAnswer(' \n\t\n')).toEqual({ kind: 'empty' });
+		expect(readAnswer('```mermaid\n```')).toEqual({ kind: 'empty' });
+	});
+
+	it('opens in the GUI the Mermaid the GUI writes, fenced or not', () => {
+		for (const text of [FLOWCHART, `Here you go:\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``]) {
+			const answer = readAnswer(text);
+			expect(answer.kind === 'gui' && answer.diagram).toEqual({
+				type: 'flowchart',
+				direction: 'LR',
+				nodes: [{ id: 'n1', label: 'Start', shape: 'rectangle' }, { id: 'n2', label: 'Done', shape: 'rectangle' }],
+				links: [{ from: 'n1', to: 'n2', style: 'arrow', label: '' }],
+			});
+		}
+	});
+
+	it('opens Diagram JSON in the GUI, fenced or not', () => {
+		const json = '{ "type": "sequence", "nodes": [{ "id": "n1", "label": "A", "shape": "actor" }], "links": [] }';
+		for (const text of [json, `\`\`\`json\n${json}\n\`\`\``]) {
+			const answer = readAnswer(text);
+			expect(answer.kind === 'gui' && answer.diagram.nodes).toEqual([{ id: 'n1', label: 'A', shape: 'actor' }]);
+		}
+	});
+
+	it('is Preview only for Mermaid the GUI does not write, keeping the text as it is and saying which line', () => {
+		const answer = readAnswer('```mermaid\ngraph TD; A-->B\n```');
+		expect(answer.kind).toBe('previewOnly');
+		if (answer.kind !== 'previewOnly') return;
+		expect(answer.source).toBe('graph TD; A-->B');
+		expect(answer.problems[0]?.line).toBe(1);
+		expect(answer.problems[0]?.message).toContain('Line 1');
+	});
+
+	it('is Preview only even for text that is not Mermaid at all (the drawing shows the error)', () => {
+		expect(readAnswer('I cannot draw that.').kind).toBe('previewOnly');
+	});
+
+	it('is invalid, with reasons and no preview, for broken JSON and JSON the GUI cannot take', () => {
+		const broken = readAnswer('{ "type": ');
+		expect(broken.kind === 'invalid' && broken.reasons[0]).toContain('not valid JSON');
+		const refused = readAnswer('{ "type": "flowchart", "direction": "LR", "nodes": [{ "id": "A", "label": "x", "shape": "blob" }], "links": [] }');
+		expect(refused.kind === 'invalid' && refused.reasons).toEqual([
+			expect.stringContaining('nodes[0].id'),
+			expect.stringContaining('nodes[0].shape'),
+		]);
+	});
+});
+
+describe('shortReasons', () => {
+	it('keeps the first three and counts the rest', () => {
+		expect(shortReasons(['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
+		expect(shortReasons(['a', 'b', 'c', 'd', 'e'])).toEqual(['a', 'b', 'c', '…and 2 more.']);
+	});
+});

@@ -16,6 +16,12 @@ const ENTITIES: Record<string, string> = {
 	'`': '#96;',
 };
 
+/** 逃がす文字と書く文字参照（説明書と AI への依頼文が、この表から逃がし方を書く）。 */
+export const LABEL_ESCAPES: readonly (readonly [string, string])[] = Object.entries(ENTITIES);
+
+/** 引用符で囲まない所でだけ逃がす `:`。 */
+export const COLON_ESCAPE = '#58;';
+
 function escapeEntities(label: string): string {
 	return label
 		.replace(/["#;%&<>[\]{}|`]/g, (c) => ENTITIES[c] ?? c)
@@ -27,7 +33,7 @@ function escapeEntities(label: string): string {
  * 上流の Mermaid の状態遷移図は `:` でラベルを切るので、`:` も逃がす。
  */
 export function escapeText(label: string): string {
-	return escapeEntities(label).replace(/:/g, '#58;');
+	return escapeEntities(label).replace(/:/g, COLON_ESCAPE);
 }
 
 export function quoteLabel(label: string): string {

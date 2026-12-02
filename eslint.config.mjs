@@ -46,9 +46,9 @@ export default defineConfig(
 		languageOptions: { globals: globals.node },
 		rules: { 'obsidianmd/no-nodejs-modules': 'off' },
 	},
-	// エージェントが Node で動かす検証コマンド（scripts/check-part.mjs が cli/check-part.ts を束ねて動かす）と、それを Node から起動して試すテスト。main.js には入らない。
+	// エージェントが Node で動かす検証コマンド（scripts/check-part.mjs が cli/check-part.ts を束ねて動かす）と、それを Node から起動して試すテスト、skills/easy-mermaid/SKILL.md を読んで比べるテスト。main.js には入らない。
 	{
-		files: ['cli/**/*.ts', 'scripts/check-part.mjs', 'tests/check-part.test.ts', 'tests/skill.test.ts'],
+		files: ['cli/**/*.ts', 'scripts/check-part.mjs', 'tests/check-part.test.ts', 'tests/skill.test.ts', 'tests/ai-prompt.test.ts'],
 		languageOptions: { globals: globals.node },
 		rules: { 'obsidianmd/no-nodejs-modules': 'off' },
 	},

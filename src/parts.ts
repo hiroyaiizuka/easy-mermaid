@@ -3,7 +3,8 @@ import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Noti
 import { planEmbedInsertion } from './core/embed';
 import { isDrawingName } from './core/excalidraw';
 import { movedAwayMessage } from './core/insertion-notice';
-import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
+import { editorView, type NoteSnapshot, type PositionTracker, readNote, trackPosition } from './editor-structure';
+import type { Position } from './core/insertion';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { resolveFolder as resolveFolderIn } from './core/parts-folder';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
@@ -59,32 +60,54 @@ export function askNameAndExtract(
 	app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, openModal: OpenModal,
 	onExtracted?: (part: TFile) => void, labels?: PartNameLabels,
 ): void {
-	// 自動で付けた名前（ラベルか `Mermaid part N`）は、使われていれば番号を足して出す。
-	const label = defaultPartName(picked.block.source);
-	const existingAtOpen = namesIn(app, folder);
-	const suggested = label === null ? numberedPartName(existingAtOpen) : freePartName(label, existingAtOpen);
-	openModal((onClosed) => new PartNameModal(app, suggested, (input) => {
-		const existing = namesIn(app, folder);
-		const typed = toPartName(input);
-		// 入力された名前が使われていたら、上書きせずに聞き直す。
-		const taken = typed === null ? null : findTakenName(typed, existing);
-		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
-		extract(app, editor, view, source, picked, folder, typed ?? numberedPartName(existing)).then((part) => {
+	askPartName(app, folder, picked.block.source, openModal, labels, (name) => {
+		extract(app, editor, view, source, picked, folder, name).then((part) => {
 			if (part) onExtracted?.(part);
 		}, (error: unknown) => {
 			new Notice(`Could not extract the block: ${messageOf(error)}`);
 		}).catch((error: unknown) => {
 			new Notice(`The block was extracted, but the next step failed: ${messageOf(error)}`);
 		});
+	});
+}
+
+/**
+ * 部品ノートの名前を聞き、使える名前が決まったら `named` を呼ぶ（切り出しと「Save as part」で同じ決め方）。
+ * 既定の名前は図のラベル（読めなければ `Mermaid part N`）で、使われていれば番号を足す。入力された名前が使われていたら、上書きせずに聞き直す。
+ * `onClosed` は名前のモーダルが閉じたとき（名前が決まったかどうか）に呼ぶ。
+ */
+function askPartName(
+	app: App, folder: string, source: string, openModal: OpenModal, labels: PartNameLabels | undefined,
+	named: (name: string) => void, onClosed?: (submitted: boolean) => void,
+): void {
+	const label = defaultPartName(source);
+	const existingAtOpen = namesIn(app, folder);
+	const suggested = label === null ? numberedPartName(existingAtOpen) : freePartName(label, existingAtOpen);
+	let submitted = false;
+	openModal((onModalClosed) => new PartNameModal(app, suggested, (input) => {
+		const existing = namesIn(app, folder);
+		const typed = toPartName(input);
+		const taken = typed === null ? null : findTakenName(typed, existing);
+		if (taken !== null) return `${folder}/${taken} already exists. Choose another name.`;
+		submitted = true;
+		named(typed ?? numberedPartName(existing));
 		return null;
-	}, onClosed, labels));
+	}, () => {
+		onClosed?.(submitted);
+		onModalClosed();
+	}, labels));
+}
+
+/** 部品フォルダ（無ければ作る）に、本文が ```mermaid ブロック 1 つの部品ノートを作る。 */
+async function createPartNote(app: App, folder: string, name: string, source: string): Promise<TFile> {
+	await ensureFolder(app, folder);
+	return app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(source));
 }
 
 /** 切り出して、置き換えられたら部品ノートを返す。確かめ直しが合わなければ部品ノートを消して null。 */
 async function extract(app: App, editor: Editor, view: NoteView, source: TFile, picked: Picked, folder: string, name: string): Promise<TFile | null> {
 	const { cm, block } = picked;
-	await ensureFolder(app, folder);
-	const part = await app.vault.create(normalizePath(`${folder}/${name}.md`), toPartNoteBody(block.source));
+	const part = await createPartNote(app, folder, name, block.source);
 	// 保存を待つ間にノートが変わったかもしれない。置き換える直前に、今のエディタのテキストと構文木で同期で確かめ直す。
 	// エディタの state が同じ物のままなら、構造も同じなので読み直さない（解析の時間切れで、変わっていないノートを断らない）。
 	const keepNote = async (why: string) => {
@@ -136,18 +159,7 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 			new Notice('A part can\'t be embedded in itself.');
 			return;
 		}
-		const cursor = tracker.position();
-		const note = readNote(cm);
-		if (!cursor || !note) {
-			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
-			return;
-		}
-		const embed = `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`;
-		const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
-		editor.replaceRange(text, from, to);
-		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
-		const moved = movedAwayMessage(note.lines, cursor, note.structure, { from, to, text }, embed, 'embed');
-		if (moved) new Notice(moved);
+		embedAt(app, editor, cm, tracker.position(), part, sourcePath);
 	};
 	const actions: PickItem<LibraryAction>[] = [
 		{ title: 'Insert here', note: source ? `Embed it at the cursor in ${source.basename}` : 'Embed it at the cursor', value: { kind: 'insert' } },
@@ -167,6 +179,56 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 		if (!chosen) tracker.stop();
 		onClosed();
 	}));
+}
+
+/** 部品の埋め込みを、開いたときのカーソル位置（写した物）に独立した段落として入れる。入れたら true。 */
+function embedAt(app: App, editor: Editor, cm: EditorView, cursor: Position | null, part: TFile, sourcePath: string): boolean {
+	const note = readNote(cm);
+	if (!cursor || !note) {
+		new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
+		return false;
+	}
+	const embed = `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`;
+	const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
+	editor.replaceRange(text, from, to);
+	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
+	const moved = movedAwayMessage(note.lines, cursor, note.structure, { from, to, text }, embed, 'embed');
+	if (moved) new Notice(moved);
+	return true;
+}
+
+export const SAVE_PART_LABELS: PartNameLabels = {
+	title: 'Save diagram as part',
+	desc: 'The diagram is saved as a note with this name, and embedded at the cursor.',
+	button: 'Save',
+};
+
+/**
+ * Mermaid テキスト（「Paste diagram from AI」の Preview only の図）を、名前を聞いて部品ノートにし、カーソル位置に埋め込む。
+ * 中身は書き換えない。`tracker` は呼んだ側が開いたときのカーソルで作った物で、ここで止める。
+ * 名前のモーダルを閉じたら何も作らない。部品ノートを作った後に埋め込めなければ、部品ノートは残して知らせる（部品が貯まる側に倒す）。
+ */
+export function saveSourceAsPart(
+	app: App, editor: Editor, view: NoteView, cm: EditorView, tracker: PositionTracker, setting: string, source: string, openModal: OpenModal,
+): void {
+	const folder = resolveFolder(app, setting);
+	const note = view.file;
+	askPartName(app, folder, source, openModal, SAVE_PART_LABELS, (name) => {
+		createPartNote(app, folder, name, source).then((part) => {
+			if (view.file !== note) {
+				new Notice(`Saved the diagram as ${part.path}, but the note was switched, so it was not embedded.`);
+				return;
+			}
+			if (embedAt(app, editor, cm, tracker.position(), part, note?.path ?? '')) new Notice(`Saved the diagram as ${part.path}.`);
+			else new Notice(`Saved the diagram as ${part.path}. Insert it from the library.`);
+		}, (error: unknown) => {
+			new Notice(`Could not save the diagram as a part: ${messageOf(error)}`);
+		}).catch((error: unknown) => {
+			new Notice(`The diagram was saved as a part, but it could not be embedded: ${messageOf(error)}`);
+		}).finally(() => tracker.stop());
+	}, (submitted) => {
+		if (!submitted) tracker.stop();
+	});
 }
 
 /**

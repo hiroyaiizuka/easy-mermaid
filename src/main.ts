@@ -1,7 +1,9 @@
 import { Editor, MarkdownFileInfo, MarkdownView, Modal, Plugin } from 'obsidian';
+import { copyAiPrompt } from './copy-ai-prompt';
 import { editBlockAtCursor } from './edit-block';
 import { positionTracking } from './editor-structure';
 import { extractBlockAtCursor, insertFromLibrary, type OpenModal } from './parts';
+import { pasteFromAi } from './paste-from-ai';
 import { libraryPartSender, sendBlockToCanvas } from './send-to-canvas';
 import { libraryPartToExcalidraw, sendBlockToExcalidraw } from './send-to-excalidraw';
 import { partsFolderOf } from './core/parts-folder';
@@ -68,6 +70,22 @@ export default class EasyMermaidPlugin extends Plugin {
 			name: 'Send Mermaid block to Excalidraw',
 			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
 				sendBlockToExcalidraw(this.app, editor, view, this.partsFolder, (create) => this.showModal(create));
+			},
+		});
+
+		this.addCommand({
+			id: 'copy-ai-prompt',
+			name: 'Copy AI prompt',
+			editorCallback: () => {
+				copyAiPrompt(this.app, this.settings.defaultDirection, (create) => this.showModal(create));
+			},
+		});
+
+		this.addCommand({
+			id: 'paste-from-ai',
+			name: 'Paste diagram from AI',
+			editorCallback: (editor: Editor, view: MarkdownView | MarkdownFileInfo) => {
+				pasteFromAi(this.app, editor, view, this.partsFolder, this.settings.defaultDirection, (create) => this.showModal(create));
 			},
 		});
 

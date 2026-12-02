@@ -3,3 +3,12 @@ export const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or w
 
 /** 写し（Canvas の text ノード、Excalidraw の図形）を置いたときに知らせる文。 */
 export const COPY_NOTICE = 'This is a copy. Editing the part will not update it.';
+
+/** 「Copy AI prompt」が依頼文を clipboard に置いたときに知らせる文。 */
+export const PROMPT_COPIED = 'Copied. Paste it into your AI, then run “Paste diagram from AI”.';
+
+/** clipboard に書けず、手でコピーしてもらうときの文。 */
+export const COPY_BY_HAND = 'Press Ctrl+C (Cmd+C on macOS) to copy the selected prompt.';
+
+/** 「Paste diagram from AI」で、GUI の形でない Mermaid を貼ったときの印（Preview only）。 */
+export const PREVIEW_ONLY = 'Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.';
