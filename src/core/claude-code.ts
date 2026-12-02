@@ -1,5 +1,6 @@
 import { aiPrompt } from './ai-prompt';
 import type { DiagramDefinition } from './diagram';
+import { claudeTimedOut } from './notices';
 
 /**
  * 「Ask Claude Code for a diagram」が手元の Claude Code（`claude -p`）を呼ぶときの、Obsidian にも Node にも依存しない部分。
@@ -134,12 +135,7 @@ export type ClaudeAnswer
  */
 export function readClaudeOutput(stdout: string, exitCode: number | null, stderr: string): ClaudeAnswer {
 	const tail = stderrTail(stderr);
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(stdout.trim());
-	} catch {
-		parsed = undefined;
-	}
+	const parsed = lastJson(stdout);
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
 		if (tail) return { ok: false, reason: tail };
 		return { ok: false, reason: exitCode !== 0 && exitCode !== null ? `Claude Code exited with code ${exitCode}.` : 'Claude Code’s output could not be read.' };
@@ -151,6 +147,25 @@ export function readClaudeOutput(stdout: string, exitCode: number | null, stderr
 	}
 	if (typeof output.result !== 'string') return { ok: false, reason: 'Claude Code’s answer had no text.' };
 	return { ok: true, answer: output.result, durationMs: finiteNumber(output.duration_ms), costUsd: finiteNumber(output.total_cost_usd) };
+}
+
+/**
+ * 標準出力の JSON。全体が読めなければ、`{` で始まる最後の行から終わりまでを読む
+ * （Claude Code が JSON の前に、更新の知らせなどを書いても答えを捨てない）。
+ */
+function lastJson(stdout: string): unknown {
+	const text = stdout.trim();
+	try {
+		return JSON.parse(text);
+	} catch {
+		const start = text.lastIndexOf('\n{');
+		if (start < 0) return undefined;
+		try {
+			return JSON.parse(text.slice(start + 1));
+		} catch {
+			return undefined;
+		}
+	}
 }
 
 /** 標準エラーの最後の 2 行（空行を除く）。 */
@@ -268,4 +283,43 @@ function collector(): { add: (chunk: unknown) => void; text: () => string } {
 		},
 		text: () => text + decoder.decode(),
 	};
+}
+
+/** Ask の終わり方。 */
+export type AskOutcome
+	= | { kind: 'answer'; answer: string; durationMs: number | null; costUsd: number | null }
+		| { kind: 'failed'; reason: string }
+		| { kind: 'notFound'; reason: string }
+		| { kind: 'cancelled' };
+
+/** 子プロセスの終わり方 → Ask の終わり方。 */
+export function toAskOutcome(outcome: ChildOutcome, timeoutMs: number): AskOutcome {
+	switch (outcome.kind) {
+		case 'cancelled':
+			return { kind: 'cancelled' };
+		case 'timedOut':
+			return { kind: 'failed', reason: claudeTimedOut(Math.round(timeoutMs / 1000)) };
+		case 'failed':
+			return { kind: 'failed', reason: `Claude Code could not be started: ${outcome.message}` };
+		case 'exited': {
+			const answer = readClaudeOutput(outcome.stdout, outcome.code, outcome.stderr);
+			return answer.ok
+				? { kind: 'answer', answer: answer.answer, durationMs: answer.durationMs, costUsd: answer.costUsd }
+				: { kind: 'failed', reason: answer.reason };
+		}
+	}
+}
+
+/**
+ * 覚えた claude の場所を捨てて、次の Ask で探し直すか。起こせなかった（動いた・消えた）か、起こしたがシェルが
+ * 「見つからない・実行できない」（126・127。覚えた PATH に node が無い npm 版など）で終わったときだけ。
+ * Claude Code 自身の失敗（使用量の上限など）や時間切れでは、場所は正しいので探し直さない。
+ */
+export function shouldLookAgain(outcome: ChildOutcome): boolean {
+	return outcome.kind === 'failed' || (outcome.kind === 'exited' && (outcome.code === 126 || outcome.code === 127));
+}
+
+/** 設定のパスの頭の `~/`（と `~` だけ）を、ホームのフォルダにする。`~user/` は変えない。 */
+export function expandHome(file: string, home: string): string {
+	return file === '~' || file.startsWith('~/') ? `${home}${file.slice(1)}` : file;
 }

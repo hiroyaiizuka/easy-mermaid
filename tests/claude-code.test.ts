@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aiPrompt, PROMPT_REQUEST } from '../src/core/ai-prompt';
 import {
+	expandHome,
 	OUTPUT_DRAIN_MS,
+	shouldLookAgain,
+	toAskOutcome,
 	answeredNotice, ASK_TIMEOUT_MS, askPrompt, childEnv, type ChildLike, childPath, CLAUDE_CODE_ARGS, claudeCandidates, folderOf, KILL_GRACE_MS, readClaudeOutput,
 	readShellLookup, readWhere, SHELL_LOOKUP_SCRIPT, SHELL_LOOKUP_TIMEOUT_MS, stderrTail, supervise, type Timers,
 } from '../src/core/claude-code';
@@ -160,6 +163,11 @@ describe('readClaudeOutput', () => {
 
 	it('fails when the result is not text', () => {
 		expect(readClaudeOutput(JSON.stringify({ is_error: false, result: 3 }), 0, '')).toEqual({ ok: false, reason: 'Claude Code’s answer had no text.' });
+	});
+
+	it('reads the JSON after a notice printed before it', () => {
+		const output = `A new version of Claude Code is available.\n${JSON.stringify({ is_error: false, result: 'x' })}\n`;
+		expect(readClaudeOutput(output, 0, '')).toEqual({ ok: true, answer: 'x', durationMs: null, costUsd: null });
 	});
 
 	it('keeps the last two lines of stderr', () => {
@@ -362,5 +370,38 @@ describe('supervise', () => {
 		await expect(run.done).resolves.toEqual({ kind: 'exited', code: 0, stdout: '/a/claude\n\n/a:/usr/bin\n', stderr: '' });
 		clock.advance(ASK_TIMEOUT_MS);
 		expect(child.signals, 'it already ended, so nothing is killed').toEqual([]);
+	});
+});
+
+describe('toAskOutcome', () => {
+	it('says how many seconds it waited, rounded', () => {
+		expect(toAskOutcome({ kind: 'timedOut' }, 120_000)).toEqual({ kind: 'failed', reason: 'Claude Code did not answer within 120 s, so it was stopped.' });
+		expect(toAskOutcome({ kind: 'timedOut' }, 1_500)).toEqual({ kind: 'failed', reason: 'Claude Code did not answer within 2 s, so it was stopped.' });
+	});
+
+	it('turns a start failure, an answer and a cancel into what the modal shows', () => {
+		expect(toAskOutcome({ kind: 'failed', message: 'spawn claude ENOENT' }, 1)).toEqual({ kind: 'failed', reason: 'Claude Code could not be started: spawn claude ENOENT' });
+		expect(toAskOutcome({ kind: 'exited', code: 0, stdout: JSON.stringify({ result: 'x' }), stderr: '' }, 1)).toEqual({ kind: 'answer', answer: 'x', durationMs: null, costUsd: null });
+		expect(toAskOutcome({ kind: 'cancelled' }, 1)).toEqual({ kind: 'cancelled' });
+	});
+});
+
+describe('shouldLookAgain', () => {
+	it('looks for claude again only when it could not be started or run', () => {
+		expect(shouldLookAgain({ kind: 'failed', message: 'ENOENT' })).toBe(true);
+		expect(shouldLookAgain({ kind: 'exited', code: 127, stdout: '', stderr: 'env: node: No such file or directory' })).toBe(true);
+		expect(shouldLookAgain({ kind: 'exited', code: 126, stdout: '', stderr: '' })).toBe(true);
+		expect(shouldLookAgain({ kind: 'exited', code: 1, stdout: '{"is_error":true,"result":"Usage limit reached"}', stderr: '' })).toBe(false);
+		expect(shouldLookAgain({ kind: 'timedOut' })).toBe(false);
+		expect(shouldLookAgain({ kind: 'cancelled' })).toBe(false);
+	});
+});
+
+describe('expandHome', () => {
+	it('expands ~/ and ~ alone, and leaves other paths', () => {
+		expect(expandHome('~/.local/bin/claude', '/Users/me')).toBe('/Users/me/.local/bin/claude');
+		expect(expandHome('~', '/Users/me')).toBe('/Users/me');
+		expect(expandHome('~bob/claude', '/Users/me')).toBe('~bob/claude');
+		expect(expandHome('/opt/homebrew/bin/claude', '/Users/me')).toBe('/opt/homebrew/bin/claude');
 	});
 });
