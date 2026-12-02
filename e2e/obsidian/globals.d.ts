@@ -41,6 +41,7 @@ interface E2EObsidianApp {
     isEnabled(): boolean
     plugins: Record<string, unknown>
     disablePlugin(id: string): Promise<void>
+    enablePlugin(id: string): Promise<boolean>
     loadManifests(): Promise<void>
     enablePluginAndSave(id: string): Promise<boolean>
   }
@@ -49,7 +50,8 @@ interface E2EObsidianApp {
     executeCommandById(id: string): boolean
   }
   setting: {
-    activeTab: { id: string; containerEl: HTMLElement } | null
+    /** setControlValue is how a declarative settings tab writes a value (what flipping a toggle calls). */
+    activeTab: { id: string; containerEl: HTMLElement; setControlValue(key: string, value: unknown): void | Promise<void> } | null
     open(): void
     openTabById(id: string): void
     close(): void

@@ -35,6 +35,7 @@
 | `send-to-excalidraw.spec.ts` | `Send Mermaid block to Excalidraw`（Vault に固定した版の Excalidraw と Extras を入れる。下の「CI の Vault に Excalidraw と Extras を入れる」）：Excalidraw の無い Vault では、コマンドも部品一覧の「Send to Excalidraw」も「Install and enable Excalidraw and Excalidraw Extras」の Notice だけで、名前も聞かず、ノート・部品・図面は変わらない。部品でない GUI 製のブロックは名前を聞いて切り出し、「New drawing next to this note」で `Host.excalidraw.md` ができ、形の選択の先頭は既定の Shapes。フローチャートが矩形・菱形・矢印・文字になり（要素数 > 1）、写しの Notice が出て、図面に保存され、部品を直しても文字は Done のまま。Embed は `embeddable` 1 つ（`(0, 0)`・460×480、リンクは部品）で、中に図が描かれ、部品を直すと開いたままの図面の中で Finished に変わる。部品一覧から送ったマインドマップは `image` 1 つで、画像の Notice が出る。開いていない既存の図面は開いてから既存の要素の右隣（`maxX + 40`、上をそろえる）に置き、既存の要素は変わらない。開いている図面は一覧の先頭に `(open)` で出て、その画面に図形が足される（タブは増えない）。送り先や形の選択を閉じると、切り出しは残り図面はできない。置いた直後と部品を直した後を `e2e-results/screenshots/excalidraw-01`〜`06`（1280×800）に撮る |
 | `agent-parts.spec.ts` | エージェントが書いた部品ノート（`docs/product-plan.md` の「受入条件（0.3.0）」）：エージェントの代わりに CI が、`skills/easy-mermaid/SKILL.md` の見本（`<!-- check-part: opens -->` の印の 4 種と、`refused` の印の開けない例）どおりの部品ノートを、Vault の部品フォルダ（既定 `Mermaid/`）にファイルとして直接置く（Obsidian CLI は使わない）。どれも部品一覧に出る。開ける 4 種は、一覧の「Insert here」で埋め込みが入り、埋め込むと閲覧モードでその種類の図が描かれ、部品ノートのブロックで「Edit Mermaid block in GUI」を打つと同じ種類・同じ Mermaid のコードでモーダルが開き、Cancel でノートは変わらない。開けない例（手書きの `graph TD; A-->B`、id が `A`・`n01`、辺の後のノード、`<br>`、`Note`、`subgraph`。Mermaid としては正しい）は、埋め込むと描かれ、「Edit Mermaid block in GUI」ではノートを変えずに開けない理由（今の Notice）を知らせる（Preview only）。見本は spec が SKILL.md から読む（写しを持たない。単体テスト `tests/skill.test.ts` も同じ読み方 `tests/skill-examples.ts` で、受け口の判定に通す） |
 | `ai-paste.spec.ts` | (b) クリップボードの往復（`docs/product-plan.md` の「受入条件（0.3.0）」）：`Copy AI prompt` で種類の一覧（4 種）から選ぶと、その種類と既定の向きの依頼文（`src/core/ai-prompt.ts` の `aiPrompt`）が clipboard（Electron の clipboard で読む）に入り、Notice が出て、ノートは変わらない。`navigator.clipboard.writeText` が断るようにすると、逃げ道のモーダルの欄に同じ依頼文が入り、Copy は断られている間は手でコピーする案内を出し、書けるようになると閉じて clipboard に入る。`Paste diagram from AI`：clipboard の答え（説明文と ```mermaid フェンス付きの GUI の形）が欄に入り、Open in GUI で Insert のモーダルに図が出て、Insert でノートに入り、Edit で同じ中身で開き直せる。```json の Diagram JSON も同じ（通した Mermaid が入る）。GUI の形でない Mermaid は Preview only の印・理由（何行目か）・描画が出て、Insert でそのままノートに入り、閲覧モードで描かれ、Edit は今の Notice でノートを変えない。Save as part で名前を聞いて部品ノート（中身はそのまま）ができ、カーソル位置に埋め込みが入る。空や空白だけでは Open in GUI を押せず、壊れた JSON は貼り付けの画面に理由を出し、Cancel でノートは変わらない。読めた場合の Insert のモーダルと Preview only の画面を `e2e-results/screenshots/ai-paste-01-open-in-gui.png`・`ai-paste-02-preview-only.png`（1280×800）に撮る |
+| `ask-claude-code.spec.ts` | 入口 (iii) Ask Claude Code（`docs/product-plan.md` の「受入条件（0.3.0）」）。本物の `claude` は起動しない：`e2e/fixtures/fake-claude.mjs`（Node のスクリプト。引数に `-p`・`--tools`・`--setting-sources` が無ければ断り、隣の `mode` のファイルで答えを替え、引数・作業フォルダ・環境変数の名前・依頼文を `calls.jsonl` に残す。通信しない）をテストのフォルダに写し、data.json の `claudeCodePath` で名指しする。既定ではコマンドが無く、設定タブの `setControlValue` で on にすると出て off で消える（再読み込みなし）。Ask → 経過秒と押せない Ask → Insert のモーダルに図・Notice「Claude Code answered in 1 s ($0.01).」→ Insert でノートに入り Edit で開ける。依頼文は Copy AI prompt の依頼文＋利用者の言葉、引数は `CLAUDE_CODE_ARGS` のまま、環境変数は 5 つだけ、一時フォルダは消える。Preview only の答えは同じモーダルで Preview only になり、Insert でそのまま入る。`is_error` の理由と、JSON が無いときの標準エラーの末尾が出て、依頼の欄が残り、Copy prompt instead で依頼文が clipboard に入る。Cancel と Esc で偽の claude が SIGTERM で終わる。時間切れ（`process.env.EASY_MERMAID_ASK_TIMEOUT_MS` で 2 秒に縮める）で止まり、理由が出る。待っている画面と図が出た直後を `e2e-results/screenshots/ask-claude-01-waiting.png`・`ask-claude-02-open-in-gui.png`（1280×800）に撮る |
 | `markdown-tokens.spec.ts` | 構造の読み取りの単体テスト（`tests/` の note-structure・insertion-notice・mermaid-block。挿入位置とブロックの検出）が使う、Obsidian の Markdown パーサーの印の記録（`tests/obsidian-tokens.ts`）が、固定した Obsidian でも同じか。落ちたらログに新しい記録が出る |
 | `embed-render.spec.ts` | 部品ノートの埋め込み（`![[…]]` と `![](….md)`、読み取りビューと Live Preview）と Canvas の file / text ノードで、Obsidian が Mermaid を描く（切り出しと埋め込みの前提。プラグインは呼ばない）。描画の間に `http`・`https` のリクエストか `ws`・`wss` の WebSocket が 1 件でも出たら落ちる |
 
@@ -170,6 +171,8 @@
 
 ### 0.3.0 の確認（10 分）
 
+入口 (iii)（Ask Claude Code。3 分）を足したので、合計は 13 分（下の時間配分は入口 (i)・(ii) のときのまま）。
+
 0.1.0・0.2.0 の確認と同じく、オーナーが自分の手で `test-vault/` で通す（エージェントは代わりに行わない）。AI に図を作らせる 2 つの入口（エージェントに部品ノートを書かせる・チャットの AI とコピーで往復する）を、本物の AI で 1 回ずつ通す。コマンド名・ボタン名・通知の文は、`f3cf469a`（PR #32 のマージ）の実装の英語のまま書いた。プラグインは AI と通信しない。AI に送るのは、オーナーのコピーと貼り付けか、オーナーが起動したエージェントだけ。
 
 下の sha1・SHA・「版は 0.2.0」は、版を上げる前（2026-12-02）に通すための物。ビルドの差し替えは、開発マスターの指示でワーカーが行った（`test-vault/` のプラグインの 3 ファイルだけ。Obsidian は起動も操作もしていない）。版上げの PR の後に通すときは、手順 2 の作り直しをして、「0.2.0」を出す版に読み替える。版上げの PR は `manifest.json` などを変えるので、この確認を出す前の条件に入れるなら、リリース手順のとおり版上げの後の先頭でやり直す。版上げの前に通す今回の確認は、本物の AI の答えを集め、出す前に直す所を見つけるための物。
@@ -226,9 +229,38 @@
 12. もう 1 回、別の種類（Sequence diagram か Mind map）で手順 8〜11 をする。できれば Claude と ChatGPT で 1 回ずつ（10 分に収まらなければ、この手順は後に回してよい。メモ欄の行が増えるほど、開発マスターの判断の材料になる）。
 13. （任意）Diagram JSON を試す：同じチャットで「Reply with the Diagram JSON instead.」と頼み直し、答えを手順 10 から貼る。JSON は A か C になる（```json のフェンスの中身が Mermaid だったときは Mermaid として読むので、B もありうる）。
 
+#### 入口 (iii)：Ask Claude Code（3 分）
+
+手元の Claude Code をプラグインが裏で呼ぶ入口。本物の `claude` が動くのはここだけで、オーナーが 1〜2 回動かす（エージェントも CI も本物は動かさない。CI は偽の claude で通している）。Claude Code の契約の使用量を使う。新しいビルド（この入口の入った物）を、手順 1〜3 と同じやり方で入れておく。
+
+14. ターミナルで、Ask の前の印を作っておく（下の 17 で、Ask の間に何が変わったかを見るため）。
+    ```sh
+    touch "${TMPDIR:-/tmp}/em-ask-start"
+    ```
+    Obsidian の設定 → Easy Mermaid → **Use local Claude Code** をオンにする。
+    - 見える物：トグルの説明「Runs your local Claude Code (claude -p). The plugin itself makes no network calls; Claude Code sends the prompt and your request to Anthropic and uses your own Claude plan. Nothing from your vault is sent.」。オンにすると、下に **Claude Code path**（「The full path to the claude program. Leave empty to find it automatically.」）が出る。空のままにする。設定を閉じると、コマンドパレットに **Ask Claude Code for a diagram** が出る（再読み込みは要らない）。
+15. ノート（`Try.md` など）の空行にカーソルを置き、**Ask Claude Code for a diagram**。題が Ask Claude Code for a diagram のモーダルで、Diagram type は Flowchart のまま、欄に `a login flow: start, enter password, check it, then success or an error` と書いて「Ask」。
+    - 見える物：欄と種類が押せなくなり、「Looking for Claude Code…」（ログインシェルに聞く間。3 秒まで）の後に「Asking Claude Code… 1 s」と経過秒が 1 秒ずつ増え、「Cancel」が押せる。
+    - 「Claude Code was not found. Install it (https://claude.com/claude-code) or set its path in Settings → Easy Mermaid → Claude Code path. Copy AI prompt still works without it.」が出たら、ターミナルの `command -v claude` の答えを Claude Code path に書いて、もう一度「Ask」。
+    - 失敗の文（「Claude Code could not make the diagram.」の下の理由）が出たら、その文をメモ欄に写す。「Copy prompt instead」を押すと、送ろうとした依頼文がコピーされ、入口 (ii) の手順 9 から続けられる。
+16. 答えが来ると、「Claude Code answered in N s ($0.0X).」の通知（費用は Claude Code が報告する数字。サブスクのプランでは請求額ではない）と、次のどちらか。どちらになったかを、秒数・費用と一緒にメモ欄に書く。
+    - A：このモーダルが閉じ、題が Insert Mermaid diagram のいつものモーダルに、左に Claude Code が書いたノードと線、右に図。
+    - B：同じモーダルの中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる（入口 (ii) の B と同じ）。
+17. 「Insert」を押す前に、ターミナルで 3 つ確かめる。
+    ```sh
+    # (1) hooks が動かなかった：Claude Code の Stop フックの印が出ていない（下の文を読む）。会話も残っていない
+    ls -d ~/.claude/projects/*easy-mermaid-* 2>/dev/null
+    # (2) 一時フォルダが残っていない
+    ls -d "${TMPDIR:-/tmp}"/easy-mermaid-* 2>/dev/null
+    # (3) ノートも Vault も Ask の前後で変わっていない（Obsidian の設定フォルダは除く）
+    find /Users/hiroyaiizuka/orca/easy-mermaid/test-vault -newer "${TMPDIR:-/tmp}/em-ask-start" -not -path '*/.obsidian/*'
+    ```
+    - 見える物：3 つとも何も出ない。(1) は、ふだんの Claude Code の Stop フックが出す macOS の通知（「Claude Code」「処理終了」「タスクが完了しました」と Hero の音）が、Ask の間に出なかったことでも見る（出たら hooks が動いている。メモ欄に書く）。Ask が Stop フックの判定で止まらず、数十秒で答えが来たことも、hooks が切れている印。
+18. 「Insert」で、手順 15 のカーソルの所にブロックが入る（A ならその後「Edit Mermaid block in GUI」で開き直せる）。設定の Use local Claude Code をオフに戻すと、コマンドパレットから消える。
+
 #### 最後に（1 分）
 
-14. 開発者ツール（Cmd+Opt+I）の Console に赤いエラーが無いこと。気になった所を、どの手順の何かをメモして開発マスターへ。メモ欄を埋めたら、そのまま開発マスターへ渡す（この節への PR でも、貼り付けでもよい）。
+19. 開発者ツール（Cmd+Opt+I）の Console に赤いエラーが無いこと。気になった所を、どの手順の何かをメモして開発マスターへ。メモ欄を埋めたら、そのまま開発マスターへ渡す（この節への PR でも、貼り付けでもよい）。
 
 #### メモ欄：本物の AI の答えはどうなったか
 
@@ -244,6 +276,8 @@
 | | | | | | | |
 | | | | | | | |
 | | | | | | | |
+| | Claude Code（(iii) の結果） | Flowchart | | | | 秒数：　費用：　hooks の通知：出なかった／出た |
+| | Claude Code（(iii) の結果） | | | | | 秒数：　費用：　hooks の通知：出なかった／出た |
 
 入口 (i)：
 

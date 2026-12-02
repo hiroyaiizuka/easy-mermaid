@@ -232,9 +232,10 @@ body:not(.is-phone) .easy-mermaid-modal {
 	text-overflow: ellipsis;
 }
 
-/* 「Paste diagram from AI」と「Copy AI prompt」（逃げ道）の欄。 */
+/* 「Paste diagram from AI」と「Copy AI prompt」（逃げ道）の欄と、「Ask Claude Code for a diagram」の依頼の欄。 */
 .easy-mermaid-paste-modal .easy-mermaid-paste-input,
-.easy-mermaid-prompt-modal .easy-mermaid-prompt-text {
+.easy-mermaid-prompt-modal .easy-mermaid-prompt-text,
+.easy-mermaid-ask-modal .easy-mermaid-ask-input {
 	width: 100%;
 	min-height: 12em;
 	font-family: var(--font-monospace);
@@ -301,4 +302,27 @@ body:not(.is-phone) .easy-mermaid-paste-modal.is-preview-only {
 	overflow: auto;
 	margin-block: var(--size-4-1) 0;
 	user-select: text;
+}
+
+/* 「Ask Claude Code for a diagram」：待っている間の経過秒と、失敗の理由。 */
+.easy-mermaid-ask-modal .easy-mermaid-ask-input {
+	min-height: 6em;
+	font-family: inherit;
+	font-size: var(--font-ui-small);
+}
+
+.easy-mermaid-ask-modal .easy-mermaid-ask-status {
+	margin-block: var(--size-4-2);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.easy-mermaid-ask-modal .easy-mermaid-ask-status:empty,
+.easy-mermaid-ask-modal .easy-mermaid-ask-failure:empty {
+	display: none;
+}
+
+.easy-mermaid-ask-modal .easy-mermaid-ask-failure-title {
+	margin-block-start: var(--size-4-2);
+	font-weight: var(--font-semibold);
 }

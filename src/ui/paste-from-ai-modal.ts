@@ -1,22 +1,7 @@
 import { App, ButtonComponent, Modal, Platform, Setting, TextAreaComponent } from 'obsidian';
-import { answerToPrefill, readAnswer, shortReasons } from '../core/ai-answer';
-import type { Diagram } from '../core/diagram';
-import { PREVIEW_ONLY } from '../core/notices';
-import type { OpenModal } from '../parts';
+import { answerToPrefill, readAnswer } from '../core/ai-answer';
 import { MermaidPreview } from '../preview';
-
-/** 貼った答えの行き先。どれも呼んだ側（src/paste-from-ai.ts）がノートとモーダルを扱う。 */
-export interface PasteActions {
-	/** GUI で開ける図。いつもの Insert のモーダルで開く（このモーダルは閉じられる）。 */
-	openInGui(diagram: Diagram): void;
-	/** Preview only の図を、そのまま ```mermaid ブロックとしてカーソル位置に入れる。入れたら true（閉じる）。 */
-	insert(source: string): boolean;
-	/**
-	 * Preview only の図を、名前を聞いて部品ノートにし、カーソル位置に埋め込む。名前のモーダルは `openChild` でこのモーダルの上に重ねる。
-	 * 名前が決まったら `named` を呼ぶ（このモーダルを閉じる）。名前を聞くのをやめたら、このモーダルに戻る。
-	 */
-	saveAsPart(source: string, openChild: OpenModal, named: () => void): void;
-}
+import { type AnswerActions, ChildModals, renderPreviewOnly, showReasons } from './preview-only';
 
 /**
  * 「Paste diagram from AI」のモーダル。AI の答えを貼る欄と「Open in GUI」。
@@ -29,19 +14,11 @@ export class PasteFromAiModal extends Modal {
 	private reasonsEl!: HTMLElement;
 	private preview: MermaidPreview | null = null;
 	/** このモーダルの上に重ねたモーダル（Save as part の名前）。このモーダルを閉じたら一緒に閉じる。 */
-	private child: Modal | null = null;
-	private readonly openChild: OpenModal = (create) => {
-		this.child?.close();
-		const child = create(() => {
-			if (this.child === child) this.child = null;
-		});
-		this.child = child;
-		child.open();
-	};
+	private readonly children = new ChildModals();
 
 	constructor(
 		app: App,
-		private readonly actions: PasteActions,
+		private readonly actions: AnswerActions,
 		private readonly onClosed: () => void,
 	) {
 		super(app);
@@ -72,9 +49,7 @@ export class PasteFromAiModal extends Modal {
 	}
 
 	onClose(): void {
-		const child = this.child;
-		this.child = null;
-		child?.close();
+		this.children.close();
 		this.preview?.unload();
 		this.preview = null;
 		this.contentEl.empty();
@@ -115,37 +90,10 @@ export class PasteFromAiModal extends Modal {
 				this.actions.openInGui(answer.diagram);
 				return;
 			case 'invalid':
-				this.showReasons(this.reasonsEl, answer.reasons);
+				showReasons(this.reasonsEl, answer.reasons);
 				return;
 			case 'previewOnly':
-				this.showPreviewOnly(answer.source, answer.problems.map((problem) => problem.message));
+				this.preview = renderPreviewOnly(this.app, this, answer.source, answer.problems.map((problem) => problem.message), this.actions, this.children);
 		}
-	}
-
-	private showReasons(el: HTMLElement, reasons: readonly string[]): void {
-		el.empty();
-		const list = el.createEl('ul');
-		for (const reason of shortReasons(reasons)) list.createEl('li', { text: reason });
-	}
-
-	/** GUI で開けない Mermaid：印・理由・描画と、そのまま入れるか部品にするか。 */
-	private showPreviewOnly(source: string, reasons: readonly string[]): void {
-		const { contentEl } = this;
-		contentEl.empty();
-		this.modalEl.addClass('is-preview-only');
-		contentEl.createDiv({ cls: 'easy-mermaid-preview-only', text: PREVIEW_ONLY });
-		this.showReasons(contentEl.createDiv({ cls: 'easy-mermaid-paste-reasons' }), reasons);
-		// 理由の行番号は、取り出した Mermaid の行で数える。照らし合わせられるよう、その Mermaid を畳んで見せる。
-		const code = contentEl.createEl('details', { cls: 'easy-mermaid-code' });
-		code.createEl('summary', { text: 'Mermaid code' });
-		code.createEl('pre').createEl('code', { text: source.split('\n').map((line, i) => `${String(i + 1).padStart(3)}  ${line}`).join('\n') });
-		this.preview = new MermaidPreview(this.app, contentEl.createDiv({ cls: 'easy-mermaid-preview' }));
-		void this.preview.render(source);
-		new Setting(contentEl)
-			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
-			.addButton((button) => button.setButtonText('Save as part').onClick(() => this.actions.saveAsPart(source, this.openChild, () => this.close())))
-			.addButton((button) => button.setButtonText('Insert').setCta().onClick(() => {
-				if (this.actions.insert(source)) this.close();
-			}));
 	}
 }
