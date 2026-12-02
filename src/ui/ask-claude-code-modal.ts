@@ -101,12 +101,14 @@ export class AskClaudeCodeModal extends Modal {
 		if (this.run || request.trim() === '') return;
 		const definition = diagramDefinition(this.typeDropdown.getValue());
 		const prompt = askPrompt(definition, pickDirection(definition, this.defaultDirection), request);
-		const started = Date.now();
+		// 経過秒は claude を起こした時から数える（その前の、ログインシェルに聞く間は「Looking for Claude Code…」）。
+		let started = Date.now();
 		let asking = false;
 		const tick = () => this.statusEl.setText(asking ? askingClaude(Math.floor((Date.now() - started) / 1000)) : LOOKING_FOR_CLAUDE);
 		this.failureEl.empty();
 		this.run = this.deps.ask(prompt, () => {
 			asking = true;
+			started = Date.now();
 			tick();
 		});
 		this.update();

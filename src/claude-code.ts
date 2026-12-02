@@ -1,22 +1,17 @@
 import { Platform } from 'obsidian';
 import {
-	ASK_TIMEOUT_MS, childEnv, childPath, type ChildLike, type ChildOutcome, CLAUDE_CODE_ARGS, claudeCandidates, folderOf, KILL_GRACE_MS, readClaudeOutput, readShellLookup,
-	readWhere, SHELL_LOOKUP_SCRIPT, SHELL_LOOKUP_TIMEOUT_MS, type ShellLookup, supervise, type Supervised, type Timers,
+	ASK_TIMEOUT_MS, type AskOutcome, childEnv, childPath, type ChildLike, CLAUDE_CODE_ARGS, claudeCandidates, expandHome, folderOf, KILL_GRACE_MS, readShellLookup,
+	readWhere, shouldLookAgain, SHELL_LOOKUP_SCRIPT, SHELL_LOOKUP_TIMEOUT_MS, type ShellLookup, supervise, type Supervised, type Timers, toAskOutcome,
 } from './core/claude-code';
-import { CLAUDE_DESKTOP_ONLY, CLAUDE_NOT_FOUND, claudePathUnusable, claudeTimedOut } from './core/notices';
+import { CLAUDE_DESKTOP_ONLY, CLAUDE_NOT_FOUND, claudePathUnusable } from './core/notices';
+
+export type { AskOutcome } from './core/claude-code';
 
 /**
  * 手元の Claude Code（`claude -p`）を子プロセスで呼ぶ。プラグインの中で Node（child_process・fs・os・path・process）を触るのは、このモジュールだけ。
  * Node のモジュールは、デスクトップアプリの時だけ、使う直前に読み込む（モバイルでは読み込まない。`isDesktopOnly` は false のまま）。
  * 引数・PATH・環境変数・答えの読み方・止め方は src/core/claude-code.ts（Node に依存しない）。
  */
-
-/** Ask の終わり方。 */
-export type AskOutcome
-	= | { kind: 'answer'; answer: string; durationMs: number | null; costUsd: number | null }
-		| { kind: 'failed'; reason: string }
-		| { kind: 'notFound'; reason: string }
-		| { kind: 'cancelled' };
 
 /** 走っている Ask。`stop` は何度呼んでもよい。 */
 export interface AskRun {
@@ -122,14 +117,14 @@ export class ClaudeCode {
 			onAsking();
 			const outcome = await supervised.done;
 			if (outcome.kind === 'cancelled' || outcome.kind === 'timedOut') {
-				// 一時フォルダは、組ごとの SIGKILL（SIGTERM の 2 秒後）が済んでから消す（claude が起こした物がまだ中にいるかもしれない）。
+				// 一時フォルダは、子プロセスが終わり、組ごとの SIGKILL（SIGTERM の 2 秒後）も済んでから消す（claude が起こした物がまだ中にいるかもしれない）。
+				// 終わらないまま（止まらない I/O など）でも、10 秒で待つのをやめて消す。
 				removeLater = true;
-				void sleep(KILL_GRACE_MS + 1_000).then(() => removeFolder(node, dir));
+				void Promise.race([Promise.all([supervised.exit, sleep(KILL_GRACE_MS + 500)]), sleep(10_000)]).then(() => removeFolder(node, dir));
 			}
-			const result = askOutcome(outcome, timeoutMs);
-			// 失敗したら、次は探し直す（見つけた後に claude が動いた・消えた、覚えた PATH で node が見つからない、など）。
-			if (result.kind === 'failed') this.forget();
-			return result;
+			// 起こせなかった・起こしたが動けなかった（exit 127：覚えた PATH に node が無い、など）なら、次は探し直す。
+			if (shouldLookAgain(outcome)) this.forget();
+			return toAskOutcome(outcome, timeoutMs);
 		} finally {
 			if (!removeLater) removeFolder(node, dir);
 		}
@@ -158,7 +153,8 @@ export class ClaudeCode {
 		let shell: ShellLookup = { claude: null, path: null };
 		if (platform === 'win32') {
 			const where = await this.capture(node, 'where', ['claude'], watch);
-			claude = where === null ? null : readWhere(where);
+			const listed = where === null ? null : readWhere(where);
+			claude = listed !== null && runnable(node, listed) ? listed : null;
 		} else {
 			const output = await this.capture(node, env.SHELL || '/bin/zsh', ['-lic', SHELL_LOOKUP_SCRIPT], watch);
 			shell = output === null ? shell : readShellLookup(output);
@@ -166,7 +162,7 @@ export class ClaudeCode {
 				.find((file): file is string => file !== null && runnable(node, file)) ?? null;
 		}
 		claude ??= candidates.find((file) => runnable(node, file)) ?? null;
-		if (claude === null || !runnable(node, claude)) return { kind: 'notFound', reason: CLAUDE_NOT_FOUND };
+		if (claude === null) return { kind: 'notFound', reason: CLAUDE_NOT_FOUND };
 		const found = { claude, path: childPath(shell.path, [folderOf(claude), ...candidateFolders], obsidianPath, delimiter) };
 		// 止めたときと、ログインシェルが答えなかった（時間切れ）ときは覚えない（次の Ask でもう一度聞く）。
 		if (!stopped() && (shell.path !== null || platform === 'win32')) this.found = found;
@@ -190,24 +186,6 @@ export class ClaudeCode {
 		watch(supervised);
 		const outcome = await supervised.done;
 		return outcome.kind === 'exited' ? outcome.stdout : null;
-	}
-}
-
-/** 子プロセスの終わり方 → Ask の終わり方。 */
-function askOutcome(outcome: ChildOutcome, timeoutMs: number): AskOutcome {
-	switch (outcome.kind) {
-		case 'cancelled':
-			return { kind: 'cancelled' };
-		case 'timedOut':
-			return { kind: 'failed', reason: claudeTimedOut(Math.round(timeoutMs / 1000)) };
-		case 'failed':
-			return { kind: 'failed', reason: `Claude Code could not be started: ${outcome.message}` };
-		case 'exited': {
-			const answer = readClaudeOutput(outcome.stdout, outcome.code, outcome.stderr);
-			return answer.ok
-				? { kind: 'answer', answer: answer.answer, durationMs: answer.durationMs, costUsd: answer.costUsd }
-				: { kind: 'failed', reason: answer.reason };
-		}
 	}
 }
 
@@ -249,9 +227,4 @@ function removeFolder(node: NodeApis, dir: string): void {
 	} catch {
 		// 一時フォルダの中なので、OS の片付けに任せる。
 	}
-}
-
-/** 設定のパスの頭の `~/` を、ホームのフォルダにする。 */
-function expandHome(file: string, home: string): string {
-	return file === '~' || file.startsWith('~/') ? `${home}${file.slice(1)}` : file;
 }
