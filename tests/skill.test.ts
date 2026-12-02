@@ -27,6 +27,10 @@ describe('skills/easy-mermaid/SKILL.md', () => {
 		}
 	});
 
+	it('reads every marked example (a misspelled marker or fence would skip one without a word)', () => {
+		expect(examples.length).toBe(SKILL.match(/<!-- check-part:/g)?.length);
+	});
+
 	it('marks examples the GUI refuses, and each of them is refused', () => {
 		expect(refused.length).toBeGreaterThanOrEqual(7);
 		for (const { source } of refused) {
@@ -42,11 +46,15 @@ describe('skills/easy-mermaid/SKILL.md', () => {
 				expect(SKILL, `${definition.id} ${shape.id}`).toContain(`| ${shape.name} | \`${line}`);
 			}
 			if (definition.structure !== 'graph') continue;
-			const text = definition.id === 'flowchart' ? 'Label' : 'Text';
 			for (const style of definition.links) {
 				const bare = style.line('n1', 'n2', '');
+				if (definition.id === 'flowchart') {
+					// 表の中だと `|` を逃がすことになり、写すと記法が壊れるので、フローチャートの辺は箇条書き。
+					expect(SKILL, style.id).toContain(`- ${style.name}: \`${bare}\`, \`${style.line('n1', 'n2', 'Label')}\``);
+					continue;
+				}
 				expect(SKILL, `${definition.id} ${style.id}`).toContain(`| ${style.name} | \`${bare}`);
-				expect(SKILL).toContain(style.line('n1', 'n2', text).replace(/\|/g, '\\|'));
+				expect(SKILL).toContain(style.line('n1', 'n2', 'Text'));
 			}
 		}
 	});
@@ -60,11 +68,13 @@ describe('skills/easy-mermaid/SKILL.md', () => {
 		}
 	});
 
-	it('documents the first line of each type the GUI writes', () => {
+	it('documents the header lines of each type the GUI writes', () => {
 		for (const definition of DIAGRAMS) {
 			for (const direction of definition.directions?.map((d) => d.id) ?? ['']) {
-				const [first] = definition.header(direction);
-				expect(SKILL).toContain(definition.id === 'state' ? first : `\`${first}\``);
+				const [first, ...rest] = definition.header(direction);
+				expect(SKILL).toContain(`\`${first}\``);
+				// 2 行目から（状態遷移図の向き）は 4 つの空白を付けて書く。
+				for (const line of rest) expect(SKILL).toContain(direction === 'TB' ? `\`    ${line}\`` : `\`${direction}\``);
 			}
 		}
 	});

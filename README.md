@@ -37,7 +37,7 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 Claude Code などのエージェントに、部品ノートを書かせられます。エージェントは、このリポジトリのスキル [`skills/easy-mermaid/SKILL.md`](skills/easy-mermaid/SKILL.md) を読み、GUI が書く形の Mermaid を部品フォルダに書きます。書く前と後に、検証コマンド `node scripts/check-part.mjs` で GUI で開けるかを確かめます（開けなければ、どの行を直すかを返します）。書かれた部品は、ほかの部品と同じく一覧・埋め込み・Canvas と Excalidraw に送る・「Edit Mermaid block in GUI」で扱えます。
 
 - スキルと検証コマンドは Release には入っていません。入れているプラグインと同じ版のタグで、このリポジトリを clone し、`npm ci` してから使います（手順はスキルの 1）。
-- プラグインも、スキルも、検証コマンドも通信しません。エージェントが Vault に書くのは新しい部品ノートだけです。
+- プラグインと検証コマンドは通信しません。通信するのは、最初の準備（clone と `npm ci`）だけです。エージェントが Vault に書くのは新しい部品ノートだけです。
 
 ## 設定
 

@@ -7,13 +7,13 @@ description: Draw Mermaid diagrams as Easy Mermaid part notes that the Obsidian 
 
 A part note is a Markdown note in the vault's parts folder. Its body is one ```mermaid block in the exact form the Easy Mermaid GUI writes. Easy Mermaid lists the note in its parts library, embeds it, sends it to Canvas or Excalidraw, and opens it with **Edit Mermaid block in GUI**.
 
-You write the note. `check-part` tells you whether the GUI can open it, and if not, which line to fix. Easy Mermaid never sends anything over the network, and neither do these steps.
+You write the note. `check-part` tells you whether the GUI can open it, and if not, which line to fix. Easy Mermaid and `check-part` never send anything over the network. Only the one-time setup below downloads (the clone and `npm ci`).
 
 ## 1. Set up once
 
 `check-part` runs from a clone of the repository. Copying only this folder does not work.
 
-1. Read the plugin version in the vault: `<vault>/<settings folder>/plugins/easy-mermaid/manifest.json`, field `version`. The settings folder is `.obsidian` unless the user changed it.
+1. Read the plugin version in the vault: `<vault>/<settings folder>/plugins/easy-mermaid/manifest.json`, field `version`. The settings folder is `.obsidian` unless the user changed it. If that file is not there, look for the `manifest.json` with `"id": "easy-mermaid"` in the other folders under `plugins/`.
 2. Clone the tag for that version. Do not use `main`: it can judge differently from the GUI the user has.
    ```bash
    git clone --branch <version> https://github.com/hiroyaiizuka/easy-mermaid.git
@@ -64,13 +64,20 @@ Tricky labels are easier as Diagram JSON (section 7): `check-part` writes the es
 
 First line: `flowchart TB`, `flowchart LR`, `flowchart BT`, or `flowchart RL`.
 
-| Node | Line | Link | Line |
-| --- | --- | --- | --- |
-| Rectangle | `n1["Label"]` | Arrow | `n1 --> n2` or `n1 -->\|"Label"\| n2` |
-| Rounded | `n1("Label")` | Dotted arrow | `n1 -.-> n2` or `n1 -.->\|"Label"\| n2` |
-| Diamond | `n1{"Label"}` | Thick arrow | `n1 ==> n2` or `n1 ==>\|"Label"\| n2` |
-| Circle | `n1(("Label"))` | Line | `n1 --- n2` or `n1 ---\|"Label"\| n2` |
-| Stadium | `n1(["Label"])` | | |
+| Node | Line |
+| --- | --- |
+| Rectangle | `n1["Label"]` |
+| Rounded | `n1("Label")` |
+| Diamond | `n1{"Label"}` |
+| Circle | `n1(("Label"))` |
+| Stadium | `n1(["Label"])` |
+
+Links, without and with a label:
+
+- Arrow: `n1 --> n2`, `n1 -->|"Label"| n2`
+- Dotted arrow: `n1 -.-> n2`, `n1 -.->|"Label"| n2`
+- Thick arrow: `n1 ==> n2`, `n1 ==>|"Label"| n2`
+- Line: `n1 --- n2`, `n1 ---|"Label"| n2`
 
 <!-- check-part: opens -->
 ```mermaid
