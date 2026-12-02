@@ -167,7 +167,7 @@
 
 ## リリース手順
 
-タグは `manifest.json` の version と同じ文字列（`v` なし）。タグを push すると `.github/workflows/release.yml` が動き、タグと `manifest.json` の version が同じかを確かめ、`npm run check` を通してから、attestation 付きで GitHub Release を作る（`main.js`・`manifest.json`・`styles.css` を添付）。タグ打ちとリリースは本人の指示があるときだけ（AGENTS.md）。
+タグは `manifest.json` の version と同じ文字列（`v` なし）。タグを push すると `.github/workflows/release.yml` が動き、タグと `manifest.json` の version が同じかを確かめ、タグの中の `CHANGELOG.md` に `## [<version>] - YYYY-MM-DD` の見出しと `compare/<前の版>...<version>` の比較リンクがあるかを確かめ、`npm run check` を通してから、attestation 付きで GitHub Release を作る（`main.js`・`manifest.json`・`styles.css` を添付）。CHANGELOG の確かめは下の手の確かめの代わりではなく最後の網で、タグを打つ前に手元でも同じ物を回せる（`git show <SHA>:CHANGELOG.md > /tmp/changelog.md && node scripts/check-changelog.mjs <version> /tmp/changelog.md`。落ちたら理由を出して 0 以外で終わる）。タグ打ちとリリースは本人の指示があるときだけ（AGENTS.md）。
 
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
