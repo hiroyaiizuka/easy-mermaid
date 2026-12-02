@@ -162,8 +162,7 @@
 
 #### 最後に（1 分）
 
-11. 開発者ツールの Console に赤いエラーが無いこと。気になった所を、どの手順の何かをメモして開発マスターへ。
-12. Excalidraw の形の既定（今は Shapes で仮）を、手順 8・9 を触った感触で決めて開発マスターへ伝える。
+11. 開発者ツールの Console に赤いエラーが無いこと。気になった所を、どの手順の何かをメモして開発マスターへ（Excalidraw の形の既定は、0.2.0 を出す前にオーナーが Shapes に決めた。2026-12-02）。
 
 ## リリース手順
 
@@ -172,9 +171,13 @@
 release.yml が見るのは `npm run check` だけで、実機 E2E は見ない。タグを打つ前に、次を確かめる（`docs/product-plan.md` の「マイルストーン」の出す前の条件）：
 
 - 最初に `git fetch origin` で origin/main を最新にする。
-- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。この SHA を「控えた SHA」として下の手順で使う。0.1.0 は、オーナーが上の「0.1.0 の確認（10 分）」の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭に打つ。進んだ分が配布物に効く所（`src/`・`styles.css`・`manifest.json`・`package.json` と `package-lock.json` の依存・`esbuild.config.mjs`・`tsconfig.json`・`.nvmrc`・`versions.json`）を変えていれば、新しい先頭で確認をやり直してから打つ。文書だけの変更なら、やり直すかは本人が決める。
+- タグにするのは origin/main の先頭（`git rev-parse origin/main`）。この SHA を「控えた SHA」として下の手順で使う。オーナーの手の確認がある版（マイルストーンの出す前の条件にある版。0.1.0・0.2.0 は上の「0.1.0 の確認（10 分）」「0.2.0 の確認（10 分）」）は、オーナーがその確認を通していて、確認の準備で控えた SHA と同じであること。違えば（確認の後に main が進んだら）、新しい先頭に打つ。進んだ分が配布物に効く所（`src/`・`styles.css`・`manifest.json`・`package.json` と `package-lock.json` の依存・`esbuild.config.mjs`・`tsconfig.json`・`.nvmrc`・`versions.json`）を変えていれば、新しい先頭で確認をやり直してから打つ。文書だけの変更なら、やり直すかは本人が決める（日付の PR だけなら、やり直さなくてよい。下の「2 回目から」の手順 3）。
+- タグにする SHA（上の `git rev-parse origin/main`。日付の PR が入った後の先頭）の `CHANGELOG.md` で、出す版の見出しにタグを打つ日の日付が入っていて（`未リリース` でない）、末尾の比較リンクが `...<version>` になっている。タグを打つ日に次の 1 行を打ち、出るのが見出しと比較リンクの 2 行だけならよい（`<前の版>` と `<version>` の `.` は `\.` にする）。2 行のどちらかが出なければ、日付か比較リンクが違う。ほかに `未リリース`・`...HEAD`・`<!--` の覚え書きの行が出たら、直し残し（出す版より新しい、まだ出さない版の節の行は除く）。日付は JST の日（`TZ=Asia/Tokyo`）。`!` を含む後ろ半分は、対話の zsh の履歴展開を避けるため一重引用符で囲む。
+  ```sh
+  git show <SHA>:CHANGELOG.md | grep -nE "^## \[<version>\] - $(TZ=Asia/Tokyo date +%F)\$"'|^\[<version>\]: .*/compare/<前の版>\.\.\.<version>$|未リリース|\.\.\.HEAD|<!--'
+  ```
 - その SHA の、main への push で動いた Check の実行（`gh run list --commit <SHA> --event push --workflow Check`）が success（`check` と `e2e` の両方のジョブが通った）。check.yml は同じブランチに新しい push が来ると前の実行を止める（`cancel-in-progress`）ので、手で Check を回す（`workflow_dispatch`）と、先頭の SHA の push の実行も止まる。cancelled なら `gh run rerun <run-id>` で回し直す。
-- 出した後に変えられない物を本人が確かめた（0.1.0 のとき）：plugin ID（`manifest.json` の `id` = `easy-mermaid`）、コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
+- 出した後に変えられない物のうち、その版で足した物（plugin ID・コマンド ID・設定キー・保存形式。`docs/product-plan.md` のその版の受入条件で、各項の ID と設定を見る）を本人が確かめた。0.1.0 のときは、plugin ID（`manifest.json` の `id` = `easy-mermaid`）、コマンド ID 4 つ（`docs/product-plan.md` の「受入条件（0.1.0）」の頭）、設定キー 2 つ（`data.json` の `defaultDirection`・`partsFolder`。`src/settings.ts`）、部品ノートの保存形式（`docs/product-plan.md` の「オーナーに聞きたいこと」）。
 
 最初のリリース（0.1.0）だけ：
 
@@ -190,14 +193,12 @@ release.yml が見るのは `npm run check` だけで、実機 E2E は見ない�
 
 1. ブランチで `npm version patch --no-git-tag-version`（`minor` も同じ）。`package.json` と `package-lock.json` の version が上がり、`version` スクリプトの `version-bump.mjs` が `manifest.json` と `versions.json` も上げる（ステージされるのは後の 2 つだけ）。4 ファイルを `git add` してコミットし、PR にして main に入れる。`--no-git-tag-version` を付けないと、`npm version` がブランチのコミットにタグを作ってしまう（`.npmrc` の `tag-version-prefix=""` で `v` なしの、release.yml が拾う名前になる）。
 2. 同じ PR で `CHANGELOG.md` に版の節を足す。日付はまだ決まらないので `## [<version>] - 未リリース` と書き、末尾の比較リンクは `compare/<前の版>...HEAD` にしておく（タグがまだ無いので）。
-3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に、末尾の比較リンクの `HEAD` を `<version>` に直す PR を main に入れる。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
+3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に、末尾の比較リンクの `HEAD` を `<version>` に直す PR を main に入れる。日付の PR はタグより先に main に入れる。逆にすると、タグの中の `CHANGELOG.md` が「未リリース」「...HEAD」のまま残る（0.2.0 がそうなった。配布物には影響しない）。タグを打つ日がずれたら、日付も直してから打つ。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
 4. `git tag <version> <SHA>` → `git push origin <version>`。
 
-0.2.0 のタグの前に確かめる物（上の共通の確かめ方に足す）：
+0.2.0 のとき（記録）：
 
-- オーナーが `test-vault/` で上の「0.2.0 の確認（10 分）」を通した。タグにする SHA は、確認の準備で控えた SHA と同じであること。確認の後に配布物に効く所（上の一覧。Excalidraw の既定を変える PR の `src/core/excalidraw.ts` も入る）が変わったら、新しい先頭で確認をやり直す（既定を Embed に変えたら、手順 8 と 9 の形の順も入れ替わる）。日付だけの `CHANGELOG.md` の PR は文書だけなので、やり直さなくてよい。
-- 出した後に変えられない物を本人が確かめた：0.2.0 で足したコマンド ID 2 つ（`send-to-canvas`・`send-to-excalidraw`。`docs/product-plan.md` の「受入条件（0.2.0）」）。
-- Excalidraw の形の既定（`src/core/excalidraw.ts` の `DEFAULT_EXCALIDRAW_PLACEMENT`。今は Shapes で仮）をオーナーが決め、変えるならその PR が main に入った。`CHANGELOG.md` の「形の既定は Shapes（仮…）」も答えに合わせて直す。
-- origin/main の先頭の、push で動いた Check（`check` と `e2e`）が success。
+- 2026-12-02 にタグ `0.2.0` を `8f5e70bb`（PR #23 のマージ）に打った。その前に、オーナーが Excalidraw の形の既定を図形（Shapes、写し）に決め、0.2.0 を出してよいと答えた（2026-12-02）。上の「0.2.0 の確認（10 分）」を通した記録は無い。足したコマンド ID は `send-to-canvas`・`send-to-excalidraw`。その SHA の push の Check（`check` と `e2e`）は success。
+- 順を誤った。日付の PR（#24）をタグの後に入れたので、タグの中の `CHANGELOG.md` は「未リリース」「compare/0.1.0...HEAD」、形の既定の「仮」の一言、日付を直す覚え書きのコメントが残ったまま（配布物の `main.js`・`manifest.json`・`styles.css` には影響しない。タグは打ち直していない）。
 
 Obsidian の審査は、ここで再現できない部分（マルウェアと依存の走査）もある。手元で通っても審査に通るとは限らないが、手元で落ちるものは必ず落ちる。
