@@ -1,3 +1,5 @@
+import { isObject } from './json';
+
 /**
  * `.canvas` のファイル（JSON Canvas 1.0、https://jsoncanvas.org/spec/1.0/）を読み、ノードを 1 つ足す。
  * 知らないキー（辺や、ほかのプラグインが足したキー）は読んだままの値で書き戻す。
@@ -88,10 +90,6 @@ export function makeNode(content: NodeContent, at: { x: number; y: number }, id:
 export function addNode(canvas: CanvasDoc, content: NodeContent, random?: () => number): { canvas: CanvasDoc; node: CanvasNode } {
 	const node = makeNode(content, nextPosition(canvas.nodes), newNodeId(new Set(canvas.nodes.map((n) => n.id)), random));
 	return { canvas: { ...canvas, nodes: [...canvas.nodes, node] }, node };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isRect(value: unknown): value is Rect {

@@ -13,7 +13,7 @@ export default defineConfig(
 		'main.js',
 		'e2e',
 		'e2e-results',
-		'scripts',
+		'scripts/*',
 		'*.mjs',
 		'*.mts',
 		'versions.json',
@@ -23,6 +23,7 @@ export default defineConfig(
 		'obsidian-review.json',
 		'test-vault',
 		'tmp',
+		'!scripts/check-part.mjs',
 	]),
 	{
 		languageOptions: {
@@ -31,7 +32,7 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['manifest.json'],
+					allowDefaultProject: ['manifest.json', 'scripts/check-part.mjs'],
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.json'],
@@ -45,8 +46,19 @@ export default defineConfig(
 		languageOptions: { globals: globals.node },
 		rules: { 'obsidianmd/no-nodejs-modules': 'off' },
 	},
+	// エージェントが Node で動かす検証コマンド（scripts/check-part.mjs が cli/check-part.ts を束ねて動かす）と、それを Node から起動して試すテスト。main.js には入らない。
 	{
-		files: ['src/**/*.ts', 'tests/**/*.ts'],
+		files: ['cli/**/*.ts', 'scripts/check-part.mjs', 'tests/check-part.test.ts'],
+		languageOptions: { globals: globals.node },
+		rules: { 'obsidianmd/no-nodejs-modules': 'off' },
+	},
+	// 既定の設定フォルダの名前を 1 か所に置く 2 つのファイル。Vault の外から読むので Vault#configDir は無い（--config-dir で変える）。行ごとの無効化は Obsidian の設定が禁じている。
+	{
+		files: ['cli/check-part.ts', 'tests/check-part.test.ts'],
+		rules: { 'obsidianmd/hardcoded-config-path': 'off' },
+	},
+	{
+		files: ['src/**/*.ts', 'tests/**/*.ts', 'cli/**/*.ts', 'scripts/check-part.mjs'],
 		...stylistic.configs.customize({
 			indent: 'tab',
 			quotes: 'single',

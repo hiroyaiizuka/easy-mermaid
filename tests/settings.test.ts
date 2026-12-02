@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, parseSettings, partsFolderOf } from '../src/settings';
+import { DEFAULT_SETTINGS, parseSettings } from '../src/settings';
 
 describe('DEFAULT_SETTINGS', () => {
 	it('has a value for every setting', () => {
@@ -22,39 +22,7 @@ describe('parseSettings', () => {
 	});
 });
 
-describe('partsFolderOf', () => {
-	it('keeps a folder path', () => {
-		expect(partsFolderOf('Diagrams/Parts')).toBe('Diagrams/Parts');
-	});
-
-	it('drops slashes and whitespace around the path', () => {
-		expect(partsFolderOf('  /Diagrams/Parts/ ')).toBe('Diagrams/Parts');
-	});
-
-	it('normalizes separators the way Obsidian writes vault paths', () => {
-		expect(partsFolderOf('Diagrams//Parts')).toBe('Diagrams/Parts');
-		expect(partsFolderOf('Diagrams\\Parts')).toBe('Diagrams/Parts');
-		expect(partsFolderOf('Diagrams / Parts')).toBe('Diagrams/Parts');
-		expect(partsFolderOf('./Parts/.')).toBe('Parts');
-		expect(partsFolderOf('Cafe\u0301')).toBe('Caf\u00e9');
-	});
-
-	it('refuses a path that climbs out of the vault', () => {
-		expect(partsFolderOf('../Shared')).toBe('Mermaid');
-		expect(partsFolderOf('Parts/../../x')).toBe('Mermaid');
-	});
-
-	it('refuses hidden folders, which Obsidian does not index', () => {
-		expect(partsFolderOf('.config')).toBe('Mermaid');
-		expect(partsFolderOf('Notes/.parts')).toBe('Mermaid');
-	});
-
-	it('falls back to the default for an empty or missing value', () => {
-		expect(partsFolderOf(' / ')).toBe('Mermaid');
-		expect(partsFolderOf(undefined)).toBe('Mermaid');
-		expect(partsFolderOf(3)).toBe('Mermaid');
-	});
-
+describe('partsFolder in the settings', () => {
 	it('is applied when settings are read', () => {
 		expect(parseSettings({ partsFolder: '/Parts/' })).toMatchObject({ partsFolder: 'Parts' });
 		expect(parseSettings({ partsFolder: '' })).toMatchObject({ partsFolder: 'Mermaid' });
