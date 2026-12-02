@@ -7,7 +7,7 @@ import { MermaidPreview } from '../preview';
 
 /** AI の答えの行き先。どれも呼んだ側（src/answer-actions.ts）がノートとモーダルを扱う。 */
 export interface AnswerActions {
-	/** GUI で開ける図。いつもの Insert のモーダルで開く（答えのモーダルは閉じられる）。入れる所を失って開けなければ false。 */
+	/** GUI で開ける図。いつもの Insert のモーダルで開く（答えのモーダルは閉じられる）。入れる所を失って開けなければ false（知らせるのは答えのモーダル）。 */
 	openInGui(diagram: Diagram): boolean;
 	/** Preview only の図を、そのまま ```mermaid ブロックとしてカーソル位置に入れる。入れたら true（閉じる）。 */
 	insert(source: string): boolean;

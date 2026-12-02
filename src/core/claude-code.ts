@@ -72,10 +72,9 @@ export function readShellLookup(stdout: string): ShellLookup {
 	return { claude: null, path: null };
 }
 
-/** `/usr/bin:/bin` のような、絶対パスのフォルダを `:` でつないだ行か。 */
+/** `/usr/bin:/bin` のような PATH の行か（絶対パスのフォルダを 1 つは含む。`node_modules/.bin` のような相対のフォルダが混じってもよい）。 */
 function looksLikePath(line: string): boolean {
-	const folders = line.split(':').filter((folder) => folder !== '');
-	return folders.length > 0 && folders.every((folder) => folder.startsWith('/'));
+	return line.split(':').some((folder) => folder.startsWith('/'));
 }
 
 /** 自動で探すとき、ログインシェルの次に見る場所（この順）。 */
@@ -89,10 +88,13 @@ export function claudeCandidates(home: string): string[] {
 	];
 }
 
-/** `where claude`（Windows）の答えの最初の行。 */
+/**
+ * `where claude`（Windows）の答え。`.exe` があればそれ、無ければ最初の行。
+ * npm 版の `claude`（拡張子なし）と `claude.cmd` は shell を介さないと起こせないので、Windows の npm 版は動かない（0.3.0 は Mac だけを確かめる）。
+ */
 export function readWhere(stdout: string): string | null {
-	const first = stdout.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== '');
-	return first ?? null;
+	const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '');
+	return lines.find((line) => line.toLowerCase().endsWith('.exe')) ?? lines[0] ?? null;
 }
 
 /** パスのフォルダの部分（`/a/b/claude` → `/a/b`）。区切りが `/` でも `\` でも読む。 */
@@ -197,14 +199,13 @@ export interface Supervised {
 
 /**
  * 子プロセスを見張る：出力を集め、`timeoutMs` で止め、`stop()` でも止める。
- * 止めるときは SIGTERM を送り、`KILL_GRACE_MS` 後にまだ終わっていなければ SIGKILL を送る。
+ * 止めるときは SIGTERM を送り、`KILL_GRACE_MS` 後に SIGKILL を送る（子プロセスが終わっていても。組ごとに止めるため）。
  * 時間切れ・キャンセルは、子プロセスが本当に終わるのを待たずに答える（後片付けは呼ぶ側が `exit` を待つ）。
  * 出力はバイトのまま UTF-8 として続けて読む（読みの境目で割れた文字を壊さない）。
  */
 export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): Supervised & { readonly exit: Promise<void> } {
 	let settled = false;
 	let exited = false;
-	let killTimer: number | null = null;
 	let drainTimer: number | null = null;
 	let resolveDone!: (outcome: ChildOutcome) => void;
 	let resolveExit!: () => void;
@@ -230,17 +231,15 @@ export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): 
 	const markExited = () => {
 		if (exited) return;
 		exited = true;
-		if (killTimer !== null) timers.clearTimeout(killTimer);
 		resolveExit();
 	};
+	// SIGKILL は、SIGTERM で子プロセス自身が終わっても送る（`kill` は組ごとに送るので、子が起こして SIGTERM を無視した物も残さない）。
 	const terminate = (outcome: ChildOutcome) => {
 		if (settled) return;
 		finish(outcome);
 		if (exited) return;
 		child.kill('SIGTERM');
-		killTimer = timers.setTimeout(() => {
-			if (!exited) child.kill('SIGKILL');
-		}, KILL_GRACE_MS);
+		timers.setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS);
 	};
 
 	const timeout = timers.setTimeout(() => terminate({ kind: 'timedOut' }), timeoutMs);

@@ -324,11 +324,12 @@ test("stops Claude Code when it does not answer in time", async ({ obsidian }, t
   const claude = fakeClaude(testInfo)
   claude.setMode("sleep")
   await setSettings(page, vaultDir, { useClaudeCode: true, claudeCodePath: claude.path })
-  // The time-out is 120 s; only a test shortens it, through Obsidian's own process.env.
-  await page.evaluate(() => {
-    process.env.EASY_MERMAID_ASK_TIMEOUT_MS = "2000"
-  })
-  try {
+  // The time-out is 120 s and not a setting; only this test shortens it, on the plugin instance it just loaded.
+  await page.evaluate((id) => {
+    const plugin = window.app.plugins.plugins[id] as { claudeCode: { askTimeoutMs: number } }
+    plugin.claudeCode.askTimeoutMs = 2000
+  }, PLUGIN_ID)
+  {
     await openNote(page, "Text\n", { line: 0, ch: 0 })
     const ask = await openAsk(page)
     await button(ask, "Ask").click()
@@ -340,9 +341,5 @@ test("stops Claude Code when it does not answer in time", async ({ obsidian }, t
     await expect(button(ask.locator(".easy-mermaid-ask-failure"), "Copy prompt instead")).toBeVisible()
     await expect.poll(() => claude.calls().every((call) => !fs.existsSync(call.cwd))).toBe(true)
     expectCleanRuns(claude)
-  } finally {
-    await page.evaluate(() => {
-      delete process.env.EASY_MERMAID_ASK_TIMEOUT_MS
-    })
   }
 })

@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, Modal, Notice } from 'obsidian';
 import { toCodeBlock } from './core/generate';
-import { NO_EDITOR, PLACE_LOST } from './core/notices';
+import { NO_EDITOR } from './core/notices';
 import { editorView, type PositionTracker, trackPosition } from './editor-structure';
 import { insertAt } from './insert-block';
 import { type NoteView, type OpenModal, saveSourceAsPart } from './parts';
@@ -36,10 +36,7 @@ function answerActions(
 		openInGui: (diagram) => {
 			// 答えのモーダルを開いたときの位置（その後の編集に合わせて写した物）を、Insert のモーダルの入れる所にする。
 			const at = tracker.position();
-			if (!at) {
-				new Notice(`${PLACE_LOST} Nothing was opened.`);
-				return false;
-			}
+			if (!at) return false;
 			openModal((onInsertClosed) => new InsertDiagramModal(app, editor, defaultDirection, onInsertClosed, null, { diagram, at }));
 			return true;
 		},

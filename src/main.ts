@@ -104,6 +104,8 @@ export default class EasyMermaidPlugin extends Plugin implements SettingsHost {
 	/** 設定タブで値が変わったとき。Claude Code の設定なら覚えた claude の場所を捨て、コマンドを出し入れする（再読み込みは要らない）。 */
 	settingsChanged(key: string): void {
 		if (key === 'useClaudeCode' || key === 'claudeCodePath') this.claudeCode.forget();
+		// オプトインを取り下げたら、走っている Ask も止める（その答えをノートに入れない）。
+		if (!this.settings.useClaudeCode) this.claudeCode.stop();
 		this.syncAskClaudeCode();
 	}
 

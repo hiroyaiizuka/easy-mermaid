@@ -1,5 +1,6 @@
 import { App, ButtonComponent, Modal, Platform, Setting, TextAreaComponent } from 'obsidian';
 import { answerToPrefill, readAnswer } from '../core/ai-answer';
+import { PLACE_LOST } from '../core/notices';
 import { MermaidPreview } from '../preview';
 import { type AnswerActions, ChildModals, renderPreviewOnly, showReasons } from './preview-only';
 
@@ -87,7 +88,8 @@ export class PasteFromAiModal extends Modal {
 				this.update();
 				return;
 			case 'gui':
-				this.actions.openInGui(answer.diagram);
+				// 開いている間にノートが差し替わって入れる所を失ったら、貼った答えを残したまま理由を出す。
+				if (!this.actions.openInGui(answer.diagram)) showReasons(this.reasonsEl, [`${PLACE_LOST} Nothing was opened.`]);
 				return;
 			case 'invalid':
 				showReasons(this.reasonsEl, answer.reasons);
