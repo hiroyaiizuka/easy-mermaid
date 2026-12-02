@@ -188,9 +188,9 @@
    git pull --ff-only
    git rev-parse HEAD origin/main
    npm ci
-   git log --oneline f3cf469a..HEAD -- src cli scripts/check-part.mjs styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
+   git log --oneline f3cf469a..HEAD -- src cli scripts/check-part.mjs skills/easy-mermaid styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
    ```
-   - 見える物：`git rev-parse` の 2 行が同じ SHA（違えば手元の main に push していないコミットがある）。最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器が変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` と新しい sha1 を控える（このときは、下に写した英語の文や版が今のビルドと違うことがある。違った所はメモに書く）。
+   - 見える物：`git rev-parse` の 2 行が同じ SHA。この SHA を控える（どのコードで確かめたかの記録）。違えば、main でないブランチを開いているか（`git switch main` してからやり直す）、手元の main に push していないコミットがある。最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器、スキルが変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` と新しい sha1 を控える（このときは、下に写した英語の文や版が今のビルドと違うことがある。違った所はメモに書く）。
    - スキルの 1（準備）の「入っている版のタグに clone をそろえる」は、この確認では飛ばす。入っているプラグインも clone も manifest が 0.2.0 なので、`check-part --vault` の版の照合は通る（0.2.0 のタグには `check-part` が無い）。
 3. Obsidian で `test-vault` を開く。開いていたら、設定 → コミュニティプラグインで Easy Mermaid を一度オフにしてオンにし、新しいビルドを読み込む。ノート（`Try.md` など）をエディタで開いておく（コマンドはエディタでしか出ない。既定の編集モードは「0.1.0 の確認」のとおりソースモード）。
    - 前の確認で Easy Mermaid の設定（Default direction・Parts folder）を変えていたら、既定（Top to bottom・`Mermaid`）に戻す（下の見える物は既定で書いた）。
@@ -234,7 +234,7 @@
 
 この結果で、AI がよく書く形（`flowchart TD` の向き、`A[Start] --> B` のようにノードと線を 1 行に書く形、id が `n1` でない形など）を GUI で開けるようにするかを、開発マスターが決める。だから B・C のときこそ、AI が書いた Mermaid の最初の 2 行を写してほしい（例：`flowchart TD` は、GUI が `TB` と書くので 1 行目で断られる）。
 
-Mermaid の行に `|` があれば `\|` と書く（`A -->|Yes| B` は `A -->\|Yes\| B`。そのままだと表の列が崩れる）。
+入口 (i) の結果（`check-part` の `problems`、開けなかったノートの中身）は、表には入れず、表の下に「入口 (i)：」として書く（コードのブロックにしてよい）。表の中で Mermaid の行に `|` があれば `\|` と書く（`A -->|Yes| B` は `A -->\|Yes\| B`。そのままだと表の列が崩れる）。
 
 | 日付 | AI（Claude・ChatGPT） | 図の種類 | 結果（A：GUI で開けた・B：Preview only・C：貼る画面で止まった） | B・C のとき：出た理由（1 行目だけでよい） | AI が書いた Mermaid の最初の 2 行（頭の行と最初のノードの行。例：`flowchart TD` と `A[Start] --> B[Enter password]`） | メモ |
 | --- | --- | --- | --- | --- | --- | --- |
