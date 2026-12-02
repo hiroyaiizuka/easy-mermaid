@@ -30,6 +30,12 @@ export const ASK_TIMEOUT_MS = 120_000;
 /** SIGTERM を送ってから SIGKILL を送るまで。 */
 export const KILL_GRACE_MS = 2_000;
 
+/**
+ * 子プロセスが終わってから、出力の口が閉じるのを待つ長さ。シェルの設定ファイルが裏で起こした物が口を握ったままだと
+ * 'close' が来ないので、ここまで待ったら、それまでに読めた出力で答える。
+ */
+export const OUTPUT_DRAIN_MS = 500;
+
 /** claude の場所をログインシェルに聞くのを諦めるまで。 */
 export const SHELL_LOOKUP_TIMEOUT_MS = 3_000;
 
@@ -51,17 +57,25 @@ export interface ShellLookup {
 }
 
 /**
- * `SHELL_LOOKUP_SCRIPT` の出力を読む。最後の行が PATH、その上が空行、さらに上が `command -v claude` の答え。
- * それより上（シェルの起動メッセージ）は見ない。claude が無いときや、エイリアス（`alias claude=…`）のときは、絶対パスでないので null。
+ * `SHELL_LOOKUP_SCRIPT` の出力を読む。最後の 2 行（空行と PATH）と、その上の `command -v claude` の答えを使う。
+ * それより上（シェルの起動メッセージ）は見ない。PATH の後ろにログアウトのときの出力が付いても読めるよう、下から「空行の次の、PATH らしい行」を探す。
+ * claude が無いときや、エイリアス（`alias claude=…`）のときは、絶対パスでないので null。
  */
 export function readShellLookup(stdout: string): ShellLookup {
-	const lines = stdout.replace(/\r\n/g, '\n').split('\n');
-	if (lines[lines.length - 1] === '') lines.pop();
-	const path = lines.pop()?.trim() ?? '';
-	const separator = lines.pop();
-	if (path === '' || separator === undefined || separator.trim() !== '') return { claude: null, path: null };
-	const claude = lines.pop()?.trim() ?? '';
-	return { claude: claude.startsWith('/') ? claude : null, path };
+	const lines = stdout.replace(/\r\n/g, '\n').split('\n').map((line) => line.trim());
+	for (let i = lines.length - 1; i >= 1; i--) {
+		const path = lines[i] ?? '';
+		if (lines[i - 1] !== '' || !looksLikePath(path)) continue;
+		const claude = i >= 2 ? lines[i - 2] ?? '' : '';
+		return { claude: claude.startsWith('/') ? claude : null, path };
+	}
+	return { claude: null, path: null };
+}
+
+/** `/usr/bin:/bin` のような、絶対パスのフォルダを `:` でつないだ行か。 */
+function looksLikePath(line: string): boolean {
+	const folders = line.split(':').filter((folder) => folder !== '');
+	return folders.length > 0 && folders.every((folder) => folder.startsWith('/'));
 }
 
 /** 自動で探すとき、ログインシェルの次に見る場所（この順）。 */
@@ -157,7 +171,7 @@ export function answeredNotice(durationMs: number, costUsd: number | null): stri
 export interface ChildLike {
 	readonly stdout: { on(event: 'data', listener: (chunk: unknown) => void): unknown } | null;
 	readonly stderr: { on(event: 'data', listener: (chunk: unknown) => void): unknown } | null;
-	on(event: 'close', listener: (code: number | null) => void): unknown;
+	on(event: 'exit' | 'close', listener: (code: number | null) => void): unknown;
 	on(event: 'error', listener: (error: Error) => void): unknown;
 	kill(signal: 'SIGTERM' | 'SIGKILL'): unknown;
 }
@@ -185,11 +199,13 @@ export interface Supervised {
  * 子プロセスを見張る：出力を集め、`timeoutMs` で止め、`stop()` でも止める。
  * 止めるときは SIGTERM を送り、`KILL_GRACE_MS` 後にまだ終わっていなければ SIGKILL を送る。
  * 時間切れ・キャンセルは、子プロセスが本当に終わるのを待たずに答える（後片付けは呼ぶ側が `exit` を待つ）。
+ * 出力はバイトのまま UTF-8 として続けて読む（読みの境目で割れた文字を壊さない）。
  */
 export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): Supervised & { readonly exit: Promise<void> } {
 	let settled = false;
 	let exited = false;
 	let killTimer: number | null = null;
+	let drainTimer: number | null = null;
 	let resolveDone!: (outcome: ChildOutcome) => void;
 	let resolveExit!: () => void;
 	const done = new Promise<ChildOutcome>((resolve) => {
@@ -198,17 +214,19 @@ export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): 
 	const exit = new Promise<void>((resolve) => {
 		resolveExit = resolve;
 	});
-	const stdout: string[] = [];
-	const stderr: string[] = [];
-	child.stdout?.on('data', (chunk) => stdout.push(String(chunk)));
-	child.stderr?.on('data', (chunk) => stderr.push(String(chunk)));
+	const stdout = collector();
+	const stderr = collector();
+	child.stdout?.on('data', stdout.add);
+	child.stderr?.on('data', stderr.add);
 
 	const finish = (outcome: ChildOutcome) => {
 		if (settled) return;
 		settled = true;
 		timers.clearTimeout(timeout);
+		if (drainTimer !== null) timers.clearTimeout(drainTimer);
 		resolveDone(outcome);
 	};
+	const finishExited = (code: number | null) => finish({ kind: 'exited', code, stdout: stdout.text(), stderr: stderr.text() });
 	const markExited = () => {
 		if (exited) return;
 		exited = true;
@@ -226,8 +244,12 @@ export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): 
 	};
 
 	const timeout = timers.setTimeout(() => terminate({ kind: 'timedOut' }), timeoutMs);
+	child.on('exit', (code) => {
+		markExited();
+		if (!settled && drainTimer === null) drainTimer = timers.setTimeout(() => finishExited(code), OUTPUT_DRAIN_MS);
+	});
 	child.on('close', (code) => {
-		finish({ kind: 'exited', code, stdout: stdout.join(''), stderr: stderr.join('') });
+		finishExited(code);
 		markExited();
 	});
 	child.on('error', (error) => {
@@ -235,4 +257,16 @@ export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): 
 		markExited();
 	});
 	return { done, exit, stop: () => terminate({ kind: 'cancelled' }) };
+}
+
+/** 出力の塊を集める。文字列はそのまま、バイト（Buffer）は UTF-8 として続けて読む。 */
+function collector(): { add: (chunk: unknown) => void; text: () => string } {
+	const decoder = new TextDecoder();
+	let text = '';
+	return {
+		add: (chunk) => {
+			text += chunk instanceof Uint8Array ? decoder.decode(chunk, { stream: true }) : String(chunk);
+		},
+		text: () => text + decoder.decode(),
+	};
 }

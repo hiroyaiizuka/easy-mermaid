@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { aiPrompt, PROMPT_REQUEST } from '../src/core/ai-prompt';
 import {
+	OUTPUT_DRAIN_MS,
 	answeredNotice, ASK_TIMEOUT_MS, askPrompt, childEnv, type ChildLike, childPath, CLAUDE_CODE_ARGS, claudeCandidates, folderOf, KILL_GRACE_MS, readClaudeOutput,
 	readShellLookup, readWhere, SHELL_LOOKUP_SCRIPT, SHELL_LOOKUP_TIMEOUT_MS, stderrTail, supervise, type Timers,
 } from '../src/core/claude-code';
@@ -67,6 +68,12 @@ describe('readShellLookup', () => {
 		expect(readShellLookup('')).toEqual({ claude: null, path: null });
 		expect(readShellLookup('Welcome!\n')).toEqual({ claude: null, path: null });
 		expect(readShellLookup('/opt/homebrew/bin/claude\n')).toEqual({ claude: null, path: null });
+	});
+
+	it('reads past what the shell prints when it logs out', () => {
+		expect(readShellLookup('/a/claude\n\n/a:/usr/bin\nBye!\n')).toEqual({ claude: '/a/claude', path: '/a:/usr/bin' });
+		expect(readShellLookup('\n/usr/bin\n\u001b[H\u001b[2J')).toEqual({ claude: null, path: '/usr/bin' });
+		expect(readShellLookup('/a/claude\n\n/a:/usr/bin\n\nSee you\n')).toEqual({ claude: '/a/claude', path: '/a:/usr/bin' });
 	});
 
 	it('reads Windows line ends', () => {
@@ -174,7 +181,7 @@ class FakeChild implements ChildLike {
 
 	constructor(private readonly exitOn: readonly string[] = ['SIGTERM', 'SIGKILL']) {}
 
-	on(event: 'close' | 'error', listener: ((code: number | null) => void) | ((error: Error) => void)): void {
+	on(event: 'exit' | 'close' | 'error', listener: ((code: number | null) => void) | ((error: Error) => void)): void {
 		(this.listeners[event] ??= []).push(listener);
 	}
 
@@ -183,13 +190,20 @@ class FakeChild implements ChildLike {
 		if (this.exitOn.includes(signal)) this.close(null);
 	}
 
-	write(out: string, err = ''): void {
+	write(out: string | Uint8Array, err = ''): void {
 		this.out.forEach((listener) => listener(out));
 		if (err) this.err.forEach((listener) => listener(err));
 	}
 
+	/** 終わり、出力の口も閉じる（ふつうの終わり方）。 */
 	close(code: number | null): void {
+		this.exitOnly(code);
 		(this.listeners.close ?? []).forEach((listener) => (listener as (code: number | null) => void)(code));
+	}
+
+	/** 終わったが、出力の口はほかの物が握ったまま（'close' が来ない）。 */
+	exitOnly(code: number | null): void {
+		(this.listeners.exit ?? []).forEach((listener) => (listener as (code: number | null) => void)(code));
 	}
 
 	fail(message: string): void {
@@ -311,5 +325,35 @@ describe('supervise', () => {
 		await run.exit;
 		clock.advance(ASK_TIMEOUT_MS);
 		expect(child.signals).toEqual([]);
+	});
+
+	it('keeps a character whole when it is split between two reads', async () => {
+		const child = new FakeChild();
+		const run = supervise(child, timers, ASK_TIMEOUT_MS);
+		const bytes = new TextEncoder().encode('{"result":"ノード"}');
+		// 「ノ」の 3 バイトの途中で切る。
+		child.write(bytes.slice(0, 12));
+		child.write(bytes.slice(12));
+		child.close(0);
+		await expect(run.done).resolves.toMatchObject({ stdout: '{"result":"ノード"}' });
+	});
+
+	it('answers with what it read when the process ended but something else holds its output open', async () => {
+		const child = new FakeChild();
+		const run = supervise(child, timers, ASK_TIMEOUT_MS);
+		child.write('/a/claude\n\n/a:/usr/bin\n');
+		child.exitOnly(0);
+		await run.exit;
+		clock.advance(OUTPUT_DRAIN_MS - 1);
+		let answered = false;
+		void run.done.then(() => {
+			answered = true;
+		});
+		await Promise.resolve();
+		expect(answered).toBe(false);
+		clock.advance(1);
+		await expect(run.done).resolves.toEqual({ kind: 'exited', code: 0, stdout: '/a/claude\n\n/a:/usr/bin\n', stderr: '' });
+		clock.advance(ASK_TIMEOUT_MS);
+		expect(child.signals, 'it already ended, so nothing is killed').toEqual([]);
 	});
 });
