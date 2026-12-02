@@ -14,6 +14,7 @@ import { PLUGIN_ID, REPO_ROOT } from "../obsidian/paths"
 const LIBRARY = `${PLUGIN_ID}:insert-from-library`
 const EDIT = `${PLUGIN_ID}:edit-block`
 const HOST = "Host.md"
+const EMBEDS = "Embeds.md"
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 const TYPE_OF: Record<string, string> = { flowchart: "flowchart", graph: "flowchart", sequenceDiagram: "sequence", stateDiagram: "state", "stateDiagram-v2": "state", mindmap: "mindmap" }
 
@@ -59,15 +60,22 @@ async function run(page: Page, command: string): Promise<void> {
 
 const readVault = (vaultDir: string, file: string) => fs.readFileSync(path.join(vaultDir, file), "utf8")
 
-/** Embeds one part in the host note, and waits until reading view draws that part's diagram. */
+/**
+ * Embeds one part in a note of its own (not the host, whose editor may hold an embed the library put in),
+ * and waits until reading view draws that part's diagram.
+ */
 async function expectDrawnInEmbed(page: Page, name: string, type: string): Promise<void> {
   await page.evaluate(
     async ({ file, body }) => {
-      const { vault } = window.app
-      await vault.modify(vault.getAbstractFileByPath(file), body)
-      await window.e2eLeaf?.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
+      const { app } = window
+      const existing = app.vault.getAbstractFileByPath(file)
+      if (existing) await app.vault.modify(existing, body)
+      else await app.vault.create(file, body)
+      const leaf = app.workspace.getLeaf("tab")
+      await leaf.setViewState({ type: "markdown", state: { file, mode: "preview" }, active: true })
+      window.e2eLeaf = leaf
     },
-    { file: HOST, body: `![[${name}]]\n` },
+    { file: EMBEDS, body: `![[${name}]]\n` },
   )
   // Scope to this part's embed, so a diagram left from the previous part does not count.
   const embed = `.markdown-reading-view .internal-embed[src="${name}"]`
