@@ -30,12 +30,6 @@ interface Located {
 	path: string;
 }
 
-/**
- * テストだけが答えを待つ長さを縮めるための環境変数（ミリ秒）。正の整数でなければ無視し、既定の 120 秒のまま。
- * 実機 E2E は Obsidian の中の `process.env` に書く（利用者の設定にはしない）。
- */
-const TIMEOUT_OVERRIDE_ENV = 'EASY_MERMAID_ASK_TIMEOUT_MS';
-
 const windowTimers: Timers = {
 	setTimeout: (callback, ms) => window.setTimeout(callback, ms),
 	clearTimeout: (id) => window.clearTimeout(id),
@@ -55,6 +49,11 @@ export class ClaudeCode {
 	/** 自動で見つけた claude と PATH。設定を変えたら捨てる（`forget`）。 */
 	private found: Located | null = null;
 	private running: AskRun | null = null;
+	/**
+	 * 答えを待つ長さ。設定にしない（120 秒）。実機 E2E だけが、プラグインの中のこの値を書き換えて縮める
+	 * （環境変数などの外からは変えられない）。
+	 */
+	askTimeoutMs = ASK_TIMEOUT_MS;
 
 	/** `claudeCodePath` は今の設定「Claude Code path」を返す（空なら自動で探す）。 */
 	constructor(private readonly claudeCodePath: () => string) {}
@@ -114,7 +113,7 @@ export class ClaudeCode {
 				detached: node.process.platform !== 'win32',
 				windowsHide: true,
 			});
-			const timeoutMs = askTimeoutMs(node);
+			const timeoutMs = this.askTimeoutMs;
 			const supervised = supervise(groupKill(node, child), windowTimers, timeoutMs);
 			watch(supervised);
 			// claude が標準入力を読まずに終わっても、書き込みの失敗で落ちないようにする（答えは終わりの番号と出力で見る）。
@@ -123,13 +122,14 @@ export class ClaudeCode {
 			onAsking();
 			const outcome = await supervised.done;
 			if (outcome.kind === 'cancelled' || outcome.kind === 'timedOut') {
-				// 一時フォルダは、子プロセスが本当に終わってから消す（SIGKILL の後でも終わらなければ、待つのをやめて消す）。
+				// 一時フォルダは、組ごとの SIGKILL（SIGTERM の 2 秒後）が済んでから消す（claude が起こした物がまだ中にいるかもしれない）。
 				removeLater = true;
-				void Promise.race([supervised.exit, sleep(KILL_GRACE_MS + 1_000)]).then(() => removeFolder(node, dir));
+				void sleep(KILL_GRACE_MS + 1_000).then(() => removeFolder(node, dir));
 			}
-			// 見つけた後に claude が動いた・消えた（入れ直しなど）かもしれないので、起こせなければ次は探し直す。
-			if (outcome.kind === 'failed') this.forget();
-			return askOutcome(outcome, timeoutMs);
+			const result = askOutcome(outcome, timeoutMs);
+			// 失敗したら、次は探し直す（見つけた後に claude が動いた・消えた、覚えた PATH で node が見つからない、など）。
+			if (result.kind === 'failed') this.forget();
+			return result;
 		} finally {
 			if (!removeLater) removeFolder(node, dir);
 		}
@@ -147,7 +147,7 @@ export class ClaudeCode {
 		const home = env.HOME || node.os.homedir();
 		const candidates = claudeCandidates(home);
 		const candidateFolders = candidates.map(folderOf);
-		const setting = this.claudeCodePath().trim();
+		const setting = expandHome(this.claudeCodePath().trim(), home);
 		if (setting !== '') {
 			if (!runnable(node, setting)) return { kind: 'notFound', reason: claudePathUnusable(setting) };
 			return { claude: setting, path: childPath(null, [folderOf(setting), ...candidateFolders], obsidianPath, delimiter) };
@@ -168,7 +168,8 @@ export class ClaudeCode {
 		claude ??= candidates.find((file) => runnable(node, file)) ?? null;
 		if (claude === null || !runnable(node, claude)) return { kind: 'notFound', reason: CLAUDE_NOT_FOUND };
 		const found = { claude, path: childPath(shell.path, [folderOf(claude), ...candidateFolders], obsidianPath, delimiter) };
-		if (!stopped()) this.found = found;
+		// 止めたときと、ログインシェルが答えなかった（時間切れ）ときは覚えない（次の Ask でもう一度聞く）。
+		if (!stopped() && (shell.path !== null || platform === 'win32')) this.found = found;
 		return found;
 	}
 
@@ -208,12 +209,6 @@ function askOutcome(outcome: ChildOutcome, timeoutMs: number): AskOutcome {
 				: { kind: 'failed', reason: answer.reason };
 		}
 	}
-}
-
-/** 答えを待つ長さ。テストの環境変数があればそれ（正の整数のときだけ）。 */
-function askTimeoutMs(node: NodeApis): number {
-	const override = Number(node.process.env[TIMEOUT_OVERRIDE_ENV]);
-	return Number.isInteger(override) && override > 0 ? override : ASK_TIMEOUT_MS;
 }
 
 /** ファイルがあり、実行できるか。 */
@@ -256,6 +251,7 @@ function removeFolder(node: NodeApis, dir: string): void {
 	}
 }
 
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => window.setTimeout(resolve, ms));
+/** 設定のパスの頭の `~/` を、ホームのフォルダにする。 */
+function expandHome(file: string, home: string): string {
+	return file === '~' || file.startsWith('~/') ? `${home}${file.slice(1)}` : file;
 }

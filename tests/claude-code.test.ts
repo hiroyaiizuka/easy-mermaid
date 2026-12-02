@@ -76,6 +76,10 @@ describe('readShellLookup', () => {
 		expect(readShellLookup('/a/claude\n\n/a:/usr/bin\n\nSee you\n')).toEqual({ claude: '/a/claude', path: '/a:/usr/bin' });
 	});
 
+	it('keeps a PATH with a relative folder in it', () => {
+		expect(readShellLookup('/n/claude\n\nnode_modules/.bin:~/bin:/n:/usr/bin\n')).toEqual({ claude: '/n/claude', path: 'node_modules/.bin:~/bin:/n:/usr/bin' });
+	});
+
 	it('reads Windows line ends', () => {
 		expect(readShellLookup('/a/claude\r\n\r\n/a:/b\r\n')).toEqual({ claude: '/a/claude', path: '/a:/b' });
 	});
@@ -94,8 +98,9 @@ describe('claudeCandidates', () => {
 });
 
 describe('readWhere', () => {
-	it('takes the first path `where claude` prints', () => {
-		expect(readWhere('C:\\Users\\me\\AppData\\Roaming\\npm\\claude\r\nC:\\Users\\me\\AppData\\Roaming\\npm\\claude.cmd\r\n')).toBe('C:\\Users\\me\\AppData\\Roaming\\npm\\claude');
+	it('takes the .exe `where claude` prints, or else the first path', () => {
+		expect(readWhere('C:\\npm\\claude\r\nC:\\npm\\claude.cmd\r\nC:\\Users\\me\\.local\\bin\\claude.exe\r\n')).toBe('C:\\Users\\me\\.local\\bin\\claude.exe');
+		expect(readWhere('C:\\npm\\claude\r\nC:\\npm\\claude.cmd\r\n')).toBe('C:\\npm\\claude');
 		expect(readWhere('')).toBeNull();
 	});
 });
@@ -299,13 +304,15 @@ describe('supervise', () => {
 		expect(child.signals).toEqual(['SIGTERM', 'SIGKILL']);
 	});
 
-	it('does not send SIGKILL when SIGTERM ended it', async () => {
+	it('still sends SIGKILL to the group 2 s after SIGTERM ended the child, for what it started', async () => {
 		const child = new FakeChild();
 		const run = supervise(child, timers, ASK_TIMEOUT_MS);
 		run.stop();
 		await run.exit;
-		clock.advance(KILL_GRACE_MS * 2);
+		clock.advance(KILL_GRACE_MS - 1);
 		expect(child.signals).toEqual(['SIGTERM']);
+		clock.advance(1);
+		expect(child.signals).toEqual(['SIGTERM', 'SIGKILL']);
 	});
 
 	it('does nothing when stopped after it ended', async () => {
