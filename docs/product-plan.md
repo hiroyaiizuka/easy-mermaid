@@ -116,7 +116,7 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
   - 直す：このプラグインが GUI で作った ```mermaid ブロックを、GUI のモーダルで開き直して直せる（既存ブロックの GUI 編集。このプラグインが作ったブロックだけ。2026-11-29 の開発マスター決定）。
   - 貯めて使い回す：ノートの中の ```mermaid ブロックを、別ノート（部品ノート）に切り出し、元の場所は部品ノートへの埋め込みに置き換える。部品ノートの一覧から、カーソル位置に埋め込みを挿入できる。
 - **0.2.0（2026-12-02 に出した）**：Canvas と Excalidraw への移植（PR #21・#22）。図の種類と記法を増やす物は 0.2.0 に入らず、「マイルストーン」の「0.3.0 の候補」に回した。2026-11-29 の開発マスター決定：Canvas → Excalidraw の順。Excalidraw は後回しから 0.2.0 に入れた（2026-11-29 の開発マスター決定）。
-- **0.3.0**：AI に図を作らせる（AI ファースト）。後回しから移した（2026-12-02 のオーナーの答え「0.3.0 は AI に図を作らせるから始める」）。入れるのは (c) エージェントファーストと (b) クリップボードの往復。(a) API を直接呼ぶ物は入れない（2026-12-02 のオーナーの答え）。中身は下の「0.3.0：AI に図を作らせる」。下の「0.3.0 の候補」の表（図の種類と記法）を 0.3.0 に入れるかは、それぞれのチケットで決める。
+- **0.3.0**：AI に図を作らせる（AI ファースト）。後回しから移した（2026-12-02 のオーナーの答え「0.3.0 は AI に図を作らせるから始める」）。入れるのは (c) エージェントファーストと (b) クリップボードの往復と、ボタン 1 つで作らせる入口 (iii)「Ask Claude Code for a diagram」（2026-12-02 のオーナーの答え。形は手元の Claude Code（`claude -p`）を子プロセスで呼ぶ物で、設定の明示の opt-in の時だけ出る）。(a) API を直接呼ぶ物は入れない（2026-12-02 のオーナーの答え。(iii) も AI の API は呼ばない）。中身は下の「0.3.0：AI に図を作らせる」。下の「0.3.0 の候補」の表（図の種類と記法）を 0.3.0 に入れるかは、それぞれのチケットで決める。
 - **後回し（時期未定）**：図の一部の切り取り。
 
 MVP に「書く」と「貯めて使い回す」の両方を入れるのは、差別化が「貯めて使い回す」にあり、書くだけでは obsidian-mermaid-gui と同じになるから。
@@ -129,6 +129,7 @@ AI の関わり方は 3 つの案で考えた。
 | --- | --- | --- |
 | (c) エージェントファースト | Claude Code などのエージェントが、GUI が読める形で部品ノートを書く。プラグインは部品一覧と GUI でそのまま扱う。プラグインは通信しない | 入る（芯。決定） |
 | (b) クリップボードの往復 | コマンド「Copy AI prompt」（ID `copy-ai-prompt`）が依頼文を clipboard に置き、「Paste diagram from AI」（ID `paste-from-ai`）が AI の答えを受け口に通してモーダルで開く。プラグインは通信しない | 入る（2026-12-02 のオーナーの答え）。ID と表示名はオーナーが決めた（出したら変えられない） |
+| (iii) 手元の Claude Code に頼む | コマンド「Ask Claude Code for a diagram」（ID `ask-claude-code`）が、利用者の手元の Claude Code（`claude -p`）を子プロセスで呼び、答えを (b) と同じ受け口に通してモーダルで開く。プラグイン自身は通信しない（依頼文を Anthropic に送るのは Claude Code で、利用者の Claude の契約を使う）。設定 `useClaudeCode`（既定 off）の明示の opt-in と、デスクトップアプリの時だけ出る | 入る（2026-12-02 のオーナーの答えと開発マスター決定）。ID・表示名・設定キーは決めた（出したら変えられない） |
 | (a) API を直接呼ぶ | プラグインから AI の API を呼ぶ。鍵の設定と、通信の明示の opt-in が要る | 入れない（2026-12-02 のオーナーの答え）。0.4.0 以降に、鍵の置き場と通信の明示の opt-in の設計から始める |
 
 **(c) で決まったこと**
@@ -151,6 +152,16 @@ AI の関わり方は 3 つの案で考えた。
 - GUI で読めない図（Mermaid としては描けるが GUI の形でない）は Preview only：描画を見せ、挿入と部品化はできるが GUI では直せない。印（文）を出す。
 - 依頼文には、説明書（SKILL.md）の要点と、今の種類の見本を入れる。依頼文は図の種類の定義から組む（説明書と同じ事実から作る）。
 - Insert のモーダルの中に「Copy AI prompt」のボタンは足さない（後から足せる）。
+
+**(iii) で決まったこと**（2026-12-02 のオーナーの答えと開発マスター決定）
+
+- 形：プラグインから手元の Claude Code（`claude -p`）を子プロセスで呼ぶ。AI の API を直接呼ぶ形は作らない（(a) は 0.4.0 以降）。依存は足さない（Agent SDK は使わない）。
+- 入口は新しいコマンド「Ask Claude Code for a diagram」（ID `ask-claude-code`）。Insert のモーダルの中のボタンは作らない。
+- 設定キーは 2 つ：`useClaudeCode`（boolean、既定 false。on の時だけコマンドを登録する＝明示の opt-in）、`claudeCodePath`（string、既定 ""。空なら自動で探す）。宣言型の設定で足す。
+- `isDesktopOnly` は false のまま。Node を触るのは `src/claude-code.ts` の 1 つだけで、デスクトップアプリの時だけ読み込む。モバイルではコマンドを登録しない（設定が on でも）。
+- 時間切れは 120 秒の固定（設定にしない）。claude の場所をログインシェルに聞くのは 3 秒で諦める。
+- 依頼文は Copy AI prompt と同じ `src/core/ai-prompt.ts` の出力に、利用者が書いた言葉を続けた物。答えは Paste と同じ受け口（`readAnswer` → `receiveDiagram`）に通し、読めたらいつもの Insert のモーダル、読めなければ Preview only（Paste と同じ画面）。ノートに直接は入れない（守る約束 1）。
+- Claude Code の hooks を動かさない：`--setting-sources ""`（利用者・プロジェクトの設定を読まない）と `--settings {"disableAllHooks":true}` の二重にする。`--setting-sources` を `user` にしない（利用者の hooks が `-p` でも動き、記録を書きに行ったり止まったりする恐れがある）。`--bare` は使わない（hooks は切れるが、OAuth と keychain を読まなくなり、サブスクの認証が通らない。2.1.316 の `--help`）。
 
 **守る約束（3 つ）**
 
@@ -277,7 +288,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 ## 受入条件（0.3.0）
 
-(c) エージェントファーストと (b) クリップボードの往復の分を書く（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(a) は 0.3.0 に入れない。(c) はコマンドを足さない。(b) はコマンドを 2 つ足すので、smoke の `COMMAND_IDS` に `copy-ai-prompt`・`paste-from-ai` を足す。
+(c) エージェントファーストと (b) クリップボードの往復の分を書く（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(a) は 0.3.0 に入れない。(c) はコマンドを足さない。(b) はコマンドを 2 つ足すので、smoke の `COMMAND_IDS` に `copy-ai-prompt`・`paste-from-ai` を足す。(iii) はコマンドを 1 つ足すが、設定 `useClaudeCode`（既定 off）の時だけ登録するので、smoke の `COMMAND_IDS`（既定の設定で見る）には足さず、`e2e/specs/ask-claude-code.spec.ts` が off で無く on で出ることを確かめる。
 
 - **スキル `skills/easy-mermaid/SKILL.md`**（リポジトリに同梱。Release には付けない）。エージェントが読めば、GUI で開ける部品ノートを書けるだけの物を書く。
   1. 準備：検証コマンドはこのリポジトリの clone から動かす（スキルのフォルダだけを写しても動かない）。要る準備（clone と、`check-part` を動かすのに要る物）を頭に書く。clone は、利用者が入れているプラグインの版（Vault の `<設定フォルダ>/plugins/easy-mermaid/manifest.json` の `version`）と同じタグにそろえる（main の判定は、入っている版の GUI と違うことがある）。スキルと検証コマンドがあるのは 0.3.0 以上のタグで、入っている版がそれより古ければ、利用者にプラグインの更新を頼む。main の `manifest.json` は出すまで前の版のままなので、版の見比べで捕まえられるのはタグでの食い違いだけ。main の clone では使わない。`check-part` は Vault を受けたら、入っている版と自分の版が違うことを知らせる。
@@ -325,6 +336,19 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
   6. AI の答えは必ずモーダルを経てノートに入る（守る約束 1）。貼った文をノートに直接入れる道は無い。Cancel・Esc・× で閉じるとノートは変わらない。開いている間にノートが変わっても、開いたときのカーソルの位置を写して入れる（Insert のモーダルと同じ。Open in GUI も、写した位置から Insert のモーダルを開く。写せなくなっていたら開かずに知らせる）。
 - **(b) で共通**：通信しない。依存を足さない。新しい設定キーを足さない。clipboard を読み書きするのは、この 2 つのコマンドだけ。`npm run review:obsidian` を通し、clipboard を使う所と理由を PR 本文に書く。README のコマンドの表に 2 行と、「AI で作る」の節に Obsidian の中でのコピー → 貼り戻しの手順を書く。
 - **(b) の検証の仕方**（実機 E2E `e2e/specs/ai-paste.spec.ts`）：Copy AI prompt で clipboard に依頼文が入る（Electron の clipboard で読む）。clipboard に書けないようにすると、逃げ道のモーダルの欄に同じ依頼文が入る。Paste に GUI の形の Mermaid（説明文と ```mermaid フェンス付き）を貼って Open in GUI → Insert のモーダルに図が出て、Insert でノートに入り、Edit で開き直せる。JSON を貼っても同じ。GUI の形でない Mermaid を貼ると Preview only の印と理由と描画が出て、Insert でノートにそのまま入り、Edit は今の Notice。Save as part で部品ノートができ、埋め込みが入る。空では押せない。clipboard の文字が欄に入っている。読めた場合の Insert のモーダルと Preview only の画面を 1280×800 で `e2e-results/screenshots/ai-paste-01…` に撮る（CI の `e2e-results` の artifact に上がる）。
+- **Ask Claude Code for a diagram**（ID `ask-claude-code`。入口 (iii)。ID・表示名・設定キーは 2026-12-02 にオーナーと開発マスターが決めた。出したら変えない）
+  1. 設定：設定タブに「Use local Claude Code」（トグル。キー `useClaudeCode`、既定 off）と「Claude Code path」（文字の欄。キー `claudeCodePath`、既定は空）が出る。トグルの説明は開示の文「Runs your local Claude Code (claude -p). The plugin itself makes no network calls; Claude Code sends the prompt and your request to Anthropic and uses your own Claude plan. Nothing from your vault is sent.」。パス欄の説明は、空なら自動で探すこと（「Leave empty to find it automatically.」の意味の文）。
+  2. 登録：`useClaudeCode` が on で、デスクトップアプリ（`Platform.isDesktopApp`）の時だけコマンドを登録する（ノートをエディタで開いているときに出る）。off なら出ない。設定を切り替えると、再読み込みなしで出たり消えたりする。モバイルでは on でも出ない。
+  3. 実行すると、モーダル（題 Ask Claude Code for a diagram）が開く：図の種類（4 種。既定は最初の Flowchart）、依頼の欄（textarea）、「Cancel」「Ask」。欄が空か空白だけのとき「Ask」は押せない。向きは設定「Default direction」（Copy AI prompt と同じ読み方）。ノートは変わらない。
+  4. 「Ask」を押すと、同じモーダルの中に「Asking Claude Code… N s」（経過秒。1 秒ごとに増える）と「Cancel」が出て、種類と依頼の欄は変えられない。走っている間に 2 つ目は走らない（同時に 1 件だけ）。
+  5. 呼び方：`claude` を shell を介さずに子プロセスで起動する。引数はこの順で `-p --output-format json --tools "" --strict-mcp-config --permission-prompts none --no-session-persistence --setting-sources "" --settings {"disableAllHooks":true}`（`""` は空の 1 引数。`--settings` の値は JSON の文字列を 1 引数）。依頼文（Copy AI prompt の依頼文の最後の行「Describe the diagram you want: 」に、利用者の言葉を続けた物）は標準入力に書いて閉じる。作業フォルダは空の一時フォルダ（`<一時フォルダ>/easy-mermaid-XXXXXX`）で、終わったら（失敗・時間切れ・キャンセルでも）消す。環境変数は `HOME`・`PATH`・`LANG`・`TMPDIR`・`USER` だけを渡す（Obsidian の物を丸ごと渡さない）。
+  6. claude の探し方：設定「Claude Code path」が空でなければ、それを使う（無い・実行できなければ、理由を出して止まる）。空なら (1) ログインシェル（`$SHELL`。無ければ `/bin/zsh`）に `-lic 'command -v claude; printf "\n%s\n" "$PATH"'` で 1 回聞く（3 秒で諦める。出力の最後の行を PATH、その上の空行のさらに上の行を claude の場所として読み、シェルの起動メッセージは無視する。claude が出なければ、もらった PATH のフォルダから探す）。(2) よくある場所を `~/.local/bin/claude`・`/opt/homebrew/bin/claude`・`/usr/local/bin/claude`・`~/.npm-global/bin/claude`・`~/.claude/local/claude` の順に見る（Windows は `where claude`。0.3.0 の手の確認は Mac だけなので、Windows は落ちないことだけ）。(3) どれも無ければ、Notice「Claude Code was not found. Install it (https://claude.com/claude-code) or set its path in Settings → Easy Mermaid → Claude Code path. Copy AI prompt still works without it.」。見つけた場所と PATH は、設定を変えるまで覚えておく。子プロセスの PATH は、(1) でもらった PATH があればそれ、無ければ claude のフォルダと (2) のフォルダを Obsidian の PATH の前に足した物（npm 版の起動スクリプトが node を見つけられるように）。
+  7. 答え：標準出力を JSON として読む。`is_error` が true・終わりの番号が 0 でない・JSON として読めない、のどれかなら失敗（下の 8）。成功なら `result` の文字列を Paste と同じ受け口（`readAnswer`）に通す。読めたら（`gui`）このモーダルを閉じて、いつもの Insert のモーダル（新規の挿入の形）をその図で開く。GUI の形でない Mermaid（`previewOnly`）なら、このモーダルの中が Paste と同じ Preview only の画面（印・理由・Mermaid code・描画と、Cancel／Save as part／Insert）に替わる。図が無い・JSON を断った（`invalid`）なら、失敗と同じに理由を出す。答えが来たら Notice「Claude Code answered in N s.」（`duration_ms` があればその秒。`total_cost_usd` があれば「 ($0.0123)」の形で添える）。
+  8. 失敗（`is_error`・終わりの番号・読めない JSON・起動できない・見つからない・時間切れ）：種類と依頼の欄を残したまま、理由（`is_error` の `result` の文か、標準エラーの末尾 1〜2 行）をモーダルに出し、「Copy prompt instead」を出す。押すと、送ろうとした依頼文（Copy AI prompt と同じ依頼文に利用者の言葉を続けた物）を clipboard に書き、Copy AI prompt と同じ Notice を出す（書けなければ Copy AI prompt と同じ逃げ道のモーダル）。もう一度「Ask」を押せる。clipboard に触るのはこのボタンだけ（(b) で共通の「clipboard を読み書きするのは、この 2 つのコマンドだけ」に、このボタンが加わる）。
+  9. 止める：時間切れ（120 秒。設定にしない）・Cancel（依頼の欄に戻る）・モーダルを閉じる（Esc・×）・プラグインの unload で、子プロセスに SIGTERM を送り、2 秒後にまだ居れば SIGKILL を送る。一時フォルダは消す。
+  10. ノートを変えるのは、Insert のモーダルの「Insert」と、Preview only の「Insert」「Save as part」だけ（守る約束 1）。入れる所は、Ask のモーダルを開いたときのカーソルの位置を写した物（Paste と同じ）。
+  11. 開示：README の「AI で作る」に 3 つ目の入口として、プラグイン自身は通信しない・Claude Code が Anthropic に依頼文と利用者の言葉を送る・利用者の Claude の契約の使用量を使う・Vault の中身は送らない・外部プログラム（Claude Code）を実行する、の 5 点と、設定の 2 つと、打つコマンド（引数）の 1 行を書く。コマンドの表に 1 行。`npm run review:obsidian` の capability の開示に `child_process` が出る（落ちる物ではない。PR 本文に出力を貼る）。
+- **(iii) の検証の仕方**：単体（引数の順と値、ログインシェルの出力の読み方（起動メッセージ混じり・空・時間切れ）、候補の場所の順、標準出力の JSON の読み方（`is_error`・壊れた JSON・空）、時間切れとキャンセルで偽の子プロセスに SIGTERM → SIGKILL が送られること）。実機 E2E（`e2e/specs/ask-claude-code.spec.ts`）は本物の `claude` を起動しない。偽の claude（`e2e/fixtures/fake-claude.mjs`。Node のスクリプト。引数に `-p`・`--tools`・`--setting-sources` があることを確かめ、標準入力の依頼文を読み、隣の印のファイルで答えを替える。通信しない）を `claudeCodePath` で名指しする。通す物：設定 off でコマンドが無い・on で出る・Ask → Insert のモーダルに図 → Insert でノートに入り Edit で開ける・Preview only の答え・失敗の文と「Copy prompt instead」・Cancel で子プロセスが終わる・時間切れ（テストでは環境変数で秒数を縮める。既定は 120 秒のまま）。待っている画面と図が出た直後を 1280×800 で `e2e-results/screenshots/ask-claude-01…` に撮る。本物の claude はオーナーの手の確認（`docs/harness.md` の「0.3.0 の確認」の入口 (iii)）でだけ動かす。
 - **Preview only**（GUI で開けない部品ノートの扱い。今の手書きブロックと同じ）
   - 部品フォルダに置いた GUI で開けない部品ノートも、部品一覧に出て、埋め込みでは Obsidian 標準（Pele）が描く。開き直そうとすると、ノートを変えずに「GUI では開けない」と知らせる（今の「Edit Mermaid block in GUI」の文）。プラグインは中身を書き換えない。
 - **出すとき**：README に、スキルと検証コマンドの取り方（GitHub のリポジトリから取る）と使い方を書く（README は出すときに直す）。
@@ -336,7 +360,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 | --- | --- | --- |
 | 0.1.0（`npm version` を打たずに 0.1.0 のまま出す。2026-11-29 の開発マスター決定。手順は `docs/harness.md` の「リリース手順」） | GUI で 4 種の図（フローチャート・シーケンス図・状態遷移図・マインドマップ）を作って挿入する（2 列のモーダル。入力欄の隣に図。幅 900px 未満では 1 列で図が上。低いウィンドウでのふるまいは「受入条件」の Insert の項と README の「分かっている制限」。PR #8・#14・#18・#19）。このプラグインが作ったブロックを GUI で開き直して直す。ブロックを部品ノートに切り出す。部品ノートの一覧から埋め込む。Obsidian 1.15.0 以上 | オーナーが部品ノートの保存形式を決めている（置き場と名前は 2026-11-28 の本人決定。普通の Markdown ノートにすることは、下の「オーナーに聞きたいこと」に残る）。部品ノートの埋め込みで Mermaid が描かれることを実機で確かめてある（PR #3。`e2e/specs/embed-render.spec.ts` が CI の実機 E2E で回る。CI の Obsidian は 1.15.1 に固定）。`npm run check` と実機 E2E が PASS。オーナーが `test-vault/` で確認手順（`docs/harness.md` の「0.1.0 の確認（10 分）」）を通した |
 | 0.2.0 | Canvas・Excalidraw への移植（PR #21・#22）。部品一覧で部品を選んだ後に Insert here／Send to canvas／Send to Excalidraw を選ぶ。変更の一覧は `CHANGELOG.md` | `npm run check` と実機 E2E が PASS。オーナーが `test-vault/` で 0.2.0 の確認手順を通した。Excalidraw の形の既定（`DEFAULT_EXCALIDRAW_PLACEMENT`）が決まった（Shapes。2026-12-02 のオーナーの決定）。0.2.0 は、オーナーが確認手順を通した記録が無いまま、オーナーの「出してよい」で出した（`docs/harness.md` の「0.2.0 のとき（記録）」） |
-| 0.3.0 | AI に図を作らせる（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(c) のスキル `skills/easy-mermaid/SKILL.md` と検証コマンド `scripts/check-part.mjs`、受け口の共通化（`src/core` の 1 つの関数）。(b) のコマンド「Copy AI prompt」「Paste diagram from AI」。(a) は入れない（0.4.0 以降に opt-in の設計から）。下の「0.3.0 の候補」の表を入れるかは、それぞれのチケットで決める | `npm run check` と実機 E2E が PASS。オーナーの手の確認（`test-vault/` の確認手順）を入れるかは、版上げの PR で決める（0.3.0 の中身は (c)+(b) に固まった） |
+| 0.3.0 | AI に図を作らせる（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(c) のスキル `skills/easy-mermaid/SKILL.md` と検証コマンド `scripts/check-part.mjs`、受け口の共通化（`src/core` の 1 つの関数）。(b) のコマンド「Copy AI prompt」「Paste diagram from AI」。入口 (iii) のコマンド「Ask Claude Code for a diagram」（設定で opt-in。手元の Claude Code を子プロセスで呼ぶ）。(a) は入れない（0.4.0 以降に opt-in の設計から）。下の「0.3.0 の候補」の表を入れるかは、それぞれのチケットで決める | `npm run check` と実機 E2E が PASS。オーナーの手の確認（`test-vault/` の確認手順）を入れるかは、版上げの PR で決める（0.3.0 の中身は (c)+(b)+(iii) に固まった） |
 | 後回し | 図の一部の切り取り | 着手する前に範囲を決め直す |
 
 0.3.0 の候補（2026-11-29 に開発マスターが 0.2.0 に並べた候補のうち、0.2.0 に入らなかった物。0.2.0 に入ったのは移植（Canvas は PR #21、Excalidraw は PR #22）だけ。入れるかと順番は、それぞれのチケットで決める。記法の細部は「Pele に広げる余地を残す設計」の候補の一覧。そこにあって下の表に無い物（`autonumber`・fork／join・状態遷移図の `note`・マインドマップのクラスと Markdown 文字列）は、入れる版をまだ決めていない）：
@@ -357,6 +381,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 - 部品を独自形式のファイルや隠しデータベースに閉じ込めない。部品は普通の Markdown ノート。
 - Vault の外に書き込まない（今の範囲に、Vault の外へ書く機能は無い）。
 - クラウドや AI サービスに頼る機能を既定で入れない（入れるときは明示の opt-in）。
+- AI の API を直接呼ばない（0.4.0 以降に、鍵の置き場と通信の明示の opt-in の設計から始める。2026-12-02）。(iii) は利用者の手元の Claude Code を呼ぶだけで、AI の API も Agent SDK も使わない。Claude Code を、このプラグインから入れたり取りに行ったりしない（無ければ知らせて止まるだけ）。
 - obsidian-mermaid-gui と同じ「全図種の GUI 編集」を MVP で追いかけない。
 - 手書きの Mermaid の全文解析は 0.1.0 ではしない（GUI で開き直せるのは、このプラグインが作ったブロックだけ）。
 - Canvas で直した物を部品に戻す逆向きは 0.2.0 ではしない（2026-11-29 の開発マスター決定）。
