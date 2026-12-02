@@ -9,8 +9,8 @@ import { COPY_NOTICE } from './notices';
 export type ExcalidrawPlacement = 'shapes' | 'embed';
 
 /**
- * 形を選ぶ一覧で先頭に出す物（2026-11-29 の開発マスター決定で仮に図形。オーナーの答え待ち）。
- * 埋め込みに変えるときは、この 1 つと受入条件 2 の期待値を直す。
+ * 形を選ぶ一覧で先頭に出す物。図形（写し）に決めた（オーナーの決定、2026-12-02）。
+ * 埋め込みに変えるときに直す所は、docs/architecture.md の決定の記録（2026-11-29、Excalidraw への移植）にまとめてある。
  */
 export const DEFAULT_EXCALIDRAW_PLACEMENT: ExcalidrawPlacement = 'shapes';
 
