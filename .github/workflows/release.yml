@@ -47,9 +47,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha 2>/dev/null)" || tagged=""
+          if ! tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)"; then
+            echo "::error::cannot resolve tag $GITHUB_REF_NAME: it was deleted during the run, or the API failed (see the gh message above)"
+            exit 1
+          fi
           if [ "$tagged" != "$GITHUB_SHA" ]; then
-            echo "::error::tag $GITHUB_REF_NAME now points at ${tagged:-nothing}, not at $GITHUB_SHA that this run built. It was deleted or pushed again during the run."
+            echo "::error::tag $GITHUB_REF_NAME now points at $tagged, not at $GITHUB_SHA that this run built. It was pushed again during the run."
             exit 1
           fi
       - uses: actions/attest-build-provenance@v4
@@ -59,8 +62,9 @@ jobs:
             manifest.json
             styles.css
       # --verify-tag：タグが無ければ Release を作らずに落ちる。無いと gh はタグを main の先頭に作り直し、
-      # 古い SHA で作った物をそこに付けて出してしまう。--target は、gh が確かめてから作るまでの一瞬に消された場合に
-      # タグが作り直される先を、main の先頭ではなく、この実行が作った SHA にする（中身とタグが食い違わない）。
+      # 古い SHA で作った物をそこに付けて出してしまう。--target は、gh が確かめてから公開するまで（添付を上げる間）に
+      # 消された場合に、タグが作り直される先を main の先頭ではなく、この実行が作った SHA にする。
+      # その間に別の SHA へ打ち直されると防げない（concurrency が古い実行を取り消すのが先なら防げる）。
       - name: GitHub Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
