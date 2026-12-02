@@ -104,6 +104,7 @@ claude -p --output-format json --tools "" --strict-mcp-config --permission-promp
 ## 分かっている制限（0.2.0）
 
 - ラベルの欄は 1 行で、改行は書けません。
+- Ask Claude Code for a diagram は macOS でだけ確かめています。Windows では npm 版の Claude Code（`claude.cmd`）を起こせず、動かない見込みです。
 - State diagram の Choice は Mermaid の記法がラベルを持たないので、欄に入れたラベルはブロックに書かれず、開き直すと空になります。
 - 手書きの Mermaid（ほかのツールで作った物や、GUI で作ったあと行を足すなど形を崩した物、ラベルに改行 `<br>` を手で入れた物を含む）は GUI で開けません。コードはそのまま残ります。
 - 線の行の始点・終点のドロップダウンは、長い名前を「…」で切って見せます（どこで切れるかはウィンドウの幅と文字で変わります）。開いた選択肢では全部読めます。
