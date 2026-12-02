@@ -1,0 +1,238 @@
+import { aiPrompt } from './ai-prompt';
+import type { DiagramDefinition } from './diagram';
+
+/**
+ * 「Ask Claude Code for a diagram」が手元の Claude Code（`claude -p`）を呼ぶときの、Obsidian にも Node にも依存しない部分。
+ * 子プロセスを起こすのは src/claude-code.ts（Node を触る唯一のモジュール）。
+ */
+
+/**
+ * `claude` に渡す引数（この順と値のまま）。依頼文は標準入力で渡す。
+ * - `--tools ""`：道具を全部切る（ファイルもシェルも触らせない）。`--strict-mcp-config`：利用者の MCP サーバーを読まない。
+ * - `--permission-prompts none`：許可を聞く場面は全部断る（誰も答えないので）。`--no-session-persistence`：会話を残さない。
+ * - `--setting-sources ""` と `--settings {"disableAllHooks":true}`：利用者の設定と hooks を読まない（二重にする）。
+ *   `user` に戻すと、利用者の hooks が -p でも動く。`--bare` は OAuth と keychain を読まなくなり、サブスクの認証が通らない。
+ */
+export const CLAUDE_CODE_ARGS: readonly string[] = [
+	'-p',
+	'--output-format', 'json',
+	'--tools', '',
+	'--strict-mcp-config',
+	'--permission-prompts', 'none',
+	'--no-session-persistence',
+	'--setting-sources', '',
+	'--settings', '{"disableAllHooks":true}',
+];
+
+/** 答えを待つ長さ。設定にしない（2026-12-02 の決定）。 */
+export const ASK_TIMEOUT_MS = 120_000;
+
+/** SIGTERM を送ってから SIGKILL を送るまで。 */
+export const KILL_GRACE_MS = 2_000;
+
+/** claude の場所をログインシェルに聞くのを諦めるまで。 */
+export const SHELL_LOOKUP_TIMEOUT_MS = 3_000;
+
+/** ログインシェルに渡す 1 行。最後の 2 行（claude の場所・空行・PATH）だけを読み、起動メッセージは無視する。 */
+export const SHELL_LOOKUP_SCRIPT = 'command -v claude; printf "\\n%s\\n" "$PATH"';
+
+/** 子プロセスに渡す環境変数（Obsidian の物を丸ごと渡さない）。 */
+export const CHILD_ENV_KEYS: readonly string[] = ['HOME', 'PATH', 'LANG', 'TMPDIR', 'USER'];
+
+/** 依頼文：Copy AI prompt と同じ依頼文の最後の行（「Describe the diagram you want: 」）に、利用者の言葉を続ける。 */
+export function askPrompt(definition: DiagramDefinition, direction: string, request: string): string {
+	return `${aiPrompt(definition, direction)}${request.trim()}`;
+}
+
+/** ログインシェルが答えた claude の場所と PATH。どちらも、読めなければ null。 */
+export interface ShellLookup {
+	claude: string | null;
+	path: string | null;
+}
+
+/**
+ * `SHELL_LOOKUP_SCRIPT` の出力を読む。最後の行が PATH、その上が空行、さらに上が `command -v claude` の答え。
+ * それより上（シェルの起動メッセージ）は見ない。claude が無いときや、エイリアス（`alias claude=…`）のときは、絶対パスでないので null。
+ */
+export function readShellLookup(stdout: string): ShellLookup {
+	const lines = stdout.replace(/\r\n/g, '\n').split('\n');
+	if (lines[lines.length - 1] === '') lines.pop();
+	const path = lines.pop()?.trim() ?? '';
+	const separator = lines.pop();
+	if (path === '' || separator === undefined || separator.trim() !== '') return { claude: null, path: null };
+	const claude = lines.pop()?.trim() ?? '';
+	return { claude: claude.startsWith('/') ? claude : null, path };
+}
+
+/** 自動で探すとき、ログインシェルの次に見る場所（この順）。 */
+export function claudeCandidates(home: string): string[] {
+	return [
+		`${home}/.local/bin/claude`,
+		'/opt/homebrew/bin/claude',
+		'/usr/local/bin/claude',
+		`${home}/.npm-global/bin/claude`,
+		`${home}/.claude/local/claude`,
+	];
+}
+
+/** `where claude`（Windows）の答えの最初の行。 */
+export function readWhere(stdout: string): string | null {
+	const first = stdout.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== '');
+	return first ?? null;
+}
+
+/** パスのフォルダの部分（`/a/b/claude` → `/a/b`）。区切りが `/` でも `\` でも読む。 */
+export function folderOf(file: string): string {
+	const cut = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'));
+	return cut <= 0 ? file.slice(0, cut + 1) : file.slice(0, cut);
+}
+
+/**
+ * 子プロセスの PATH。ログインシェルの PATH があればそれ。無ければ、足すフォルダ（claude のフォルダと候補のフォルダ）を
+ * Obsidian の PATH の前に置く（npm 版の claude の起動スクリプトが node を見つけられるように）。同じフォルダは 1 度だけ。
+ */
+export function childPath(shellPath: string | null, folders: readonly string[], obsidianPath: string, delimiter: string): string {
+	if (shellPath) return shellPath;
+	const all = [...folders, ...obsidianPath.split(delimiter)].filter((folder) => folder !== '');
+	return [...new Set(all)].join(delimiter);
+}
+
+/** 子プロセスの環境変数：`CHILD_ENV_KEYS` だけ。PATH は `childPath` で作った物。 */
+export function childEnv(source: Readonly<Record<string, string | undefined>>, path: string): Record<string, string> {
+	const env: Record<string, string> = {};
+	for (const key of CHILD_ENV_KEYS) {
+		const value = key === 'PATH' ? path : source[key];
+		if (value !== undefined && value !== '') env[key] = value;
+	}
+	return env;
+}
+
+/** Claude Code の答え。成功なら `result` の文字列と、あれば秒と費用。 */
+export type ClaudeAnswer
+	= | { ok: true; answer: string; durationMs: number | null; costUsd: number | null }
+		| { ok: false; reason: string };
+
+/**
+ * `claude -p --output-format json` の標準出力を読む。`is_error` が true・終わりの番号が 0 でない・JSON として読めない、のどれかなら失敗。
+ * 失敗の理由は `is_error` の `result` の文、無ければ標準エラーの末尾（1〜2 行）。
+ */
+export function readClaudeOutput(stdout: string, exitCode: number | null, stderr: string): ClaudeAnswer {
+	const tail = stderrTail(stderr);
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(stdout.trim());
+	} catch {
+		parsed = undefined;
+	}
+	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+		if (tail) return { ok: false, reason: tail };
+		return { ok: false, reason: exitCode !== 0 && exitCode !== null ? `Claude Code exited with code ${exitCode}.` : 'Claude Code’s output could not be read.' };
+	}
+	const output = parsed as Record<string, unknown>;
+	const result = typeof output.result === 'string' ? output.result.trim() : '';
+	if (output.is_error === true || exitCode !== 0) {
+		return { ok: false, reason: result || tail || `Claude Code exited with code ${exitCode ?? 'unknown'}.` };
+	}
+	if (typeof output.result !== 'string') return { ok: false, reason: 'Claude Code’s answer had no text.' };
+	return { ok: true, answer: output.result, durationMs: finiteNumber(output.duration_ms), costUsd: finiteNumber(output.total_cost_usd) };
+}
+
+/** 標準エラーの最後の 2 行（空行を除く）。 */
+export function stderrTail(stderr: string): string {
+	return stderr.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '').slice(-2).join('\n');
+}
+
+function finiteNumber(value: unknown): number | null {
+	return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** 答えが来たときの Notice：「Claude Code answered in 23 s.」。費用の数字があれば「 ($0.0123)」を添える。 */
+export function answeredNotice(durationMs: number, costUsd: number | null): string {
+	const seconds = Math.max(1, Math.round(durationMs / 1000));
+	const cost = costUsd === null ? '' : ` ($${costUsd < 0.01 ? costUsd.toFixed(4) : costUsd.toFixed(2)})`;
+	return `Claude Code answered in ${seconds} s${cost}.`;
+}
+
+/** 子プロセスのうち、見張りに要る所だけ（テストでは偽物を渡す）。 */
+export interface ChildLike {
+	readonly stdout: { on(event: 'data', listener: (chunk: unknown) => void): unknown } | null;
+	readonly stderr: { on(event: 'data', listener: (chunk: unknown) => void): unknown } | null;
+	on(event: 'close', listener: (code: number | null) => void): unknown;
+	on(event: 'error', listener: (error: Error) => void): unknown;
+	kill(signal: 'SIGTERM' | 'SIGKILL'): unknown;
+}
+
+/** 時計（Obsidian では window.setTimeout。テストでは偽物）。 */
+export interface Timers {
+	setTimeout(callback: () => void, ms: number): number;
+	clearTimeout(id: number): void;
+}
+
+/** 子プロセスの終わり方。 */
+export type ChildOutcome
+	= | { kind: 'exited'; code: number | null; stdout: string; stderr: string }
+		| { kind: 'failed'; message: string }
+		| { kind: 'timedOut' }
+		| { kind: 'cancelled' };
+
+/** 見張っている子プロセス。`stop` は何度呼んでもよい（終わった後は何もしない）。 */
+export interface Supervised {
+	readonly done: Promise<ChildOutcome>;
+	stop(): void;
+}
+
+/**
+ * 子プロセスを見張る：出力を集め、`timeoutMs` で止め、`stop()` でも止める。
+ * 止めるときは SIGTERM を送り、`KILL_GRACE_MS` 後にまだ終わっていなければ SIGKILL を送る。
+ * 時間切れ・キャンセルは、子プロセスが本当に終わるのを待たずに答える（後片付けは呼ぶ側が `exit` を待つ）。
+ */
+export function supervise(child: ChildLike, timers: Timers, timeoutMs: number): Supervised & { readonly exit: Promise<void> } {
+	let settled = false;
+	let exited = false;
+	let killTimer: number | null = null;
+	let resolveDone!: (outcome: ChildOutcome) => void;
+	let resolveExit!: () => void;
+	const done = new Promise<ChildOutcome>((resolve) => {
+		resolveDone = resolve;
+	});
+	const exit = new Promise<void>((resolve) => {
+		resolveExit = resolve;
+	});
+	const stdout: string[] = [];
+	const stderr: string[] = [];
+	child.stdout?.on('data', (chunk) => stdout.push(String(chunk)));
+	child.stderr?.on('data', (chunk) => stderr.push(String(chunk)));
+
+	const finish = (outcome: ChildOutcome) => {
+		if (settled) return;
+		settled = true;
+		timers.clearTimeout(timeout);
+		resolveDone(outcome);
+	};
+	const markExited = () => {
+		if (exited) return;
+		exited = true;
+		if (killTimer !== null) timers.clearTimeout(killTimer);
+		resolveExit();
+	};
+	const terminate = (outcome: ChildOutcome) => {
+		if (settled) return;
+		finish(outcome);
+		if (exited) return;
+		child.kill('SIGTERM');
+		killTimer = timers.setTimeout(() => {
+			if (!exited) child.kill('SIGKILL');
+		}, KILL_GRACE_MS);
+	};
+
+	const timeout = timers.setTimeout(() => terminate({ kind: 'timedOut' }), timeoutMs);
+	child.on('close', (code) => {
+		finish({ kind: 'exited', code, stdout: stdout.join(''), stderr: stderr.join('') });
+		markExited();
+	});
+	child.on('error', (error) => {
+		finish({ kind: 'failed', message: error.message });
+		markExited();
+	});
+	return { done, exit, stop: () => terminate({ kind: 'cancelled' }) };
+}

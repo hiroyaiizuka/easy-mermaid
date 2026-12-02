@@ -63,6 +63,11 @@ const context = await esbuild.context({
 	],
 	format: "cjs",
 	target: "es2018",
+	// Obsidian runs main.js through its own CommonJS wrapper, where only
+	// require() reaches Node. A native import("child_process") would go to
+	// Chromium's module loader instead, which cannot resolve Node builtins. So
+	// src/claude-code.ts's guarded import() calls are lowered to require().
+	supported: { "dynamic-import": false },
 	logLevel: "info",
 	// Minify production builds. The unminified bundle exceeds the size/AST
 	// limits of several static-analysis and malware scanners, which then skip
