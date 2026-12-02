@@ -32,6 +32,13 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | **Send Mermaid block to canvas** | カーソルのある ```mermaid ブロックを Canvas に置きます。送り先は開いている Canvas・Vault の `.canvas`・「New canvas next to this note」（ノートの隣に `<ノート名>.canvas`）から選び、既存のノードの右隣に置きます。既定は部品ノートを指す File node で、部品を直すと Canvas の図も変わります（部品でないブロックは、先に部品ノートに切り出します）。Text node を選ぶと Mermaid の写しを置きます（部品を直しても変わりません）。 |
 | **Send Mermaid block to Excalidraw** | カーソルのある ```mermaid ブロックを Excalidraw の図面に置きます。[Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要があります（無ければ何も変えずにそう知らせます）。部品でないブロックは、先に部品ノートに切り出します（元の場所は埋め込みに替わります）。送り先は開いている図面・Vault の図面・「New drawing next to this note」（ノートの隣に `<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置きます。Shapes は Excalidraw の図形にして置き、手で直せますが写しです（部品を直しても変わりません。マインドマップなど一部の種類は画像 1 枚になります）。Embed は部品ノートの埋め込みで、部品を直すと図面の中の図も変わります。 |
 
+## AI（エージェント）で作る
+
+Claude Code などのエージェントに、部品ノートを書かせられます。エージェントは、このリポジトリのスキル [`skills/easy-mermaid/SKILL.md`](skills/easy-mermaid/SKILL.md) を読み、GUI が書く形の Mermaid を部品フォルダに書きます。書く前と後に、検証コマンド `node scripts/check-part.mjs` で GUI で開けるかを確かめます（開けなければ、どの行を直すかを返します）。書かれた部品は、ほかの部品と同じく一覧・埋め込み・Canvas と Excalidraw に送る・「Edit Mermaid block in GUI」で扱えます。
+
+- スキルと検証コマンドは Release には入っていません。入れているプラグインと同じ版のタグで、このリポジトリを clone し、`npm ci` してから使います（手順はスキルの 1）。
+- プラグインも、スキルも、検証コマンドも通信しません。エージェントが Vault に書くのは新しい部品ノートだけです。
+
 ## 設定
 
 | 設定 | 既定 | 何に効くか |
