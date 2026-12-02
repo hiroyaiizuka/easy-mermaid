@@ -7,6 +7,12 @@ on:
   push:
     tags: ["[0-9]+.[0-9]+.[0-9]+"]
 
+# 同じタグがもう一度 push されたら（消して打ち直したら）、古い実行は取り消す。
+# 古い実行が、新しいタグに古い SHA で作った物を付けて出すのを防ぐ。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   id-token: write
@@ -35,13 +41,31 @@ jobs:
         run: node scripts/check-changelog.mjs "$GITHUB_REF_NAME"
       # ここで落ちたら Release は作られない（Obsidian の審査で落ちるものを先に止める）
       - run: npm run check
+      # 実行中にタグが消されたり別の SHA に打ち直されたりしていたら、attestation も Release も作らずに落ちる。
+      # commits/refs/tags/<tag> は名前ぴったりで引き、注釈付きタグも指すコミットまでたどる。タグが無ければ HTTP 422 で gh が落ちる。
+      - name: タグがまだこの実行のコミットを指しているか確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! tagged="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$GITHUB_REF_NAME" --jq .sha)"; then
+            echo "::error::cannot resolve tag $GITHUB_REF_NAME: it was deleted during the run, or the API failed (see the gh message above)"
+            exit 1
+          fi
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::tag $GITHUB_REF_NAME now points at $tagged, not at $GITHUB_SHA that this run built. It was pushed again during the run."
+            exit 1
+          fi
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             main.js
             manifest.json
             styles.css
+      # --verify-tag：タグが無ければ Release を作らずに落ちる。無いと gh はタグを main の先頭に作り直し、
+      # 古い SHA で作った物をそこに付けて出してしまう。--target は、gh が確かめてから公開するまで（添付を上げる間）に
+      # 消された場合に、タグが作り直される先を main の先頭ではなく、この実行が作った SHA にする。
+      # その間に別の SHA へ打ち直されると防げない（concurrency が古い実行を取り消すのが先なら防げる）。
       - name: GitHub Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes --verify-tag --target "$GITHUB_SHA"
