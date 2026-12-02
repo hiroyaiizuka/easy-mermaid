@@ -41,7 +41,9 @@ jobs:
             main.js
             manifest.json
             styles.css
+      # --verify-tag：実行中にタグが消されていたら、Release を作らずに落ちる。
+      # 無いと gh はタグを main の先頭に作り直し、古い SHA で作った物をそこに付けて出してしまう。
       - name: GitHub Release を作る
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
