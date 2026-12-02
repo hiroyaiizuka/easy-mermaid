@@ -58,7 +58,14 @@ describe('extractAnswer', () => {
 	it('takes unfenced JSON out of the sentences around it', () => {
 		const json = '{\n  "type": "flowchart"\n}';
 		expect(extractAnswer(`Here is the JSON:\n${json}\nHope it helps.`)).toBe(json);
+		expect(extractAnswer(`${json}\n\nHope it helps.`)).toBe(json);
 		expect(extractAnswer(json)).toBe(json);
+	});
+
+	it('reads ```mmd as Mermaid, and fences indented with tabs', () => {
+		expect(extractAnswer(`\`\`\`mmd\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
+		const tabbed = ['1. Here:', '\t```mermaid', ...FLOWCHART.split('\n').map((line) => `\t${line}`), '\t```'].join('\n');
+		expect(extractAnswer(tabbed)).toBe(FLOWCHART);
 	});
 
 	it('takes the whole text, without blank lines around it, when there is no such block', () => {
@@ -125,10 +132,18 @@ describe('readAnswer', () => {
 });
 
 describe('the prompt pasted back instead of the answer', () => {
+	const prompt = `${aiPrompt(diagramDefinition('flowchart'), 'TB')}A login flow`;
+
 	it('is not opened (its example is not the AI\'s answer), and is not put in the field from the clipboard', () => {
-		const prompt = `${aiPrompt(diagramDefinition('flowchart'), 'TB')}A login flow`;
 		expect(readAnswer(prompt)).toEqual({ kind: 'invalid', reasons: [PROMPT_NOT_ANSWER] });
 		expect(looksLikeAnswer(prompt)).toBe(false);
+	});
+
+	it('takes the answer that follows the prompt when the whole exchange is pasted', () => {
+		const exchange = `${prompt}\n\nAssistant:\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``;
+		expect(extractAnswer(exchange)).toBe(FLOWCHART);
+		expect(readAnswer(exchange).kind).toBe('gui');
+		expect(looksLikeAnswer(exchange)).toBe(true);
 	});
 });
 
@@ -139,6 +154,9 @@ describe('looksLikeAnswer', () => {
 		expect(looksLikeAnswer('graph TD; A-->B')).toBe(true);
 		expect(looksLikeAnswer('{ "type": "flowchart" }')).toBe(true);
 		expect(looksLikeAnswer('hunter2')).toBe(false);
+		expect(looksLikeAnswer('{"apiKey": "sk-secret"}'), 'JSON that is not a Diagram JSON').toBe(false);
+		expect(looksLikeAnswer('Run:\n```bash\nexport TOKEN=abc\n```'), 'a fence that is not mermaid or json').toBe(false);
+		expect(looksLikeAnswer(`flowchart TB\n${'    n1["A"]\n'.repeat(20_000)}`), 'too long to read on open').toBe(false);
 		expect(looksLikeAnswer('Meeting at 3pm')).toBe(false);
 		expect(looksLikeAnswer('  ')).toBe(false);
 	});

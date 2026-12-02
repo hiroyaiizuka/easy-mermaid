@@ -12,7 +12,7 @@ import { PasteFromAiModal } from './ui/paste-from-ai-modal';
  * GUI で開ける図はいつもの Insert のモーダルで開き、開けない Mermaid は Preview only の画面で、そのまま入れるか部品にする。
  * どちらもモーダルを経てノートに入る（ノートに直接は入れない）。
  */
-export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: string, defaultDirection: string, openModal: OpenModal): void {
+export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: string, defaultDirection: string, openModal: OpenModal, pasted = ''): void {
 	const cm = editorView(editor);
 	if (!cm) {
 		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a diagram can go.');
@@ -33,12 +33,13 @@ export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: s
 		},
 		// 中身は書き換えない（フェンスは中身より長くする）。
 		insert: (source) => insertAt(editor, cm, tracker.position(), toCodeBlock(source), 'diagram'),
-		saveAsPart: (source) => {
+		saveAsPart: (source, answer) => {
 			handedOver = true;
-			saveSourceAsPart(app, editor, view, cm, tracker, setting, source, openModal);
+			// 名前を聞くのをやめたら、貼った答えの Preview only の画面に戻す（貼り直させない）。
+			saveSourceAsPart(app, editor, view, cm, tracker, setting, source, openModal, () => pasteFromAi(app, editor, view, setting, defaultDirection, openModal, answer));
 		},
 	}, () => {
 		if (!handedOver) tracker.stop();
 		onClosed();
-	}));
+	}, pasted));
 }

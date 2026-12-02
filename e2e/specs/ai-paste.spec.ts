@@ -189,6 +189,12 @@ test("pastes Diagram JSON, opens it in the Insert modal, and inserts the Mermaid
   await expect(modal.locator(DROPDOWN).first()).toHaveValue("sequence")
   await expect.poll(() => labelValues(modal)).toEqual(["User", "App"])
   await expect(modal.locator(PREVIEW_SVG)).toContainText("Tap")
+  // A pasted diagram is not the sample, so switching the type asks first.
+  await modal.locator(DROPDOWN).first().selectOption("mindmap")
+  const confirm = page.locator(".easy-mermaid-discard-confirm")
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole("button", { name: "Keep editing" }).click()
+  await expect(modal.locator(DROPDOWN).first()).toHaveValue("sequence")
   await button(modal, "Insert").click()
   expect(await noteText(page)).toBe(["Text", "", "```mermaid", ...JSON_BLOCK, "```", ""].join("\n"))
 
@@ -239,7 +245,15 @@ test("saves a Preview only diagram as a part and embeds it at the cursor", async
   await expect(paste.locator(".easy-mermaid-preview-only")).toBeVisible()
   await button(paste, "Save as part").click()
 
+  // Cancelling the name goes back to Preview only, with the answer still there.
   const name = page.locator(".easy-mermaid-part-name-modal")
+  await expect(name.locator(".modal-title")).toHaveText("Save diagram as part")
+  await button(name, "Cancel").click()
+  await expect(paste.locator(".easy-mermaid-preview-only")).toHaveText(PREVIEW_ONLY)
+  await expect(paste.locator(PREVIEW_SVG)).toContainText("Start")
+  expect(fs.existsSync(path.join(vaultDir, "Mermaid")), "nothing was saved").toBe(false)
+  await button(paste, "Save as part").click()
+
   await expect(name.locator(".modal-title")).toHaveText("Save diagram as part")
   await name.locator("input[type=text]").fill("From AI")
   await button(name, "Save").click()

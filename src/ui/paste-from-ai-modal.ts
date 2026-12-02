@@ -10,8 +10,8 @@ export interface PasteActions {
 	openInGui(diagram: Diagram): void;
 	/** Preview only の図を、そのまま ```mermaid ブロックとしてカーソル位置に入れる。入れたら true（閉じる）。 */
 	insert(source: string): boolean;
-	/** Preview only の図を、名前を聞いて部品ノートにし、カーソル位置に埋め込む（このモーダルは閉じられる）。 */
-	saveAsPart(source: string): void;
+	/** Preview only の図を、名前を聞いて部品ノートにし、カーソル位置に埋め込む（このモーダルは閉じられる）。`pasted` は貼った文（名前を聞くのをやめたら、これで戻す）。 */
+	saveAsPart(source: string, pasted: string): void;
 }
 
 /**
@@ -29,6 +29,8 @@ export class PasteFromAiModal extends Modal {
 		app: App,
 		private readonly actions: PasteActions,
 		private readonly onClosed: () => void,
+		/** 開いてすぐ「Open in GUI」を押した形で読む文（Save as part をやめて Preview only に戻るとき）。 */
+		private readonly pasted = '',
 	) {
 		super(app);
 	}
@@ -54,6 +56,11 @@ export class PasteFromAiModal extends Modal {
 			});
 		this.update();
 		this.input.inputEl.focus();
+		if (this.pasted) {
+			this.input.setValue(this.pasted);
+			this.openAnswer();
+			return;
+		}
 		void this.fillFromClipboard();
 	}
 
@@ -113,6 +120,7 @@ export class PasteFromAiModal extends Modal {
 	/** GUI で開けない Mermaid：印・理由・描画と、そのまま入れるか部品にするか。 */
 	private showPreviewOnly(source: string, reasons: readonly string[]): void {
 		const { contentEl } = this;
+		const pasted = this.input.getValue();
 		contentEl.empty();
 		this.modalEl.addClass('is-preview-only');
 		contentEl.createDiv({ cls: 'easy-mermaid-preview-only', text: PREVIEW_ONLY });
@@ -125,7 +133,7 @@ export class PasteFromAiModal extends Modal {
 		void this.preview.render(source);
 		new Setting(contentEl)
 			.addButton((button) => button.setButtonText('Cancel').onClick(() => this.close()))
-			.addButton((button) => button.setButtonText('Save as part').onClick(() => this.actions.saveAsPart(source)))
+			.addButton((button) => button.setButtonText('Save as part').onClick(() => this.actions.saveAsPart(source, pasted)))
 			.addButton((button) => button.setButtonText('Insert').setCta().onClick(() => {
 				if (this.actions.insert(source)) this.close();
 			}));

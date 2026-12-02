@@ -25,6 +25,8 @@ export class InsertDiagramModal extends Modal {
 	private diagram: Diagram;
 	/** 最後に選んだ向き。向きの無い図を挟んでも、次の向きのある図に引き継ぐ。 */
 	private preferredDirection: string;
+	/** 今の図が、外から渡された図（AI の答え）のままか。見本と同じ中身でも、消す前に確かめる。種類を替えるか Clear すると外れる。 */
+	private holdsGivenDiagram: boolean;
 	private nextNodeNumber: number;
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
@@ -65,6 +67,7 @@ export class InsertDiagramModal extends Modal {
 		this.preferredDirection = edit?.diagram.direction || start?.diagram.direction || defaultDirection;
 		// 新しく開いたら、空からではなく小さな見本から始める。開き直した図と貼った図は、読み取った中身のまま。
 		this.diagram = edit?.diagram ?? start?.diagram ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
+		this.holdsGivenDiagram = start !== null;
 		// 開き直した図や見本の id（`n1`…）は保ち、足すノードはその続きの番号にする。
 		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 	}
@@ -171,6 +174,7 @@ export class InsertDiagramModal extends Modal {
 	/** 新しい種類の見本に替える。向きは引き継ぐ。 */
 	private switchType(type: string): void {
 		this.diagram = sampleDiagram(diagramDefinition(type), this.preferredDirection);
+		this.holdsGivenDiagram = false;
 		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 		this.selectedId = null;
 		this.renderDefinition();
@@ -184,6 +188,7 @@ export class InsertDiagramModal extends Modal {
 			this.diagram.nodes = [];
 			this.diagram.links = [];
 			this.nextNodeNumber = 1;
+			this.holdsGivenDiagram = false;
 			this.selectedId = null;
 			this.refresh();
 			// 押した Clear は押せなくなるので、フォーカスを次に押す物へ移す。
@@ -197,7 +202,7 @@ export class InsertDiagramModal extends Modal {
 	 * 編集モードの図は、見本と同じ中身でもノートから読んだ物なので確かめる。
 	 */
 	private confirmDiscard(prompt: DiscardPrompt, decided: (confirmed: boolean) => void): void {
-		if (this.isEmpty() || (!this.edit && isUntouchedSample(this.definition, this.diagram))) {
+		if (this.isEmpty() || (!this.edit && !this.holdsGivenDiagram && isUntouchedSample(this.definition, this.diagram))) {
 			decided(true);
 			return;
 		}
