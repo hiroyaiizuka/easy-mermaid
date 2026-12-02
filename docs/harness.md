@@ -179,15 +179,15 @@
    cd /Users/hiroyaiizuka/orca/easy-mermaid
    shasum test-vault/.obsidian/plugins/easy-mermaid/{main.js,manifest.json,styles.css}
    ```
-   - 見える物：`7aa453e90059c5535b48fc59d1f7d1e2576b426c`（main.js）・`ab06042dc1a7a06510a48d6aaf7e677c47dbd727`（manifest.json）・`a246afd8f4dbf8930ac18402a566bb9fe2329cc1`（styles.css）。
+   - 見える物：`7aa453e90059c5535b48fc59d1f7d1e2576b426c`（main.js）・`ab06042dc1a7a06510a48d6aaf7e677c47dbd727`（manifest.json）・`a246afd8f4dbf8930ac18402a566bb9fe2329cc1`（styles.css）。違えば（`npm run dev` が書き戻した、など）、手順 2 の後で作り直す。
    - main の `manifest.json` の version は 0.2.0 のまま（版を上げるのは出す時の PR）。設定には 0.2.0 と出るが、中身は main の先頭（0.3.0 の機能入り）。
 2. 同じ clone（`/Users/hiroyaiizuka/orca/easy-mermaid`。main を開いている作業コピー）を最新にする。入口 (i) のエージェントは、この clone のスキルと検証コマンド（`skills/easy-mermaid/SKILL.md`・`scripts/check-part.mjs`）を使う。どちらも main に入ったばかりで、古い main には無い。Node 22 以上が要る。
    ```sh
    git pull --ff-only
    npm ci
-   git log --oneline f3cf469a..HEAD -- src cli
+   git log --oneline f3cf469a..HEAD -- src cli styles.css manifest.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
    ```
-   - 見える物：最後の行が何も出さない（差し替えたビルドの後に、判定のコードが変わっていない）。何か出たら、「0.1.0 の確認」の手順 1 の `npm run build` をして、3 ファイルを上の場所に `cp` し直す。
+   - 見える物：最後の行が何も出さない（差し替えたビルドの後に、配布物と判定に効く所が変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` を控える。
    - スキルの 1（準備）の「入っている版のタグに clone をそろえる」は、この確認では飛ばす。入っているプラグインも clone も manifest が 0.2.0 なので、`check-part --vault` の版の照合は通る（0.2.0 のタグには `check-part` が無い）。
 3. Obsidian で `test-vault` を開く。開いていたら、設定 → コミュニティプラグインで Easy Mermaid を一度オフにしてオンにし、新しいビルドを読み込む。ノート（`Try.md` など）をエディタで開いておく（コマンドはエディタでしか出ない。既定の編集モードは「0.1.0 の確認」のとおりソースモード）。
    - 見える物：インストール済みの一覧で Easy Mermaid の版が 0.2.0。コマンドパレットに **Copy AI prompt** と **Paste diagram from AI** が出る（これが新しいビルドの印。古いビルドには無い）。
@@ -196,9 +196,10 @@
 #### 入口 (i)：エージェント（Claude Code）に部品を書かせる（4 分）
 
 5. ターミナルで `/Users/hiroyaiizuka/orca/easy-mermaid` を開き（main のまま）、Claude Code を起動して、次の文をそのまま送る。
-   > skills/easy-mermaid/SKILL.md を読んで、Vault `/Users/hiroyaiizuka/orca/easy-mermaid/test-vault` の部品フォルダに、ログインの流れのフローチャート（スタート → パスワードを入力 → 合っているか → サインインできた／エラーを出す）の部品を 1 つ書いて。SKILL.md の 1（準備）は飛ばし、この clone（main。`npm ci` は済み）をそのまま使って。入っているプラグインは main のビルドで、版は clone と同じ 0.2.0。置く前と後に check-part で確かめて、結果（exit と JSON の要点）を見せて。Obsidian で開くのは私がやる。
+   > skills/easy-mermaid/SKILL.md を読んで、Vault `/Users/hiroyaiizuka/orca/easy-mermaid/test-vault` の部品フォルダに、ログインの流れのフローチャート（スタート → パスワードを入力 → 合っているか → サインインできた／エラーを出す）の部品を 1 つ書いて。これは開発の作業ではなく、私がスキルを利用者として試す確認。test-vault はテスト用の Vault（AGENTS.md の「手で試すのは test-vault/」）なので、新しい部品ノートを書いてよい。SKILL.md の 1（準備）は飛ばし、この clone（main。`npm ci` は済み）をそのまま使って。入っているプラグインは main のビルドで、版は clone と同じ 0.2.0。置く前と後に check-part で確かめて、結果（exit と JSON の要点）を見せて。Obsidian で開くのは私がやる。
    - 「Obsidian で開くのは私がやる」と書く理由：エージェントが `obsidian` CLI を打てるかはオーナーの設定次第で、打てなくても確かめは成り立つ。それに、この clone の AGENTS.md はエージェントにオーナーの Obsidian（CLI のソケット）を触らせないので、ここでは開かせない。CLI を打てる、別の場所のエージェントなら、SKILL.md の 10 の手順で開かせてもよい。
-   - 見える物（Claude Code 側）：`check-part` を置く前（`--stdin --target`）と置いた後（ノートのパス）の 2 回打ち、どちらも exit 0。JSON の `type` が `flowchart`、`partsFolder` が `Mermaid`（`partsFolderSource` が `default`。設定が既定なら）、`installedVersion` と `cloneVersion` がどちらも `0.2.0`。`test-vault/Mermaid/<名前>.md` ができる（本文は ```mermaid ブロックだけ）。
+   - この clone は開発用なので、エージェントが AGENTS.md の開発の決まり（playbook・開発メモリ・「オーナーの Vault に触れない」）を持ち出して止まることがある。そのときは「上のとおり、test-vault に部品を 1 つ書くだけでよい」と返す。それでも書かなければ、その返事をメモ欄に写して先に進む。
+   - 見える物（Claude Code 側）：`check-part` を置く前（`--stdin --target`）と置いた後（ノートのパス）の 2 回打ち、どちらも exit 0。JSON の `type` が `flowchart`、`partsFolder` が `Mermaid`（Parts folder の設定を変えていなければ）、`installedVersion` と `cloneVersion` がどちらも `0.2.0`。`test-vault/Mermaid/<名前>.md` ができる（本文は ```mermaid ブロックだけ）。
    - 失敗の見え方：exit 1 なら、エージェントが `problems` の行を読んで直し、もう一度確かめるはず。直し切れずに終わったら、JSON の `problems` を下のメモ欄に写す。exit 4（版）なら、手順 1〜2 のどちらかがずれている（図は直させない）。
 6. Obsidian に戻り、ノートの空行で **Insert Mermaid block from library**。
    - 見える物：一覧の先頭（新しく更新した順）に、手順 5 の部品が出る。選ぶと続けて何をするかを聞かれ、「Insert here」で埋め込み（`![[<名前>]]`）が入り、閲覧モードで図が描かれる。
@@ -208,14 +209,14 @@
 
 #### 入口 (ii)：Copy AI prompt → チャットの AI → Paste diagram from AI（3 分）
 
-8. ノート（`Try.md` など）で、図を入れたい空行にカーソルを置く。コマンドパレット → **Copy AI prompt** → 種類の一覧（「Which kind of diagram should the AI draw?」）で Flowchart。
+8. ノート（`Try.md` など）をエディタで開き、コマンドパレット → **Copy AI prompt** → 種類の一覧（「Which kind of diagram should the AI draw?」）で Flowchart。
    - 見える物：「Copied. Paste it into your AI, then run “Paste diagram from AI”.」の通知。ノートは変わらない。
    - クリップボードに書けないときだけ、題が Copy AI prompt の画面が開き、「Easy Mermaid could not write to the clipboard. Copy this prompt by hand and paste it into your AI.」と依頼文の欄が出る。「Copy」を押す（それでも書けなければ欄が選ばれるので Cmd+C）。
 9. ブラウザの AI のチャットに貼る。依頼文の最後の行「Describe the diagram you want: 」の後に、欲しい図を短く書いて送る（例：`a login flow: start, enter password, check it, then success or an error`）。
-10. AI の答えを丸ごとコピーする（前後に説明文が付いていてもよい。Paste が落とす）。Obsidian の手順 8 のノートに戻り、**Paste diagram from AI**。
+10. AI の答えを丸ごとコピーする（前後に説明文が付いていてもよい。Paste が落とす）。Obsidian の手順 8 のノートに戻り、図を入れたい空行にカーソルを置いてから **Paste diagram from AI**（入れる所は、Paste を開いたときのカーソルの位置。Copy AI prompt のときの位置ではない）。
     - 見える物：題が Paste diagram from AI のモーダル。答えが欄に入って選ばれている（入っていなければ Cmd+V で貼る）。「Open in GUI」を押す。
 11. 次のどれかになる。どれになったかを、下のメモ欄に書く。
-    - A：題が Insert Mermaid diagram のいつものモーダルが開き、左に AI が書いたノードと線、右に図。「Insert」で、手順 8 のカーソルの所にブロックが入る。
+    - A：題が Insert Mermaid diagram のいつものモーダルが開き、左に AI が書いたノードと線、右に図。「Insert」で、手順 10 のカーソルの所にブロックが入る。
     - B：同じモーダルの中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる。その下に読めなかった理由（3 行まで。多ければ「…and N more.」）、「Mermaid code」の畳み（理由の行番号つき）、描画。「Insert」でそのままブロックが入る。「Save as part」なら名前を聞かれ（題は Save diagram as part）、「Save」で「Saved the diagram as Mermaid/<名前>.md.」の通知と、カーソルの所に埋め込み。
     - C：貼る画面のまま、欄の下に理由が出る（例：「No diagram was found in the pasted text. Paste the ```mermaid block (or the JSON) from the answer.」）。コピーし損ねたときや、GUI が受けない Diagram JSON のとき。答えをコピーし直す。
 12. もう 1 回、別の種類（Sequence diagram か Mind map）で手順 8〜11 をする。できれば Claude と ChatGPT で 1 回ずつ。
@@ -228,6 +229,8 @@
 #### メモ欄：本物の AI の答えはどうなったか
 
 この結果で、AI がよく書く形（`flowchart TD` の向き、`A[Start] --> B` のようにノードと線を 1 行に書く形、id が `n1` でない形など）を GUI で開けるようにするかを、開発マスターが決める。だから B・C のときこそ、AI が書いた Mermaid の最初の 2 行を写してほしい（例：`flowchart TD` は、GUI が `TB` と書くので 1 行目で断られる）。
+
+Mermaid の行に `|` があれば `\|` と書く（`A -->|Yes| B` は `A -->\|Yes\| B`。そのままだと表の列が崩れる）。
 
 | 日付 | AI（Claude・ChatGPT） | 図の種類 | 結果（A：GUI で開けた・B：Preview only・C：貼る画面で止まった） | B・C のとき：出た理由（1 行目だけでよい） | AI が書いた Mermaid の最初の 2 行（頭の行と最初のノードの行。例：`flowchart TD` と `A[Start] --> B[Enter password]`） | メモ |
 | --- | --- | --- | --- | --- | --- | --- |
