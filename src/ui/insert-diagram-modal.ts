@@ -5,7 +5,7 @@ import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
 import { isUntouchedSample, nextNodeNumber, sampleDiagram } from '../core/sample';
 import { editorView, type PositionTracker, trackPosition } from '../editor-structure';
-import { insertBlockAt } from '../insert-block';
+import { insertAt } from '../insert-block';
 import { MermaidPreview } from '../preview';
 import { CLEAR, DiscardConfirmModal, type DiscardPrompt, SWITCH_TYPE } from './discard-confirm-modal';
 
@@ -437,7 +437,7 @@ export class InsertDiagramModal extends Modal {
 
 	private insert(): void {
 		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
-		if (insertBlockAt(this.editor, this.view, this.tracker?.position() ?? null, toCodeBlock(this.source))) this.close();
+		if (insertAt(this.editor, this.view, this.tracker?.position() ?? null, toCodeBlock(this.source), 'diagram')) this.close();
 	}
 }
 

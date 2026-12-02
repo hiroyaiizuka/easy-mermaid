@@ -25,6 +25,14 @@ function bodyLines(definition: DiagramDefinition, diagram: Diagram): string[] {
 	];
 }
 
+/** ```mermaid ブロック（フェンス込み。末尾に改行なし）。フェンスは、中身の行頭のどのバッククォートの並びより長くする（中身でブロックが閉じないように）。 */
 export function toCodeBlock(source: string): string {
-	return '```mermaid\n' + source + '\n```';
+	const fence = fenceFor(source);
+	return `${fence}mermaid\n${source}\n${fence}`;
+}
+
+/** 中身の行頭のどのバッククォートの並びより長いフェンス（3 つ以上）。 */
+export function fenceFor(source: string): string {
+	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
+	return '`'.repeat(Math.max(3, longest + 1));
 }

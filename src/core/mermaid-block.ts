@@ -1,3 +1,4 @@
+import { fenceFor } from './generate';
 import type { NoteStructure, Region } from './insertion';
 
 /** ノートの最上位にある ```mermaid ブロック（Obsidian が図として描く物）。 */
@@ -109,8 +110,7 @@ export function firstMermaidSource(text: string): string | null {
 
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
 export function toPartNoteBody(source: string): string {
-	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
-	const fence = '`'.repeat(Math.max(3, longest + 1));
+	const fence = fenceFor(source);
 	return `${fence}mermaid\n${source ? `${source}\n` : ''}${fence}\n`;
 }
 

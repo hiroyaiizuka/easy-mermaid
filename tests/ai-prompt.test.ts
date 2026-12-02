@@ -56,6 +56,17 @@ describe('aiPrompt', () => {
 		});
 	}
 
+	it('tells the JSON writer the rules the receiver holds it to: empty labels for label-less shapes, no spaces around unquoted labels', () => {
+		const state = aiPrompt(diagramDefinition('state'), 'TB');
+		expect(state).toContain('A `"choice"` has `"label": ""`.');
+		expect(state).toContain('Labels have no spaces at either end.');
+		expect(aiPrompt(diagramDefinition('flowchart'), 'TB')).not.toContain('Labels have no spaces at either end.');
+		// The JSON the prompt describes, with a choice, opens.
+		const json = { type: 'state', direction: 'TB', nodes: [{ id: 'n1', label: 'Ready?', shape: 'choice' }], links: [] };
+		expect(receiveDiagram(JSON.stringify(json)).status, 'a labelled choice is refused').toBe('refused');
+		expect(receiveDiagram(JSON.stringify({ ...json, nodes: [{ id: 'n1', label: '', shape: 'choice' }] })).status).toBe('ok');
+	});
+
 	it('falls back to the first direction when the setting is not one the type offers', () => {
 		const reception = receiveDiagram(fenced(aiPrompt(DIAGRAMS[0], 'XX'), 'mermaid')[0] ?? '');
 		expect(reception.status === 'ok' && reception.diagram.direction).toBe('TB');

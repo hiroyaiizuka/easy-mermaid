@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractAnswer, readAnswer, shortReasons } from '../src/core/ai-answer';
+import { extractAnswer, NO_DIAGRAM, readAnswer, shortReasons } from '../src/core/ai-answer';
 
 // 「Paste diagram from AI」に貼られた AI の答え：フェンスと説明文を落とし、GUI で開くか、Preview only か、理由だけかを決める。
 
@@ -29,6 +29,19 @@ describe('extractAnswer', () => {
 		expect(extractAnswer(`\`\`\`json\n{}\n\`\`\`\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
 	});
 
+	it('takes a fence with no language when there is no ```mermaid or ```json block', () => {
+		expect(extractAnswer(`Here:\n\`\`\`\n${FLOWCHART}\n\`\`\`\nDone.`)).toBe(FLOWCHART);
+	});
+
+	it('skips an empty ```mermaid block for the next one with a diagram', () => {
+		expect(extractAnswer(`\`\`\`mermaid\n\n\`\`\`\nNow the real one:\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
+	});
+
+	it('does not take a ```mermaid line inside another fence as a block', () => {
+		const text = `\`\`\`\`markdown\n\`\`\`mermaid\nmindmap\n\`\`\`\n\`\`\`\`\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``;
+		expect(extractAnswer(text)).toBe(FLOWCHART);
+	});
+
 	it('takes the whole text, without blank lines around it, when there is no such block', () => {
 		expect(extractAnswer(`\n\n${FLOWCHART}\n\n`)).toBe(FLOWCHART);
 		expect(extractAnswer('  \n')).toBe('');
@@ -40,7 +53,12 @@ describe('readAnswer', () => {
 	it('is empty for nothing or blanks', () => {
 		expect(readAnswer('')).toEqual({ kind: 'empty' });
 		expect(readAnswer(' \n\t\n')).toEqual({ kind: 'empty' });
-		expect(readAnswer('```mermaid\n```')).toEqual({ kind: 'empty' });
+	});
+
+	it('says why when the text has no diagram in it (only an empty block)', () => {
+		expect(readAnswer('```mermaid\n```')).toEqual({ kind: 'invalid', reasons: [NO_DIAGRAM] });
+		const json = '{ "type": "sequence", "nodes": [{ "id": "n1", "label": "A", "shape": "actor" }] }';
+		expect(readAnswer(`\`\`\`mermaid\n\`\`\`\n\`\`\`json\n${json}\n\`\`\``).kind, 'a JSON block after an empty mermaid block').toBe('gui');
 	});
 
 	it('opens in the GUI the Mermaid the GUI writes, fenced or not', () => {

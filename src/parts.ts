@@ -1,15 +1,14 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
-import { planEmbedInsertion } from './core/embed';
 import { isDrawingName } from './core/excalidraw';
-import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, type PositionTracker, readNote, trackPosition } from './editor-structure';
 import type { Position } from './core/insertion';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { resolveFolder as resolveFolderIn } from './core/parts-folder';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
+import { insertAt } from './insert-block';
 import { PartLibraryModal } from './ui/part-library-modal';
-import { type PartNameLabels, PartNameModal } from './ui/part-name-modal';
+import { type PartNameLabels, PartNameModal, SAVE_PART_LABELS } from './ui/part-name-modal';
 import { type PickItem, PickModal } from './ui/pick-modal';
 
 /** モーダルを開く口。プラグインを止めたときに閉じられるよう、main.ts が開いているモーダルを覚えておく。 */
@@ -183,25 +182,8 @@ export function insertFromLibrary(app: App, editor: Editor, view: NoteView, sett
 
 /** 部品の埋め込みを、開いたときのカーソル位置（写した物）に独立した段落として入れる。入れたら true。 */
 function embedAt(app: App, editor: Editor, cm: EditorView, cursor: Position | null, part: TFile, sourcePath: string): boolean {
-	const note = readNote(cm);
-	if (!cursor || !note) {
-		new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
-		return false;
-	}
-	const embed = `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`;
-	const { from, to, text } = planEmbedInsertion(note.lines, cursor, note.structure, embed);
-	editor.replaceRange(text, from, to);
-	editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
-	const moved = movedAwayMessage(note.lines, cursor, note.structure, { from, to, text }, embed, 'embed');
-	if (moved) new Notice(moved);
-	return true;
+	return insertAt(editor, cm, cursor, `!${app.fileManager.generateMarkdownLink(part, sourcePath)}`, 'embed');
 }
-
-export const SAVE_PART_LABELS: PartNameLabels = {
-	title: 'Save diagram as part',
-	desc: 'The diagram is saved as a note with this name, and embedded at the cursor.',
-	button: 'Save',
-};
 
 /**
  * Mermaid テキスト（「Paste diagram from AI」の Preview only の図）を、名前を聞いて部品ノートにし、カーソル位置に埋め込む。

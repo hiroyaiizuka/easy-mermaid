@@ -407,6 +407,10 @@ describe('quoteLabel', () => {
 });
 
 describe('toCodeBlock', () => {
+	it('makes the fence longer than any backtick run that starts a line inside, so the block does not close early', () => {
+		expect(toCodeBlock('flowchart LR\n```\nx')).toBe('````mermaid\nflowchart LR\n```\nx\n````');
+	});
+
 	it('wraps the source in a mermaid fence', () => {
 		expect(toCodeBlock('flowchart TB\n    n1["A"]')).toBe('```mermaid\nflowchart TB\n    n1["A"]\n```');
 	});

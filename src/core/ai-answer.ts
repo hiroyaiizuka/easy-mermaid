@@ -16,8 +16,9 @@ export type PastedAnswer
 		| { kind: 'invalid'; reasons: string[] };
 
 export function readAnswer(text: string): PastedAnswer {
+	if (text.trim() === '') return { kind: 'empty' };
 	const answer = extractAnswer(text);
-	if (answer === '') return { kind: 'empty' };
+	if (answer === '') return { kind: 'invalid', reasons: [NO_DIAGRAM] };
 	const reception = receiveDiagram(answer);
 	switch (reception.status) {
 		case 'ok':
@@ -31,30 +32,50 @@ export function readAnswer(text: string): PastedAnswer {
 	}
 }
 
+/** 貼った文はあるが、取り出した図が空のとき（中身の無い ```mermaid ブロックだけ、など）。 */
+export const NO_DIAGRAM = 'No diagram was found in the pasted text. Paste the ```mermaid block (or the JSON) from the answer.';
+
 const OPENING_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 
 /**
  * AI の答えから図だけを取り出す。フェンスと前後の説明文は落とす。
- * 最初の ```mermaid ブロックの中身（閉じていなければ最後まで）、無ければ最初の ```json ブロックの中身、どちらも無ければ全体。
+ * 中身のある最初の ```mermaid ブロック（閉じていなければ最後まで）、無ければ ```json ブロック、無ければ言語の無い ``` ブロックの中身。
+ * どれも無ければ全体。
  */
 export function extractAnswer(text: string): string {
 	const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
-	const fenced = fencedBlock(lines, 'mermaid') ?? fencedBlock(lines, 'json');
+	const blocks = ['mermaid', 'json', ''].map((language) => fencedBlock(lines, language));
+	// 中身のあるブロックを先に。中身の無いブロックしか無ければ、図が無い（全体を図として読まない）。
+	const fenced = blocks.find((block) => block !== null && block.length > 0) ?? blocks.find((block) => block !== null) ?? null;
 	// 前後の空行は落とす。最初の行の字下げは残す（受け口が、GUI の形でないと断れるように）。
 	return (fenced ?? lines).join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
 }
 
-/** info 文字列の最初の語が `language` の、最初のフェンスの中の行。閉じていなければ最後まで。 */
+/**
+ * info 文字列の最初の語が `language`（空なら言語の無い物）の、中身のある最初のフェンスの中の行。閉じていなければ最後まで。
+ * その言語のフェンスが中身の無い物だけなら空（図が無いと知らせる）。その言語のフェンスが無ければ null。
+ */
 function fencedBlock(lines: readonly string[], language: string): string[] | null {
-	const start = lines.findIndex((line) => line.match(OPENING_FENCE)?.[2]?.trim().split(/\s+/)[0]?.toLowerCase() === language);
-	if (start === -1) return null;
-	const open = lines[start]?.match(OPENING_FENCE)?.[1] ?? '```';
-	const end = lines.findIndex((line, i) => {
-		const close = i > start ? line.match(CLOSING_FENCE)?.[1] : undefined;
-		return close !== undefined && close[0] === open[0] && close.length >= open.length;
-	});
-	return lines.slice(start + 1, end === -1 ? undefined : end);
+	let found: string[] | null = null;
+	for (let start = 0; start < lines.length; start++) {
+		const open = lines[start]?.match(OPENING_FENCE);
+		if (!open?.[1]) continue;
+		const fence = open[1];
+		const end = lines.findIndex((line, i) => {
+			const close = i > start ? line.match(CLOSING_FENCE)?.[1] : undefined;
+			return close !== undefined && close[0] === fence[0] && close.length >= fence.length;
+		});
+		const body = lines.slice(start + 1, end === -1 ? undefined : end);
+		if ((open[2]?.trim().split(/\s+/)[0]?.toLowerCase() ?? '') === language) {
+			if (body.some((line) => line.trim() !== '')) return body;
+			found = [];
+		}
+		if (end === -1) break;
+		// フェンスの中のフェンスらしい行は、別のブロックの始まりではない。
+		start = end;
+	}
+	return found;
 }
 
 /** 理由を、最初の `limit` 件と残りの件数にする（モーダルに小さく出す）。 */

@@ -18,6 +18,8 @@ export function aiPrompt(definition: DiagramDefinition, direction: string): stri
 	// 引用符で囲まない形（シーケンス図の名前とメッセージ、状態遷移図の遷移のラベル）があれば、`:` も逃がす。
 	const forms = [...definition.shapes.map((shape) => shape.line('n1', 'Label')), ...(graph?.links ?? []).map((style) => style.line('n1', 'n2', 'Label'))];
 	const quotesEveryLabel = forms.every((line) => line.includes('"Label"'));
+	// ラベルを書かない形（状態遷移図の choice）。JSON でもラベルは空で送る（受け口は、生成で消えるラベルを断る）。
+	const unlabeled = definition.shapes.filter((shape) => !keepsLabel(shape));
 	const nodeOrder = graph
 		? `Write the first line${rest.length > 0 ? 's' : ''}, then every ${terms.node} line, then every ${graph.terms.link} line. Do not mix ${terms.nodes.toLowerCase()} and ${graph.terms.links.toLowerCase()}.`
 		: `After the first line comes one root ${terms.node}. Each level down adds ${TREE_INDENT.length} more spaces. Write the tree depth first: a ${terms.node}, then all of its children, then its next sibling. There are no links.`;
@@ -56,13 +58,13 @@ export function aiPrompt(definition: DiagramDefinition, direction: string): stri
 		'',
 		'## Or Diagram JSON',
 		'',
-		'Instead of Mermaid you can reply with one Diagram JSON object. Labels in JSON are plain text: do not escape them.',
+		`Instead of Mermaid you can reply with one Diagram JSON object. Labels in JSON are plain text: do not escape them.${quotesEveryLabel ? '' : ' Labels have no spaces at either end.'}`,
 		'',
 		`- \`type\`: \`"${definition.id}"\`.`,
 		definition.directions
 			? `- \`direction\`: ${orList(definition.directions.map((d) => `\`"${d.id}"\``))}.`
 			: '- `direction`: `""` (this type has no direction).',
-		`- \`nodes\`: \`{ "id": "n1", "label": "…", "shape": "…" }\`. \`shape\` is ${orList(definition.shapes.map((shape) => `\`"${shape.id}"\``))}.${graph ? '' : ` Every ${terms.node} except the root has \`"parent": "<id of its parent>"\`.`}`,
+		`- \`nodes\`: \`{ "id": "n1", "label": "…", "shape": "…" }\`. \`shape\` is ${orList(definition.shapes.map((shape) => `\`"${shape.id}"\``))}.${unlabeled.length > 0 ? ` A ${orList(unlabeled.map((shape) => `\`"${shape.id}"\``))} has \`"label": ""\`.` : ''}${graph ? '' : ` Every ${terms.node} except the root has \`"parent": "<id of its parent>"\`.`}`,
 		graph
 			? `- \`links\`: \`{ "from": "n1", "to": "n2", "style": "…", "label": "…" }\`. \`style\` is ${orList(graph.links.map((style) => `\`"${style.id}"\``))}. \`label\` may be left out.${graph.linkEnds ? ` \`from\` can also be ${orList(graph.linkEnds.from.map((end) => `\`"${end.id}"\``))}, and \`to\` ${orList(graph.linkEnds.to.map((end) => `\`"${end.id}"\``))}.` : ''}`
 			: '- `links`: `[]`.',
