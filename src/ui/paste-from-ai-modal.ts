@@ -113,6 +113,10 @@ export class PasteFromAiModal extends Modal {
 		this.modalEl.addClass('is-preview-only');
 		contentEl.createDiv({ cls: 'easy-mermaid-preview-only', text: PREVIEW_ONLY });
 		this.showReasons(contentEl.createDiv({ cls: 'easy-mermaid-paste-reasons' }), reasons);
+		// 理由の行番号は、取り出した Mermaid の行で数える。照らし合わせられるよう、その Mermaid を畳んで見せる。
+		const code = contentEl.createEl('details', { cls: 'easy-mermaid-code' });
+		code.createEl('summary', { text: 'Mermaid code' });
+		code.createEl('pre').createEl('code', { text: source.split('\n').map((line, i) => `${String(i + 1).padStart(3)}  ${line}`).join('\n') });
 		this.preview = new MermaidPreview(this.app, contentEl.createDiv({ cls: 'easy-mermaid-preview' }));
 		void this.preview.render(source);
 		new Setting(contentEl)

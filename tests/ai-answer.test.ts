@@ -17,6 +17,13 @@ describe('extractAnswer', () => {
 		expect(extractAnswer(`text\r\n\`\`\`mermaid\r\n${FLOWCHART.replace(/\n/g, '\r\n')}\r\n\`\`\`\r\n`)).toBe(FLOWCHART);
 	});
 
+	it('reads a fence indented in a list item, taking the indent off its lines', () => {
+		const indented = (indent: string) => ['1. Here is the diagram:', `${indent}\`\`\`mermaid`, ...FLOWCHART.split('\n').map((line) => indent + line), `${indent}\`\`\``].join('\n');
+		expect(extractAnswer(indented('   '))).toBe(FLOWCHART);
+		expect(extractAnswer(indented('    '))).toBe(FLOWCHART);
+		expect(readAnswer(indented('    ')).kind).toBe('gui');
+	});
+
 	it('reads an unclosed block to the end (an answer cut short)', () => {
 		expect(extractAnswer(`Here:\n\`\`\`mermaid\n${FLOWCHART}\n`)).toBe(FLOWCHART);
 	});

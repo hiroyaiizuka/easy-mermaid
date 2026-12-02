@@ -35,8 +35,9 @@ export function readAnswer(text: string): PastedAnswer {
 /** 貼った文はあるが、取り出した図が空のとき（中身の無い ```mermaid ブロックだけ、など）。 */
 export const NO_DIAGRAM = 'No diagram was found in the pasted text. Paste the ```mermaid block (or the JSON) from the answer.';
 
-const OPENING_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-const CLOSING_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+// 答えはノートではないので、リストの中のように字下げしたフェンスも読む（字下げは中身の行から同じ幅だけ落とす）。
+const OPENING_FENCE = /^( *)(`{3,}|~{3,})(.*)$/;
+const CLOSING_FENCE = /^ *(`{3,}|~{3,})[ \t]*$/;
 
 /**
  * AI の答えから図だけを取り出す。フェンスと前後の説明文は落とす。
@@ -60,22 +61,25 @@ function fencedBlock(lines: readonly string[], language: string): string[] | nul
 	let found: string[] | null = null;
 	for (let start = 0; start < lines.length; start++) {
 		const open = lines[start]?.match(OPENING_FENCE);
-		if (!open?.[1]) continue;
-		const fence = open[1];
-		const end = lines.findIndex((line, i) => {
-			const close = i > start ? line.match(CLOSING_FENCE)?.[1] : undefined;
-			return close !== undefined && close[0] === fence[0] && close.length >= fence.length;
-		});
-		const body = lines.slice(start + 1, end === -1 ? undefined : end);
-		if ((open[2]?.trim().split(/\s+/)[0]?.toLowerCase() ?? '') === language) {
+		const fence = open?.[2];
+		if (!open || !fence) continue;
+		let end = start + 1;
+		while (end < lines.length && !closes(lines[end] ?? '', fence)) end++;
+		const indent = open[1]?.length ?? 0;
+		const body = lines.slice(start + 1, end).map((line) => line.slice(Math.min(indent, line.length - line.trimStart().length)));
+		if ((open[3]?.trim().split(/\s+/)[0]?.toLowerCase() ?? '') === language) {
 			if (body.some((line) => line.trim() !== '')) return body;
 			found = [];
 		}
-		if (end === -1) break;
-		// フェンスの中のフェンスらしい行は、別のブロックの始まりではない。
+		// フェンスの中のフェンスらしい行は、別のブロックの始まりではない。閉じていなければ最後まで中。
 		start = end;
 	}
 	return found;
+}
+
+function closes(line: string, fence: string): boolean {
+	const close = line.match(CLOSING_FENCE)?.[1];
+	return close !== undefined && close[0] === fence[0] && close.length >= fence.length;
 }
 
 /** 理由を、最初の `limit` 件と残りの件数にする（モーダルに小さく出す）。 */

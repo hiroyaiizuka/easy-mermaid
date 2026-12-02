@@ -50,6 +50,7 @@ describe('aiPrompt', () => {
 				for (const line of rest) expect(prompt).toContain(`\`    ${line}\``);
 				for (const [, entity] of LABEL_ESCAPES) expect(prompt).toContain(`→ \`${entity}\``);
 				expect(prompt.includes(COLON_ESCAPE), 'only types with labels outside quotes escape ":"').toBe(definition.id === 'sequence' || definition.id === 'state');
+				expect(prompt, 'escapes are not escaped again').toContain('Do not escape the `#` and `;` of an escape again.');
 				expect(prompt).toContain('Reply with one ```mermaid block and nothing else');
 				expect(prompt.endsWith(`\n${PROMPT_REQUEST}`)).toBe(true);
 			});

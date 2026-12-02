@@ -22,14 +22,13 @@ export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: s
 	let handedOver = false;
 	openModal((onClosed) => new PasteFromAiModal(app, {
 		openInGui: (diagram) => {
-			// Insert のモーダルは開いたときのカーソルから入れる所を追うので、貼り付けを開いたときの位置（写した物）に戻してから渡す。
+			// 貼り付けを開いたときの位置（その後の編集に合わせて写した物）を、Insert のモーダルの入れる所にする。
 			const at = tracker.position();
 			if (!at) {
 				new Notice('The note was replaced while this was open, so the place to insert was lost. Nothing was opened.');
 				return;
 			}
-			editor.setCursor(at);
-			openModal((onInsertClosed) => new InsertDiagramModal(app, editor, defaultDirection, onInsertClosed, null, diagram));
+			openModal((onInsertClosed) => new InsertDiagramModal(app, editor, defaultDirection, onInsertClosed, null, { diagram, at }));
 		},
 		// 中身は書き換えない（フェンスは中身より長くする）。
 		insert: (source) => insertAt(editor, cm, tracker.position(), toCodeBlock(source), 'diagram'),

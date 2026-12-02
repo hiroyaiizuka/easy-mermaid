@@ -36,6 +36,7 @@ export function aiPrompt(definition: DiagramDefinition, direction: string): stri
 		`- ${capitalize(terms.node)} ids are \`n1\`, \`n2\`, \`n3\`, … in order. Use no other ids.`,
 		'- A label is one line. Do not write `<br>`.',
 		`- Escape these characters in labels: ${LABEL_ESCAPES.map(([c, entity]) => `${code(c)} → \`${entity}\``).join(', ')}.${quotesEveryLabel ? '' : ` In labels that are not in quotes, also escape \`:\` → \`${COLON_ESCAPE}\`, and trim spaces at both ends.`}`,
+		'- Escape each character once, in the label as you mean it. Do not escape the `#` and `;` of an escape again.',
 		'',
 		`${terms.nodes} (one line each):`,
 		'',

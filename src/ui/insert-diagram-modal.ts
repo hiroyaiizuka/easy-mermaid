@@ -55,16 +55,16 @@ export class InsertDiagramModal extends Modal {
 		private readonly defaultDirection: string,
 		private readonly onClosed: () => void,
 		private readonly edit: EditTarget | null = null,
-		/** 新しく挿入する図を、見本ではなくこの図から始める（「Paste diagram from AI」が AI の答えを開く）。 */
-		start: Diagram | null = null,
+		/** 新しく挿入する図を、見本ではなくこの図から始め、`at`（開く前に写した位置）に入れる（「Paste diagram from AI」が AI の答えを開く）。 */
+		start: { diagram: Diagram; at: EditorPosition } | null = null,
 	) {
 		super(app);
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
-		this.cursor = editor.getCursor('to');
+		this.cursor = start?.at ?? editor.getCursor('to');
 		this.view = editorView(editor);
-		this.preferredDirection = edit?.diagram.direction || start?.direction || defaultDirection;
+		this.preferredDirection = edit?.diagram.direction || start?.diagram.direction || defaultDirection;
 		// 新しく開いたら、空からではなく小さな見本から始める。開き直した図と貼った図は、読み取った中身のまま。
-		this.diagram = edit?.diagram ?? start ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
+		this.diagram = edit?.diagram ?? start?.diagram ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
 		// 開き直した図や見本の id（`n1`…）は保ち、足すノードはその続きの番号にする。
 		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 	}

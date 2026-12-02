@@ -209,6 +209,8 @@ test("shows Mermaid the GUI cannot open as Preview only, and inserts it as it is
   await expect(paste.locator(".easy-mermaid-paste-reasons li").first()).toContainText("Line 2")
   await expect(paste.locator(PREVIEW_SVG)).toContainText("Start")
   await expect(page.locator(".easy-mermaid-modal"), "not in the GUI").toHaveCount(0)
+  await paste.locator(".easy-mermaid-code summary").click()
+  await expect(paste.locator(".easy-mermaid-code code"), "the code the line numbers count in").toContainText("2      A[Start] --> B[Done]")
   await screenshot(page, "ai-paste-02-preview-only.png")
 
   await button(paste, "Insert").click()
