@@ -196,15 +196,19 @@ release.yml が見るのは、タグと `manifest.json` の version・タグの�
 3. タグを打つ日が決まったら、`CHANGELOG.md` の `未リリース` をその日（`YYYY-MM-DD`）に、末尾の比較リンクの `HEAD` を `<version>` に直す PR を main に入れる。日付の PR はタグより先に main に入れる。逆にすると、タグの中の `CHANGELOG.md` が「未リリース」「...HEAD」のまま残る（0.2.0 がそうなった。配布物には影響しない）。タグを打つ日がずれたら、日付も直してから打つ。そのあとで、上の確かめ方で SHA を決める（日付の PR は文書だけなので、オーナーの手の確認はやり直さなくてよい。ただし、その先頭の SHA の push の Check が success であることは、上のとおり確かめる）。
 4. `git tag <version> <SHA>` → `git push origin <version>`。
 
-release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、それより前で落ちれば Release は無く、タグだけが origin に残る。直しが要らない落ち方なら回し直し、要るならタグを消して直してから打ち直す。タグを消すのも打ち直すのも、本人の指示があるときだけ（AGENTS.md）。下の `<tag>` は実際に push したタグの名前、`<version>` は出したい版（`manifest.json` の version）。ふつうは同じで、打ち間違えたときだけ違う。
+release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、それより前で落ちれば Release は無く、タグだけが origin に残る。直しが要らない落ち方なら回し直し、要るならタグを消して直してから打ち直す。回し直しも Release を作るので、タグを消す・打ち直すと同じく、本人の指示があるときだけ（AGENTS.md）。下の `<tag>` は実際に push したタグの名前、`<version>` は出したい版。ふつうは同じで、打ち間違えたときだけ違う。
 
-1. 落ちた理由を読む：`git ls-remote --tags origin` で push したタグ `<tag>` を確かめ、`gh run list --workflow Release --branch <tag> --limit 1`（タグの push の実行は、タグ名がブランチの欄に出る）→ `gh run view <run-id>` で結論を、`gh run view <run-id> --log-failed` で落ちた段のログを見る。スクリプトが `::error::` で出した理由は、ログでは `##[error]` の行になる。CHANGELOG の段なら、どの見出しかリンクがどう違うか（無いときは、あるべき形）が出ている。時間切れや取り消しは `--log-failed` に何も出ないことがあるので、結論（`cancelled` など）で見分ける。`<tag>` の実行が 1 つも無ければ、タグの名前が `X.Y.Z` の形でなく（`v` 付きなど）release.yml が動いていない。手順 4 で `<tag>` を消し、手順 6 で打ち直す。
+1. 落ちた理由を読む：`git ls-remote --tags origin` で push したタグ `<tag>` を確かめ、`gh run list --workflow Release --branch <tag> --limit 1`（タグの push の実行は、タグ名がブランチの欄に出る）→ `gh run view <run-id>` で結論を、`gh run view <run-id> --log-failed` で落ちた段のログを見る。
+   - 実行が終わっている（`completed`）ことを確かめる。動いている間はタグを消さない（`gh release create` は、タグが無いと main の先頭に作り直す）。止めるなら `gh run cancel <run-id>` で止まってから。
+   - スクリプトが `::error::` で出した理由は、ログでは `##[error]` の行になる。CHANGELOG の段なら、どの見出しかリンクがどう違うか（無いときは、あるべき形）が出ている。
+   - 時間切れや取り消しは `--log-failed` に何も出ないことがあるので、結論（`cancelled` など）と、どの段で止まったかで見分ける。
+   - `<tag>` の実行が無ければ（push の直後はまだ出ないので、少し待って見直す）、タグの名前が `X.Y.Z` の形でなく（`v` 付きなど）release.yml が動いていない。手順 4 から進む。
 2. Release が無いことを確かめる：`gh release view <tag>` が `release not found` で終わる。Release があれば（最後の段の途中で落ちたなど。下書きの Release も入る）、回し直しもタグを消すのもせずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
-3. コードの直しが要らない落ち方（`npm ci` の通信・ランナー・時間切れ）なら、タグはそのままで `gh run rerun <run-id>` を打つ。通って、`gh release view <tag>` に `main.js`・`manifest.json`・`styles.css` が付いていれば終わり。また落ちたら手順 1 に戻る。
-4. タグを消す：`git push --delete origin <tag>`。手元にもタグがあれば `git tag -d <tag>`。ほかの手元で古いタグを取ってあれば、そこでも `git tag -d <tag>` してから取り直す（`git fetch` は手元にある同じ名前のタグを上書きしない）。
-5. 直す。どのときも、タグを打つ日がずれたら「2 回目から」の手順 3 で日付も直す。
+3. コードの直しが要らない落ち方（`npm ci` の通信・ランナー・attestation の段の一時的な失敗）で、タグを打った日（JST）のうちなら、タグはそのままで `gh run rerun <run-id>` を打つ。`npm run check` の段で時間切れになったときは、直しが要る側として扱う。通って、`gh release view <tag>` に `main.js`・`manifest.json`・`styles.css` が付いていれば終わり。また落ちたら手順 1 に戻る。日をまたいだら、CHANGELOG の日付が合わなくなるので手順 4 から進む。
+4. タグを消す：`git push --delete origin refs/tags/<tag>`（同じ名前のブランチと取り違えないよう `refs/tags/` を付ける）。手元にもタグがあれば `git tag -d <tag>`。ほかの手元で古いタグを取ってあれば、そこでも `git tag -d <tag>` してから取り直す（`git fetch` は手元にある同じ名前のタグを上書きしない）。
+5. 直す。まず `<tag>` と出したい版 `<version>` を比べる。どのときも、タグを打つ日がずれたら「2 回目から」の手順 3 で日付も直す。
    - タグの名前の方が違った（`<tag>` が `<version>` でない）：版の直しは要らない。
-   - `manifest.json` の version が古いまま（版を上げる PR を入れ忘れた）：「2 回目から」の手順 1 と 2 の PR（CHANGELOG の節も入れる）を main に入れる。
+   - `manifest.json` の version が古いまま（版を上げる PR を入れ忘れた）：「2 回目から」の手順 1〜3（版・CHANGELOG の節・日付とリンク）を main に入れる。
    - CHANGELOG の段：日付とリンクを直す PR を main に入れる。
    - `npm run check` の段：直す PR を main に入れる。配布物に効く所を変えたら、上のタグ前の確かめどおり、オーナーの手の確認をやり直す。
 6. 上のタグ前の確かめ（日付の grep を含む）で SHA を決め直し、その SHA の CHANGELOG を「リリース手順」の冒頭の段落の手元のコマンドでも確かめる（今日の日付かまでは見ないので、grep の代わりにはならない）。そのあと「2 回目から」の手順 4 で `<version>` を打つ。
