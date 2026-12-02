@@ -1,5 +1,6 @@
 import { type Diagram, type DiagramDefinition, type DiagramNode, findById, treeOrder } from './diagram';
 import { diagramDefinition } from './diagrams';
+import { fenceFor } from './mermaid-block';
 
 export const INDENT = '    ';
 export const TREE_INDENT = '  ';
@@ -25,6 +26,8 @@ function bodyLines(definition: DiagramDefinition, diagram: Diagram): string[] {
 	];
 }
 
+/** ```mermaid ブロック（フェンス込み。末尾に改行なし）。フェンスは、中身の行頭のどのバッククォートの並びより長くする（中身でブロックが閉じないように）。 */
 export function toCodeBlock(source: string): string {
-	return '```mermaid\n' + source + '\n```';
+	const fence = fenceFor(source);
+	return `${fence}mermaid\n${source}\n${fence}`;
 }

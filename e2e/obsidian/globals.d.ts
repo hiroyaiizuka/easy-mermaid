@@ -64,8 +64,15 @@ interface Window {
   e2eCanvasLeaf?: E2ELeaf
   /** Excalidraw's automation API, there once the Excalidraw plugin is on (send-to-excalidraw.spec.ts). */
   ExcalidrawAutomate?: E2EExcalidrawAutomate
-  /** Electron's require in the renderer; only @electron/remote is used, to size the window. */
-  require(id: "@electron/remote"): { getCurrentWindow(): { setContentSize(width: number, height: number): void } }
+  /** Electron's require in the renderer: @electron/remote sizes the window, and Electron's clipboard is read and set by ai-paste.spec.ts. */
+  require(id: "@electron/remote"): { getCurrentWindow(): { setContentSize(width: number, height: number): void }; clipboard?: E2EClipboard }
+  require(id: "electron"): { clipboard?: E2EClipboard }
+}
+
+/** Electron's clipboard, as far as ai-paste.spec.ts uses it. */
+interface E2EClipboard {
+  readText(): string
+  writeText(text: string): void
 }
 
 /** The CodeMirror 6 view under an Obsidian editor, as far as markdown-tokens.spec.ts reads it. */

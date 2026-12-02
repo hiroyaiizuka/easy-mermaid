@@ -31,13 +31,32 @@ Obsidian で、Mermaid 記法を書かずに GUI で図を作り、作った図�
 | **Insert Mermaid block from library** | 部品ノートの一覧（新しく更新した順）から部品を選ぶと、続けて何をするかを選べます。「Insert here」でカーソル位置に埋め込みを入れ、「Send to canvas」「Send to Excalidraw」で下の 2 つのコマンドと同じ選択に進みます。 |
 | **Send Mermaid block to canvas** | カーソルのある ```mermaid ブロックを Canvas に置きます。送り先は開いている Canvas・Vault の `.canvas`・「New canvas next to this note」（ノートの隣に `<ノート名>.canvas`）から選び、既存のノードの右隣に置きます。既定は部品ノートを指す File node で、部品を直すと Canvas の図も変わります（部品でないブロックは、先に部品ノートに切り出します）。Text node を選ぶと Mermaid の写しを置きます（部品を直しても変わりません）。 |
 | **Send Mermaid block to Excalidraw** | カーソルのある ```mermaid ブロックを Excalidraw の図面に置きます。[Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin) と [Excalidraw Extras](https://github.com/zsviczian/obsidian-excalidraw-extras) を入れて有効にしておく必要があります（無ければ何も変えずにそう知らせます）。部品でないブロックは、先に部品ノートに切り出します（元の場所は埋め込みに替わります）。送り先は開いている図面・Vault の図面・「New drawing next to this note」（ノートの隣に `<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置きます。Shapes は Excalidraw の図形にして置き、手で直せますが写しです（部品を直しても変わりません。マインドマップなど一部の種類は画像 1 枚になります）。Embed は部品ノートの埋め込みで、部品を直すと図面の中の図も変わります。 |
+| **Copy AI prompt** | 図の種類を選ぶと、AI（ブラウザのチャットなど）に渡す依頼文（英語）をクリップボードにコピーします。依頼文には、その種類で GUI が書く形・見本・Diagram JSON の形が入っていて、最後の「Describe the diagram you want:」の後に欲しい図を書いて AI に送ります。ノートは変わりません。クリップボードに書けないときは、依頼文を見せる画面が開き、手でコピーできます。 |
+| **Paste diagram from AI** | AI の答え（```mermaid ブロック・Mermaid の文・Diagram JSON。前後の説明文は落とします）を貼り、「Open in GUI」で開きます。GUI が書く形なら、いつもの Insert のモーダルで図を見ながら直してから入れます。GUI の形でない Mermaid は「Preview only」の印と描画が出て、そのまま入れる（Insert）か部品ノートにする（Save as part）ことができますが、GUI では直せません。クリップボードの文字は、開いたときに欄に入れておきます。 |
 
-## AI（エージェント）で作る
+## AI で作る
+
+AI に図を作らせる道は 2 つあります。どちらも、プラグインは AI と通信しません。
+
+### エージェントで作る
 
 Claude Code などのエージェントに、部品ノートを書かせられます。エージェントは、このリポジトリのスキル [`skills/easy-mermaid/SKILL.md`](skills/easy-mermaid/SKILL.md) を読み、GUI が書く形の Mermaid を部品フォルダに書きます。書く前と後に、検証コマンド `node scripts/check-part.mjs` で GUI で開けるかを確かめます（開けなければ、どの行を直すかを返します）。書かれた部品は、ほかの部品と同じく一覧・埋め込み・Canvas と Excalidraw に送る・「Edit Mermaid block in GUI」で扱えます。
 
 - スキルと検証コマンドは Release には入っていません。入れているプラグインと同じ版のタグで、このリポジトリを clone し、`npm ci` してから使います（手順はスキルの 1）。
 - プラグインと検証コマンドは通信しません。通信するのは、最初の準備（clone と `npm ci`）だけです。エージェントが Vault に書くのは新しい部品ノートだけです。
+
+### チャットの AI で作る（Obsidian の中でコピーと貼り戻し）
+
+エージェントを使わなくても、ブラウザのチャットなどの AI に図を作らせられます。
+
+1. ノートを開き、図を入れたい所にカーソルを置いて、**Copy AI prompt** を実行し、図の種類を選ぶ。依頼文がクリップボードにコピーされます。
+2. AI のチャットに貼り、最後の「Describe the diagram you want:」の後に欲しい図を書いて送る。
+3. AI の答えをコピーし、Obsidian に戻って **Paste diagram from AI** を実行する。答えは欄に入っているので（入っていなければ貼る）、「Open in GUI」を押す。
+4. Insert のモーダルで図を見ながら直し、「Insert」で入れる。GUI の形でない答えは「Preview only」になり、そのまま入れるか、部品ノートにできます。
+
+- プラグインは AI と通信しません。AI に送るのも、答えを持ち帰るのも、利用者のコピーと貼り付けです。
+- クリップボードを使うのはこの 2 つのコマンドだけです（Copy AI prompt が依頼文を書き、Paste diagram from AI が開いたときに読んで欄に入れます）。
+- AI の答えは、必ずモーダルで図を見てからノートに入ります。
 
 ## 設定
 

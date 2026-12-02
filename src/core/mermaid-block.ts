@@ -107,10 +107,15 @@ export function firstMermaidSource(text: string): string | null {
 	return locateFirstMermaidBlock(text)?.source ?? null;
 }
 
+/** 中身の行頭のどのバッククォートの並びより長いフェンス（3 つ以上）。部品ノートと ```mermaid ブロックを書くときに使う。 */
+export function fenceFor(source: string): string {
+	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
+	return '`'.repeat(Math.max(3, longest + 1));
+}
+
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */
 export function toPartNoteBody(source: string): string {
-	const longest = Math.max(0, ...source.split('\n').map((line) => line.match(/^\s*(`+)/)?.[1]?.length ?? 0));
-	const fence = '`'.repeat(Math.max(3, longest + 1));
+	const fence = fenceFor(source);
 	return `${fence}mermaid\n${source ? `${source}\n` : ''}${fence}\n`;
 }
 

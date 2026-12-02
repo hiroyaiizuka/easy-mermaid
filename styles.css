@@ -116,20 +116,23 @@ body:not(.is-phone) .easy-mermaid-modal {
 }
 
 /* 図は枠に収める。Pele の SVG は幅を枠に合わせて縮めるが、高さには上限が無い。 */
-.easy-mermaid-modal .easy-mermaid-preview .mermaid > svg {
+.easy-mermaid-modal .easy-mermaid-preview .mermaid > svg,
+.easy-mermaid-paste-modal .easy-mermaid-preview .mermaid > svg {
 	display: block;
 	margin-inline: auto;
 	max-width: 100%;
 	max-height: 100cqh;
 }
 
-.easy-mermaid-modal .easy-mermaid-preview-pending {
+.easy-mermaid-modal .easy-mermaid-preview-pending,
+.easy-mermaid-paste-modal .easy-mermaid-preview-pending {
 	position: absolute;
 	inset: 0;
 	visibility: hidden;
 }
 
-.easy-mermaid-modal .easy-mermaid-preview-message {
+.easy-mermaid-modal .easy-mermaid-preview-message,
+.easy-mermaid-paste-modal .easy-mermaid-preview-message {
 	color: var(--text-muted);
 	text-align: center;
 }
@@ -227,4 +230,75 @@ body:not(.is-phone) .easy-mermaid-modal {
 	min-width: 0;
 	max-width: 30%;
 	text-overflow: ellipsis;
+}
+
+/* 「Paste diagram from AI」と「Copy AI prompt」（逃げ道）の欄。 */
+.easy-mermaid-paste-modal .easy-mermaid-paste-input,
+.easy-mermaid-prompt-modal .easy-mermaid-prompt-text {
+	width: 100%;
+	min-height: 12em;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	resize: vertical;
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-paste-reasons,
+.easy-mermaid-prompt-modal .easy-mermaid-prompt-hint {
+	font-size: var(--font-ui-smaller);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-paste-reasons ul {
+	margin-block: var(--size-4-1);
+	padding-inline-start: var(--size-4-5);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-paste-reasons:empty {
+	display: none;
+}
+
+/* Preview only：印・理由・図。図は枠に収め、ボタンはその下にいつも見える。 */
+body:not(.is-phone) .easy-mermaid-paste-modal.is-preview-only {
+	--dialog-width: min(900px, 90vw);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-preview-only {
+	padding: var(--size-4-2) var(--size-4-3);
+	border-radius: var(--radius-s);
+	background-color: var(--background-modifier-hover);
+	font-weight: var(--font-semibold);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-paste-reasons:not(.mod-warning) {
+	color: var(--text-muted);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-preview {
+	height: min(50vh, 420px);
+	padding: var(--size-4-3);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	overflow: auto;
+	position: relative;
+	container-type: size;
+	display: flex;
+	flex-direction: column;
+	justify-content: safe center;
+}
+
+/* Preview only の「Mermaid code」（理由の行番号と照らし合わせる）。 */
+.easy-mermaid-paste-modal .easy-mermaid-code {
+	margin-block: var(--size-4-2);
+	font-size: var(--font-ui-smaller);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-code summary {
+	cursor: var(--cursor);
+	color: var(--text-muted);
+}
+
+.easy-mermaid-paste-modal .easy-mermaid-code pre {
+	max-height: 10em;
+	overflow: auto;
+	margin-block: var(--size-4-1) 0;
+	user-select: text;
 }

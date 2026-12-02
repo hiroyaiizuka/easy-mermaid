@@ -3,10 +3,10 @@ import { App, ButtonComponent, debounce, DropdownComponent, Editor, EditorPositi
 import { choiceOptions, type Diagram, type DiagramDefinition, type DiagramNode, type GraphDefinition, type TreeEntry, treeOrder } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { generateMermaid, toCodeBlock } from '../core/generate';
-import { planInsertion } from '../core/insertion';
-import { movedAwayMessage } from '../core/insertion-notice';
+import { NO_EDITOR } from '../core/notices';
 import { isUntouchedSample, nextNodeNumber, sampleDiagram } from '../core/sample';
-import { editorView, type PositionTracker, readNote, trackPosition } from '../editor-structure';
+import { editorView, type PositionTracker, trackPosition } from '../editor-structure';
+import { insertAt } from '../insert-block';
 import { MermaidPreview } from '../preview';
 import { CLEAR, DiscardConfirmModal, type DiscardPrompt, SWITCH_TYPE } from './discard-confirm-modal';
 
@@ -26,6 +26,8 @@ export class InsertDiagramModal extends Modal {
 	private diagram: Diagram;
 	/** 最後に選んだ向き。向きの無い図を挟んでも、次の向きのある図に引き継ぐ。 */
 	private preferredDirection: string;
+	/** 今の図が、外から渡された図（AI の答え）のままか。見本と同じ中身でも、消す前に確かめる。種類を替えるか Clear すると外れる。 */
+	private holdsGivenDiagram: boolean;
 	private nextNodeNumber: number;
 	/** 木で最後に触った行。「Add topic」はその子を足す。 */
 	private selectedId: string | null = null;
@@ -56,14 +58,17 @@ export class InsertDiagramModal extends Modal {
 		private readonly defaultDirection: string,
 		private readonly onClosed: () => void,
 		private readonly edit: EditTarget | null = null,
+		/** 新しく挿入する図を、見本ではなくこの図から始め、`at`（開く前に写した位置）に入れる（「Paste diagram from AI」が AI の答えを開く）。 */
+		start: { diagram: Diagram; at: EditorPosition } | null = null,
 	) {
 		super(app);
 		// 選択があれば、選んだ文字は残してその後ろに入れる。
-		this.cursor = editor.getCursor('to');
+		this.cursor = start?.at ?? editor.getCursor('to');
 		this.view = editorView(editor);
-		this.preferredDirection = edit?.diagram.direction || defaultDirection;
-		// 新しく開いたら、空からではなく小さな見本から始める。開き直した図は読み取った中身のまま。
-		this.diagram = edit?.diagram ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
+		this.preferredDirection = edit?.diagram.direction || start?.diagram.direction || defaultDirection;
+		// 新しく開いたら、空からではなく小さな見本から始める。開き直した図と貼った図は、読み取った中身のまま。
+		this.diagram = edit?.diagram ?? start?.diagram ?? sampleDiagram(DIAGRAMS[0], this.preferredDirection);
+		this.holdsGivenDiagram = start !== null;
 		// 開き直した図や見本の id（`n1`…）は保ち、足すノードはその続きの番号にする。
 		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 	}
@@ -84,7 +89,7 @@ export class InsertDiagramModal extends Modal {
 			return;
 		}
 		// 構文木が読めないと、コードブロックや frontmatter の中に入れてしまうかもしれない。開かずに知らせる。
-		new Notice('Easy Mermaid cannot read this editor, so it cannot tell where a diagram can go.');
+		new Notice(NO_EDITOR);
 		this.onClosed();
 	}
 
@@ -170,6 +175,7 @@ export class InsertDiagramModal extends Modal {
 	/** 新しい種類の見本に替える。向きは引き継ぐ。 */
 	private switchType(type: string): void {
 		this.diagram = sampleDiagram(diagramDefinition(type), this.preferredDirection);
+		this.holdsGivenDiagram = false;
 		this.nextNodeNumber = nextNodeNumber(this.diagram.nodes);
 		this.selectedId = null;
 		this.renderDefinition();
@@ -183,6 +189,7 @@ export class InsertDiagramModal extends Modal {
 			this.diagram.nodes = [];
 			this.diagram.links = [];
 			this.nextNodeNumber = 1;
+			this.holdsGivenDiagram = false;
 			this.selectedId = null;
 			this.refresh();
 			// 押した Clear は押せなくなるので、フォーカスを次に押す物へ移す。
@@ -196,7 +203,7 @@ export class InsertDiagramModal extends Modal {
 	 * 編集モードの図は、見本と同じ中身でもノートから読んだ物なので確かめる。
 	 */
 	private confirmDiscard(prompt: DiscardPrompt, decided: (confirmed: boolean) => void): void {
-		if (this.isEmpty() || (!this.edit && isUntouchedSample(this.definition, this.diagram))) {
+		if (this.isEmpty() || (!this.edit && !this.holdsGivenDiagram && isUntouchedSample(this.definition, this.diagram))) {
 			decided(true);
 			return;
 		}
@@ -435,26 +442,8 @@ export class InsertDiagramModal extends Modal {
 	}
 
 	private insert(): void {
-		const { editor, view } = this;
 		// 開いている間にノートが変わっていれば、開いたときの位置を今のノートに写してから決める。
-		const cursor = this.tracker?.position();
-		if (!cursor) {
-			new Notice('The note was replaced while this was open, so the place to insert was lost. Nothing was inserted.');
-			return;
-		}
-		const note = view && readNote(view);
-		if (!note) {
-			new Notice('Easy Mermaid could not read the structure of this note, so nothing was inserted.');
-			return;
-		}
-		const block = toCodeBlock(this.source);
-		const insertion = planInsertion(note.lines, cursor, note.structure, block);
-		const { from, to, text } = insertion;
-		editor.replaceRange(text, from, to);
-		editor.setCursor(editor.offsetToPos(editor.posToOffset(from) + text.length));
-		const moved = movedAwayMessage(note.lines, cursor, note.structure, insertion, block, 'diagram');
-		if (moved) new Notice(moved);
-		this.close();
+		if (insertAt(this.editor, this.view, this.tracker?.position() ?? null, toCodeBlock(this.source), 'diagram')) this.close();
 	}
 }
 

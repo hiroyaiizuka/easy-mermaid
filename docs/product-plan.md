@@ -116,7 +116,7 @@ Obsidian 本体との関係（2026-11-28 に Obsidian の配布物と実機で�
   - 直す：このプラグインが GUI で作った ```mermaid ブロックを、GUI のモーダルで開き直して直せる（既存ブロックの GUI 編集。このプラグインが作ったブロックだけ。2026-11-29 の開発マスター決定）。
   - 貯めて使い回す：ノートの中の ```mermaid ブロックを、別ノート（部品ノート）に切り出し、元の場所は部品ノートへの埋め込みに置き換える。部品ノートの一覧から、カーソル位置に埋め込みを挿入できる。
 - **0.2.0（2026-12-02 に出した）**：Canvas と Excalidraw への移植（PR #21・#22）。図の種類と記法を増やす物は 0.2.0 に入らず、「マイルストーン」の「0.3.0 の候補」に回した。2026-11-29 の開発マスター決定：Canvas → Excalidraw の順。Excalidraw は後回しから 0.2.0 に入れた（2026-11-29 の開発マスター決定）。
-- **0.3.0**：AI に図を作らせる（AI ファースト）。後回しから移した（2026-12-02 のオーナーの答え「0.3.0 は AI に図を作らせるから始める」）。中身は下の「0.3.0：AI に図を作らせる」。下の「0.3.0 の候補」の表（図の種類と記法）を 0.3.0 に入れるかは、それぞれのチケットで決める。
+- **0.3.0**：AI に図を作らせる（AI ファースト）。後回しから移した（2026-12-02 のオーナーの答え「0.3.0 は AI に図を作らせるから始める」）。入れるのは (c) エージェントファーストと (b) クリップボードの往復。(a) API を直接呼ぶ物は入れない（2026-12-02 のオーナーの答え）。中身は下の「0.3.0：AI に図を作らせる」。下の「0.3.0 の候補」の表（図の種類と記法）を 0.3.0 に入れるかは、それぞれのチケットで決める。
 - **後回し（時期未定）**：図の一部の切り取り。
 
 MVP に「書く」と「貯めて使い回す」の両方を入れるのは、差別化が「貯めて使い回す」にあり、書くだけでは obsidian-mermaid-gui と同じになるから。
@@ -128,8 +128,8 @@ AI の関わり方は 3 つの案で考えた。
 | 案 | 形 | 0.3.0 に入るか |
 | --- | --- | --- |
 | (c) エージェントファースト | Claude Code などのエージェントが、GUI が読める形で部品ノートを書く。プラグインは部品一覧と GUI でそのまま扱う。プラグインは通信しない | 入る（芯。決定） |
-| (b) クリップボードの往復 | コマンド「Copy AI prompt」（ID `copy-ai-prompt`）が依頼文を clipboard に置き、「Paste diagram from AI」（ID `paste-from-ai`）が AI の答えを受け口に通してモーダルで開く。プラグインは通信しない | オーナーの判断待ち（「オーナーに聞きたいこと」）。ID と表示名はオーナーが決めた（出したら変えられない）。答えが来るまで実装を始めない |
-| (a) API を直接呼ぶ | プラグインから AI の API を呼ぶ。鍵の設定と、通信の明示の opt-in が要る | オーナーの判断待ち（「オーナーに聞きたいこと」） |
+| (b) クリップボードの往復 | コマンド「Copy AI prompt」（ID `copy-ai-prompt`）が依頼文を clipboard に置き、「Paste diagram from AI」（ID `paste-from-ai`）が AI の答えを受け口に通してモーダルで開く。プラグインは通信しない | 入る（2026-12-02 のオーナーの答え）。ID と表示名はオーナーが決めた（出したら変えられない） |
+| (a) API を直接呼ぶ | プラグインから AI の API を呼ぶ。鍵の設定と、通信の明示の opt-in が要る | 入れない（2026-12-02 のオーナーの答え）。0.4.0 以降に、鍵の置き場と通信の明示の opt-in の設計から始める |
 
 **(c) で決まったこと**
 
@@ -144,6 +144,13 @@ AI の関わり方は 3 つの案で考えた。
   2. 来てしまったら Preview only：描画と部品化は許し、「GUI では開けない」の印を出す（今の手書きブロックと同じ扱い）。今の手書きブロックの印は、「Edit Mermaid block in GUI」を打ったときの Notice（`src/edit-block.ts` の `NOT_MADE_BY_GUI`）だけで、部品一覧などに常に見える印は無い。見える印を足すかは、実装の PR で開発マスターに確かめる。
   3. 直させる：検証コマンドがエラー文（何行目が何の形に合わないか）を返し、エージェントはそれで直す。
 - 受け口（Mermaid テキスト → `parseMermaid`／JSON → `generateMermaid` → 読めたらいつもの Insert のモーダルで開く）は、(c) の検証と (b) で共通の 1 つの関数にしてよい（`src/core` に置く）。受入条件（0.3.0）は、この許しに沿って 1 つの関数にする形で書いた（`check-part` と「Edit Mermaid block in GUI」の判定が食い違わないようにするため）。ここの「テキスト → `parseMermaid`」は今の読み取りの判定のことで、受入条件では判定の本体を受け口に移し、`parseMermaid` をその包みにする。`src/core` の関数が返すのは `Diagram` か断る理由までで、モーダルを開くのは呼ぶ側（プラグインの (b) のコマンド）。`src/core` は Obsidian に依存しない。
+
+**(b) で決まったこと**（2026-12-02 のオーナーの答えと開発マスター決定）
+
+- Paste は (c) と同じ受け口（`src/core/receive.ts`）を通し、読めたらいつもの Insert のモーダルで開く（図が見えて直せる）。
+- GUI で読めない図（Mermaid としては描けるが GUI の形でない）は Preview only：描画を見せ、挿入と部品化はできるが GUI では直せない。印（文）を出す。
+- 依頼文には、説明書（SKILL.md）の要点と、今の種類の見本を入れる。依頼文は図の種類の定義から組む（説明書と同じ事実から作る）。
+- Insert のモーダルの中に「Copy AI prompt」のボタンは足さない（後から足せる）。
 
 **守る約束（3 つ）**
 
@@ -270,7 +277,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 ## 受入条件（0.3.0）
 
-(c) エージェントファーストの分だけ書く（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(b)・(a) はオーナーの答えが来てから足す。(c) はコマンドを足さないので、smoke の `COMMAND_IDS` は変わらない。
+(c) エージェントファーストと (b) クリップボードの往復の分を書く（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(a) は 0.3.0 に入れない。(c) はコマンドを足さない。(b) はコマンドを 2 つ足すので、smoke の `COMMAND_IDS` に `copy-ai-prompt`・`paste-from-ai` を足す。
 
 - **スキル `skills/easy-mermaid/SKILL.md`**（リポジトリに同梱。Release には付けない）。エージェントが読めば、GUI で開ける部品ノートを書けるだけの物を書く。
   1. 準備：検証コマンドはこのリポジトリの clone から動かす（スキルのフォルダだけを写しても動かない）。要る準備（clone と、`check-part` を動かすのに要る物）を頭に書く。clone は、利用者が入れているプラグインの版（Vault の `<設定フォルダ>/plugins/easy-mermaid/manifest.json` の `version`）と同じタグにそろえる（main の判定は、入っている版の GUI と違うことがある）。スキルと検証コマンドがあるのは 0.3.0 以上のタグで、入っている版がそれより古ければ、利用者にプラグインの更新を頼む。main の `manifest.json` は出すまで前の版のままなので、版の見比べで捕まえられるのはタグでの食い違いだけ。main の clone では使わない。`check-part` は Vault を受けたら、入っている版と自分の版が違うことを知らせる。
@@ -301,6 +308,23 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
   2. JSON は、`generateMermaid` に渡す前に形を全部確かめ、投げる物を全部理由に変える。`generateMermaid` が投げる物（知らない `type`・`shape`・`style`、木の根が 1 つでない・知らない親・親の輪、辺のある木）と、形の違う物（`nodes`・`links` が配列でない、欄が欠ける、値が文字列でない、`direction` が選べない）の両方。`from` はノードの id か、その種類の `linkEnds.from`、`to` はノードの id か `linkEnds.to`（状態遷移図の `[*]`）なら受ける。木でない種類のノードに `parent` があれば断る（`generateMermaid` が黙って捨てるため。`null` は無いのと同じに扱う）。ほかにも生成で黙って消える物（状態遷移図の choice のラベル、前後の空白など）があるので、最後に、通した Mermaid を読み直した `Diagram` が受けた JSON と同じかを比べ、違えばどの欄が落ちるかを返して断る（木のノードは生成で根から深さ優先に並び直るので、受けた JSON も `treeOrder` の並びにそろえてから比べる）。向きの無い種類（シーケンス図・マインドマップ）の `direction` は空文字だけ受け、ほかは断る。中身の無い欄は欠けてもよい：`direction`（向きの無い種類）・辺の `label` は欠ければ空文字、`links` は欠ければ空、木の根の `parent` は欠けるか `null` なら根とみなす。JSON で断る理由は、生成した後に分かる物（id が `n1`… でない、ラベルに改行がある、など）も、生成した Mermaid の行ではなく JSON の欄（例：`nodes[0].id`）で返す。単体テストで、`generateMermaid` が投げる入力をどれも理由付きで断ることを確かめる。通した Mermaid が同じ判定で読める物だけ受ける（id が `n1`… でない・ラベルに改行がある物は、ここで断る）。
   3. Obsidian に依存しない。`check-part` と、後で (b) が同じ物を使う。
   4. 判定を 2 つ書かない：今の `parseMermaid`（`edit-block` と、切り出しの既定の名前の `defaultPartName` が使う）は、受け口の判定の薄い包み（読めたら `Diagram`、読めなければ `null`）にする。受け口が受ける物は「Edit Mermaid block in GUI」でも開け、断る物は開けない。
+- **Copy AI prompt**（ID `copy-ai-prompt`。(b)。ID と表示名は 2026-12-02 にオーナーが決めた。出したら変えない）
+  1. ノートをエディタで開いているときに出る（ほかのコマンドと同じ `editorCallback`）。実行すると図の種類の一覧（4 種。部品の行き先などと同じ一覧のモーダル）が出る。選ぶと、その種類と設定「Default direction」の向き（向きの無い種類では無し。その種類で選べない向きなら最初の向き。設定の読み方は Insert のモーダルと同じ）の依頼文を clipboard に書き（`navigator.clipboard.writeText`）、Notice「Copied. Paste it into your AI, then run “Paste diagram from AI”.」を出す。ノートは変わらない。一覧を閉じたら何もしない。
+  2. 依頼文（英語。`src/core/ai-prompt.ts`）は、図の種類の定義（`DiagramDefinition` の `header`・`directions`・`shapes`・`links`・`linkEnds`・`sample`）から組み、説明書の文を手で写さない。中身：その種類の GUI が書く形（頭の行、ノードの行の形と選べる形の全部、辺の行の形と選べる辺の全部、状態遷移図の `[*]`、id は `n1` からの連番、字下げ（2 行目から 4 スペース。マインドマップは深さ 1 つにつき 2 スペース）、行の順、ラベルの逃がし方（`src/core/label.ts` の表から））、見本（`sampleDiagram` → `generateMermaid`）、逃げ道の Diagram JSON の形と選べる `type`・`direction`・`shape`・`style` の id と見本（受け口が JSON に求める決まりも：ラベルを書かない形（状態遷移図の choice）は `"label": ""`、引用符で囲まない種類のラベルは前後に空白を置かない）、「答えは ```mermaid ブロック 1 つだけ（または JSON 1 つだけ）で返す。説明は書かない」、逃がしは 1 度だけ（逃がした `#`・`;` をもう一度逃がさない）、最後の行に利用者が書く欄「Describe the diagram you want: 」。
+  3. 単体テスト：4 種それぞれの依頼文に、全部の形と辺の id と行の形が入る。依頼文の見本（Mermaid と JSON）が受け口で読める。依頼文の行の形・頭の行・逃がし方が `skills/easy-mermaid/SKILL.md` の該当節と食い違わない（`tests/skill.test.ts` と同じ読み方で、SKILL.md の見本と依頼文の見本が同じ受け口で同じ種類として読めることと、行の形が両方にあることを比べる）。
+  4. clipboard に書けない（`navigator.clipboard` が無い、または書くのを断る）ときは、依頼文を入れた読み取り専用の欄と「Copy」ボタンのモーダル（題 Copy AI prompt）を開き、手でコピーできるようにする。「Copy」は clipboard にもう一度書き、書けたら同じ Notice を出して閉じる。書けなければ欄の文を全部選び、「Press Ctrl+C (Cmd+C on macOS) to copy the selected prompt.」を出す。
+- **Paste diagram from AI**（ID `paste-from-ai`。(b)）
+  1. ノートをエディタで開いているときに出る。実行すると小さなモーダル（題 Paste diagram from AI）に、AI の答えを貼る欄と「Cancel」「Open in GUI」が出る。clipboard の文字を読めて、AI の答えらしければ（```mermaid のブロック・Mermaid の図の種類の頭の行（`flowchart LR` のように行の全体で）で始まる物・`type` が図の種類の id の Diagram JSON（```json の中でも）。依頼文そのものと、10 万字を超える物は除く）、取り出した図だけ（下の 2）を欄に入れておく（`navigator.clipboard.readText`。clipboard のほかの文は見せない）。答えらしくない物（パスワードなど）は入れない。モバイルでは読まない（OS が貼り付けの許可を聞くため）。読めなくても空の欄で動く。欄が空か空白だけのとき「Open in GUI」は押せない。
+  2. 欄の文から図を取り出す（`src/core`。Obsidian に依存しない）：中身のある最初の ```mermaid ブロック（`~~~` も。info 文字列の最初の語が `mermaid` か `mmd`）の中身。閉じていなければ最後まで。無ければ ```json ブロック、それも無ければ言語の無い ``` ブロックの中身。言語の違うフェンス（```text など）でも、中身が Mermaid の図の種類の頭の行で始まれば、その中身。フェンスが無ければ前の説明文を落とす：図の始まり（Mermaid の頭の行と、その上の `%%` の行・frontmatter の `---`）と `{` で始まる行の先に来た方から（`{` なら対になる `}` まで。文字列の中の括弧は数えず、後ろの説明文も落とす。JSON として読めなければ図の方を取る。図なら最後まで。図の終わりは推さず、後ろの説明文は Preview only のコードと描画に見える）。どちらも無ければ（説明文だけ。AI が断った答えなど）図が無いと知らせる。依頼文ごと貼られたら（下の 5）、依頼文の最後の行より後ろだけを読む（チャットを文としてコピーしてフェンスが消えた答えも読める）。文の中の ```mermaid``` はフェンスと読まない。別のフェンスの中の ```mermaid の行はブロックの始まりと読まない。リストの中のように（空白かタブで）字下げしたフェンスも読み、中身の行から同じ幅の字下げを落とす。フェンスと前後の説明文は落とす。中身の無いブロックしか無ければ、図が無いと知らせる（「No diagram was found in the pasted text. …」。下の 5 と同じ出し方）。取り出した物を受け口（`receiveDiagram`。先頭の空白の後が `{` なら JSON）に通す。```json ブロックの中身が `{` で始まらなければ、Mermaid として読まずに理由を出す（下の 5 と同じ出し方）。
+  3. 受け口が読めたら（`ok`）、貼り付けのモーダルを閉じ、いつもの Insert のモーダル（題 Insert Mermaid diagram。編集モードではない）をその図で開く。図がいつも見え、種類・向き・ラベル・形・辺を直せ、「Insert」でカーソル位置に ```mermaid ブロック（GUI が書く形）が入る。入った後は GUI で作ったブロックと同じで、「Edit Mermaid block in GUI」で開き直せ、切り出せ、送れる。JSON も同じ（通した Mermaid が入る）。貼った図は見本と同じ中身でも、種類を替える・Clear の前に確かめる。
+  4. Mermaid を受け口が断ったら（`refused` で Mermaid）、同じモーダルの中で Preview only の画面に替わる（題は Paste diagram from AI のまま）。出す物：印の文「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」、受け口が返した理由（何行目がどの形に合わないか。最初の 3 件と、残りの件数）を小さく、取り出した Mermaid を行番号付きで畳んで（「Mermaid code」。理由の行番号は、貼った文ではなく取り出した Mermaid の行で数えるため）、`MermaidPreview` で描いた図（取り出した Mermaid そのまま）。ボタンは「Cancel」「Save as part」「Insert」。
+     - 「Insert」は、取り出した Mermaid を書き換えずに ```mermaid ブロックにしてカーソル位置に入れる（Insert のモーダルと同じ入れ方。フェンスは中身の行頭のどのバッククォートの並びより長くする。部品ノートの `toPartNoteBody` とプレビューの描画も同じフェンスにし、見えた物と入る物を同じにする）。そのブロックで「Edit Mermaid block in GUI」を打つと、ノートを変えずに今の Notice（`NOT_MADE_BY_GUI`）で知らせる。
+     - 「Save as part」は、切り出しと同じ名前のモーダル（題 Save diagram as part。既定の名前と、同じ名前があれば聞き直すのは切り出しと同じ。Cancel すると貼った答えの Preview only の画面に戻る）で名前を聞き、部品フォルダに部品ノート（本文は ```mermaid ブロック 1 つ。中身は書き換えない）を作り、カーソル位置に埋め込みを入れる（部品一覧の「Insert here」と同じ入れ方）。Notice「Saved the diagram as <パス>.」。名前のモーダルを閉じたら何も作らない。部品ノートを作った後に埋め込みを入れられなかったら、部品ノートは残して理由を知らせる（部品が貯まる側に倒す）。
+     - Mermaid としても描けない物（```mermaid の中の崩れた文など）は、描画の失敗（Obsidian の描画のエラーの表示）がそのまま見え、ボタンは同じ（利用者が決める）。
+  5. 貼った文が「Copy AI prompt」の依頼文そのもの（最後の行「Describe the diagram you want:」より後ろに図が無い。次の行に続けて書いた欲しい図の説明だけでも）なら、依頼文の見本を答えとして開かず、「This is the prompt from “Copy AI prompt”, not the AI’s answer. …」を出す。JSON として読めない（`unreadable`）か、JSON を受け口が断った（`refused` で JSON）ときは、描く Mermaid が無いので Preview only にしない。貼り付けの画面のまま、欄の下に理由（JSON の欄ごと。最初の 3 件と残りの件数）を出す。欄を直してもう一度「Open in GUI」を押せる。
+  6. AI の答えは必ずモーダルを経てノートに入る（守る約束 1）。貼った文をノートに直接入れる道は無い。Cancel・Esc・× で閉じるとノートは変わらない。開いている間にノートが変わっても、開いたときのカーソルの位置を写して入れる（Insert のモーダルと同じ。Open in GUI も、写した位置から Insert のモーダルを開く。写せなくなっていたら開かずに知らせる）。
+- **(b) で共通**：通信しない。依存を足さない。新しい設定キーを足さない。clipboard を読み書きするのは、この 2 つのコマンドだけ。`npm run review:obsidian` を通し、clipboard を使う所と理由を PR 本文に書く。README のコマンドの表に 2 行と、「AI で作る」の節に Obsidian の中でのコピー → 貼り戻しの手順を書く。
+- **(b) の検証の仕方**（実機 E2E `e2e/specs/ai-paste.spec.ts`）：Copy AI prompt で clipboard に依頼文が入る（Electron の clipboard で読む）。clipboard に書けないようにすると、逃げ道のモーダルの欄に同じ依頼文が入る。Paste に GUI の形の Mermaid（説明文と ```mermaid フェンス付き）を貼って Open in GUI → Insert のモーダルに図が出て、Insert でノートに入り、Edit で開き直せる。JSON を貼っても同じ。GUI の形でない Mermaid を貼ると Preview only の印と理由と描画が出て、Insert でノートにそのまま入り、Edit は今の Notice。Save as part で部品ノートができ、埋め込みが入る。空では押せない。clipboard の文字が欄に入っている。読めた場合の Insert のモーダルと Preview only の画面を 1280×800 で `e2e-results/screenshots/ai-paste-01…` に撮る（CI の `e2e-results` の artifact に上がる）。
 - **Preview only**（GUI で開けない部品ノートの扱い。今の手書きブロックと同じ）
   - 部品フォルダに置いた GUI で開けない部品ノートも、部品一覧に出て、埋め込みでは Obsidian 標準（Pele）が描く。開き直そうとすると、ノートを変えずに「GUI では開けない」と知らせる（今の「Edit Mermaid block in GUI」の文）。プラグインは中身を書き換えない。
 - **出すとき**：README に、スキルと検証コマンドの取り方（GitHub のリポジトリから取る）と使い方を書く（README は出すときに直す）。
@@ -312,7 +336,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 | --- | --- | --- |
 | 0.1.0（`npm version` を打たずに 0.1.0 のまま出す。2026-11-29 の開発マスター決定。手順は `docs/harness.md` の「リリース手順」） | GUI で 4 種の図（フローチャート・シーケンス図・状態遷移図・マインドマップ）を作って挿入する（2 列のモーダル。入力欄の隣に図。幅 900px 未満では 1 列で図が上。低いウィンドウでのふるまいは「受入条件」の Insert の項と README の「分かっている制限」。PR #8・#14・#18・#19）。このプラグインが作ったブロックを GUI で開き直して直す。ブロックを部品ノートに切り出す。部品ノートの一覧から埋め込む。Obsidian 1.15.0 以上 | オーナーが部品ノートの保存形式を決めている（置き場と名前は 2026-11-28 の本人決定。普通の Markdown ノートにすることは、下の「オーナーに聞きたいこと」に残る）。部品ノートの埋め込みで Mermaid が描かれることを実機で確かめてある（PR #3。`e2e/specs/embed-render.spec.ts` が CI の実機 E2E で回る。CI の Obsidian は 1.15.1 に固定）。`npm run check` と実機 E2E が PASS。オーナーが `test-vault/` で確認手順（`docs/harness.md` の「0.1.0 の確認（10 分）」）を通した |
 | 0.2.0 | Canvas・Excalidraw への移植（PR #21・#22）。部品一覧で部品を選んだ後に Insert here／Send to canvas／Send to Excalidraw を選ぶ。変更の一覧は `CHANGELOG.md` | `npm run check` と実機 E2E が PASS。オーナーが `test-vault/` で 0.2.0 の確認手順を通した。Excalidraw の形の既定（`DEFAULT_EXCALIDRAW_PLACEMENT`）が決まった（Shapes。2026-12-02 のオーナーの決定）。0.2.0 は、オーナーが確認手順を通した記録が無いまま、オーナーの「出してよい」で出した（`docs/harness.md` の「0.2.0 のとき（記録）」） |
-| 0.3.0 | AI に図を作らせる（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(c) のスキル `skills/easy-mermaid/SKILL.md` と検証コマンド `scripts/check-part.mjs`、受け口の共通化（`src/core` の 1 つの関数）。(b)・(a) を入れるかはオーナーの判断待ち。下の「0.3.0 の候補」の表を入れるかは、それぞれのチケットで決める | `npm run check` と実機 E2E が PASS。オーナーの手の確認（`test-vault/` の確認手順）を入れるかは、0.3.0 の中身（(b)・(a) を入れるか）が固まった時に決める |
+| 0.3.0 | AI に図を作らせる（「範囲（決定）」の「0.3.0：AI に図を作らせる」）。(c) のスキル `skills/easy-mermaid/SKILL.md` と検証コマンド `scripts/check-part.mjs`、受け口の共通化（`src/core` の 1 つの関数）。(b) のコマンド「Copy AI prompt」「Paste diagram from AI」。(a) は入れない（0.4.0 以降に opt-in の設計から）。下の「0.3.0 の候補」の表を入れるかは、それぞれのチケットで決める | `npm run check` と実機 E2E が PASS。オーナーの手の確認（`test-vault/` の確認手順）を入れるかは、版上げの PR で決める（0.3.0 の中身は (c)+(b) に固まった） |
 | 後回し | 図の一部の切り取り | 着手する前に範囲を決め直す |
 
 0.3.0 の候補（2026-11-29 に開発マスターが 0.2.0 に並べた候補のうち、0.2.0 に入らなかった物。0.2.0 に入ったのは移植（Canvas は PR #21、Excalidraw は PR #22）だけ。入れるかと順番は、それぞれのチケットで決める。記法の細部は「Pele に広げる余地を残す設計」の候補の一覧。そこにあって下の表に無い物（`autonumber`・fork／join・状態遷移図の `note`・マインドマップのクラスと Markdown 文字列）は、入れる版をまだ決めていない）：
@@ -354,7 +378,7 @@ smoke の `COMMAND_IDS`（`e2e/specs/smoke.spec.ts`）は `insert-diagram`・`ex
 
 ⭐ は推奨の強さ。
 
-- **0.3.0 に (b)・(a) を入れるか**（2026-12-02 に足した。(c) は決まった。判断シートは開発マスターが作り、ここは記録。答えが来るまで (b) の実装は始めない）
+- **（答えが出た）0.3.0 に (b)・(a) を入れるか**（2026-12-02 に足した。判断シートは開発マスターが作り、ここは記録。2026-12-02 のオーナーの答え：(b) は推奨どおり 0.3.0 に入れる。(a) は推奨どおり 0.3.0 に入れず、0.4.0 以降に opt-in の設計から始める。下の選択肢は、問いの記録として残す）
   - (b) クリップボードの往復（コマンド「Copy AI prompt」ID `copy-ai-prompt`・「Paste diagram from AI」ID `paste-from-ai`。ID と表示名はオーナーが決めた）
     - ⭐⭐⭐⭐（推奨）0.3.0 に入れる。理由：通信を足さずに、エージェントを使わない人（ブラウザのチャットで AI を使う人）にも届く。受け口は (c) と共通の関数を使うので、足す物はコマンド 2 つと依頼文だけ。AI の答えは必ずモーダルで開くので、守る約束 3 つをそのまま守れる。
     - ⭐⭐ 入れない（(c) だけで出す）。理由：出す物が小さく済むが、エージェントを使わない人には届かない。

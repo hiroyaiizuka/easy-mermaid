@@ -13,6 +13,13 @@ export const EXTRACT_LABELS: PartNameLabels = {
 	button: 'Extract',
 };
 
+/** 「Paste diagram from AI」の Preview only の図を部品にするとき。 */
+export const SAVE_PART_LABELS: PartNameLabels = {
+	title: 'Save diagram as part',
+	desc: 'The diagram is saved as a note with this name, and embedded at the cursor.',
+	button: 'Save',
+};
+
 /** 部品ノートの名前を聞くモーダル。`submit` が文字列を返したら、それを見せて開いたままにする。 */
 export class PartNameModal extends Modal {
 	private input!: TextComponent;
