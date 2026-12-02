@@ -204,14 +204,15 @@ release.yml が落ちたとき（どの版でも）：Release は最後の段で
    - 時間切れや取り消しは `--log-failed` に何も出ないことがあるので、結論（`cancelled` など）と、どの段で止まったかで見分ける。
    - `<tag>` の実行が無ければ（push の直後はまだ出ないので、少し待って見直す）、タグの名前が `X.Y.Z` の形でなく（`v` 付きなど）release.yml が動いていない。手順 4 から進む。
 2. Release が無いことを確かめる：`gh release view <tag>` が `release not found` で終わる。Release があれば（最後の段の途中で落ちたなど。下書きの Release も入る）、回し直しもタグを消すのもせずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
-3. コードの直しが要らない落ち方（`npm ci` の通信・ランナー・attestation の段の一時的な失敗）で、タグを打った日（JST）のうちなら、タグはそのままで `gh run rerun <run-id>` を打つ。`npm run check` の段で時間切れになったときは、直しが要る側として扱う。通って、`gh release view <tag>` に `main.js`・`manifest.json`・`styles.css` が付いていれば終わり。また落ちたら手順 1 に戻る。日をまたいだら、CHANGELOG の日付が合わなくなるので手順 4 から進む。
+3. コードの直しが要らない落ち方（`npm ci` の通信・ランナー・attestation の段の一時的な失敗）で、タグの中の CHANGELOG の日付が今日（JST）なら、タグはそのままで `gh run rerun <run-id>` を打つ。`npm run check` の段で時間切れになったときは、直しが要る側として扱う。通って、`gh release view <tag>` に `main.js`・`manifest.json`・`styles.css` が付いていれば終わり。また落ちたら手順 1 に戻る。日付が今日でなければ、日付を直して打ち直すので手順 4 から進む。
 4. タグを消す：`git push --delete origin refs/tags/<tag>`（同じ名前のブランチと取り違えないよう `refs/tags/` を付ける）。手元にもタグがあれば `git tag -d <tag>`。ほかの手元で古いタグを取ってあれば、そこでも `git tag -d <tag>` してから取り直す（`git fetch` は手元にある同じ名前のタグを上書きしない）。
 5. 直す。まず `<tag>` と出したい版 `<version>` を比べる。どのときも、タグを打つ日がずれたら「2 回目から」の手順 3 で日付も直す。
    - タグの名前の方が違った（`<tag>` が `<version>` でない）：版の直しは要らない。
-   - `manifest.json` の version が古いまま（版を上げる PR を入れ忘れた）：「2 回目から」の手順 1〜3（版・CHANGELOG の節・日付とリンク）を main に入れる。
-   - CHANGELOG の段：日付とリンクを直す PR を main に入れる。
+   - main はもう正しく、タグを古い SHA に打っただけ（`git show origin/main:manifest.json`・`git show origin/main:CHANGELOG.md` が出したい形。0.2.0 の日付の PR と同じ順の誤り）：直しは要らない。
+   - main の `manifest.json` の version も古いまま（版を上げる PR を入れ忘れた）：「2 回目から」の手順 1〜3（版・CHANGELOG の節・日付とリンク）を main に入れる。
+   - main の CHANGELOG も違う：日付とリンクを直す PR を main に入れる。
    - `npm run check` の段：直す PR を main に入れる。配布物に効く所を変えたら、上のタグ前の確かめどおり、オーナーの手の確認をやり直す。
-6. 上のタグ前の確かめ（日付の grep を含む）で SHA を決め直し、その SHA の CHANGELOG を「リリース手順」の冒頭の段落の手元のコマンドでも確かめる（今日の日付かまでは見ないので、grep の代わりにはならない）。そのあと「2 回目から」の手順 4 で `<version>` を打つ。
+6. 上のタグ前の確かめ（日付の grep を含む）で SHA を決め直し、その SHA の CHANGELOG を「リリース手順」の冒頭の段落の手元のコマンドでも確かめる（今日の日付かまでは見ないので、grep の代わりにはならない）。そのあと「2 回目から」の手順 4 で `<version>` を打つ。打ち直した後は、同じタグ名の前の実行と見間違えないよう、`gh run list --workflow Release --branch <version> --limit 1 --json headSha,status,conclusion` の `headSha` が打った SHA と同じかを見る。
 
 0.2.0 のとき（記録）：
 
