@@ -4,7 +4,8 @@ import { positionTracking } from './editor-structure';
 import { extractBlockAtCursor, insertFromLibrary, type OpenModal } from './parts';
 import { libraryPartSender, sendBlockToCanvas } from './send-to-canvas';
 import { libraryPartToExcalidraw, sendBlockToExcalidraw } from './send-to-excalidraw';
-import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings, partsFolderOf } from './settings';
+import { partsFolderOf } from './core/parts-folder';
+import { EasyMermaidSettings, EasyMermaidSettingTab, parseSettings } from './settings';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
 
 // main.ts は登録とライフサイクルだけ。機能は src/ の下のモジュールに置く。

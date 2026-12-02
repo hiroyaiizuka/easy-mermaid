@@ -76,7 +76,13 @@ export function isSameBlock(lines: readonly string[], structure: NoteStructure, 
  * フェンスは字下げ 3 つまで。閉じるフェンスは、開きと同じ記号で同じ長さ以上の、それだけの行。ほかのコードブロックの中は飛ばす。
  */
 export function firstMermaidBlock(text: string): string | null {
-	const lines = text.replace(/\r\n?/g, '\n').split('\n');
+	return locateFirstMermaidBlock(text)?.block ?? null;
+}
+
+/** firstMermaidBlock と、フェンスの間の Mermaid テキストと、開くフェンスの行（0 始まり。改行は `\r\n` も 1 つと数える）。 */
+export function locateFirstMermaidBlock(text: string): { block: string; source: string; start: number } | null {
+	// 先頭の BOM（Windows のエディタが付ける）は、文字として読まない。
+	const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
 	const fenceOf = (line: string) => line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
 	for (let start = 0; start < lines.length; start++) {
 		const line = lines[start] ?? '';
@@ -87,7 +93,9 @@ export function firstMermaidBlock(text: string): string | null {
 			return bare !== undefined && bare.length >= open.length && bare[0] === open[0];
 		};
 		const end = lines.findIndex((candidate, i) => i > start && closes(candidate));
-		if (isMermaidFence(line.trimStart())) return end === -1 ? null : `${lines.slice(start, end + 1).join('\n')}\n`;
+		if (isMermaidFence(line.trimStart())) {
+			return end === -1 ? null : { block: `${lines.slice(start, end + 1).join('\n')}\n`, source: lines.slice(start + 1, end).join('\n'), start };
+		}
 		if (end === -1) return null;
 		start = end;
 	}
@@ -96,8 +104,7 @@ export function firstMermaidBlock(text: string): string | null {
 
 /** 部品ノートの中身から、最初の ```mermaid ブロックのフェンスの間の Mermaid テキスト。無いか閉じていなければ null。 */
 export function firstMermaidSource(text: string): string | null {
-	const block = firstMermaidBlock(text);
-	return block === null ? null : block.split('\n').slice(1, -2).join('\n');
+	return locateFirstMermaidBlock(text)?.source ?? null;
 }
 
 /** 部品ノートの本文。ブロックだけで、フェンスは本文の行頭のどのバッククォートの並びより長くする。 */

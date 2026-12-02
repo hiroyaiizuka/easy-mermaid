@@ -1,6 +1,7 @@
 import { PluginSettingTab, SettingDefinitionItem } from 'obsidian';
 import { choiceOptions, pickChoice } from './core/diagram';
 import { DIRECTIONS } from './core/diagrams/directions';
+import { DEFAULT_PARTS_FOLDER, partsFolderOf } from './core/parts-folder';
 
 export interface EasyMermaidSettings {
 	defaultDirection: string;
@@ -10,7 +11,7 @@ export interface EasyMermaidSettings {
 
 export const DEFAULT_SETTINGS: EasyMermaidSettings = {
 	defaultDirection: 'TB',
-	partsFolder: 'Mermaid',
+	partsFolder: DEFAULT_PARTS_FOLDER,
 };
 
 /** 保存された設定を読み、欠けた値や選べない値は既定に戻す。 */
@@ -18,19 +19,6 @@ export function parseSettings(stored: unknown): EasyMermaidSettings {
 	const data = (typeof stored === 'object' && stored !== null ? stored : {}) as Partial<Record<keyof EasyMermaidSettings, unknown>>;
 	const direction = typeof data.defaultDirection === 'string' ? data.defaultDirection : DEFAULT_SETTINGS.defaultDirection;
 	return { defaultDirection: pickChoice(DIRECTIONS, direction), partsFolder: partsFolderOf(data.partsFolder) };
-}
-
-/**
- * 部品ノートのフォルダ。前後の `/` と空白を落とし、空なら既定に戻す。
- * 設定タブは入力をそのまま settings に書くので、使うたびにもこれを通す。
- */
-export function partsFolderOf(value: unknown): string {
-	if (typeof value !== 'string') return DEFAULT_SETTINGS.partsFolder;
-	// Obsidian の normalizePath と同じく、`\` と続いた `/` を 1 つの `/` にし、NFC にそろえる。
-	const segments = value.normalize('NFC').split(/[\\/]+/).map((segment) => segment.trim()).filter((segment) => segment && segment !== '.');
-	// `..` は Vault の外を指しうる。`.` で始まるフォルダ（`.obsidian` など）は Obsidian が読み込まない。どちらも既定に戻す。
-	if (segments.length === 0 || segments.some((segment) => segment.startsWith('.'))) return DEFAULT_SETTINGS.partsFolder;
-	return segments.join('/');
 }
 
 // 宣言型の設定（Obsidian 1.13 以降）。値の読み書きは既定で this.plugin.settings に対して行われ、saveData まで済む。

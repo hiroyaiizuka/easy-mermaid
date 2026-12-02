@@ -5,6 +5,7 @@ import { isDrawingName } from './core/excalidraw';
 import { movedAwayMessage } from './core/insertion-notice';
 import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
+import { resolveFolder as resolveFolderIn } from './core/parts-folder';
 import { defaultPartName, findTakenName, freePartName, numberedPartName, toPartName } from './core/part-name';
 import { PartLibraryModal } from './ui/part-library-modal';
 import { type PartNameLabels, PartNameModal } from './ui/part-name-modal';
@@ -221,24 +222,12 @@ function namesIn(app: App, folder: string): string[] {
 	return found instanceof TFolder ? found.children.map((child) => child.name) : [];
 }
 
-/**
- * 設定のフォルダを、Vault にあるフォルダの綴りに合わせる（大文字と小文字を区別せずに探す）。
- * macOS や Windows では `mermaid` と `Mermaid` は同じフォルダなので、綴りが違っても同じ物を指す。
- */
+/** 設定のフォルダを、Vault にあるフォルダの綴りに合わせる（`src/core/parts-folder.ts` の `resolveFolder`）。 */
 export function resolveFolder(app: App, folder: string): string {
-	let current: TFolder = app.vault.getRoot();
-	const segments = folder.split('/');
-	for (const [i, segment] of segments.entries()) {
-		const wanted = segment.toLowerCase();
-		const folders = current.children.filter((child): child is TFolder => child instanceof TFolder);
-		// 大文字と小文字を区別するファイルシステムで両方あるときは、綴りがぴったり合う方を使う。
-		// 設定は NFC にそろえてあるが、ディスクの名前は NFD のこともある（macOS の古い Vault や同期ツール）。
-		const next = folders.find((child) => child.name.normalize('NFC') === segment)
-			?? folders.find((child) => child.name.normalize('NFC').toLowerCase() === wanted);
-		if (!next) return [current.path, ...segments.slice(i)].filter((part) => part && part !== '/').join('/');
-		current = next;
-	}
-	return current.path;
+	return resolveFolderIn(folder, (path) => {
+		const parent = path ? app.vault.getAbstractFileByPath(path) : app.vault.getRoot();
+		return parent instanceof TFolder ? parent.children.filter((child) => child instanceof TFolder).map((child) => child.name) : [];
+	});
 }
 
 async function ensureFolder(app: App, folder: string): Promise<void> {
