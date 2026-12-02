@@ -1,3 +1,4 @@
+import { PROMPT_REQUEST } from './ai-prompt';
 import type { Diagram } from './diagram';
 import type { Problem } from './parse';
 import { receiveDiagram } from './receive';
@@ -17,6 +18,8 @@ export type PastedAnswer
 
 export function readAnswer(text: string): PastedAnswer {
 	if (text.trim() === '') return { kind: 'empty' };
+	// 「Copy AI prompt」の依頼文そのもの（AI の答えをコピーし忘れた）。依頼文の見本を答えとして開かない。
+	if (text.includes(PROMPT_REQUEST.trim())) return { kind: 'invalid', reasons: [PROMPT_NOT_ANSWER] };
 	const answer = extractAnswer(text);
 	if (answer === '') return { kind: 'invalid', reasons: [NO_DIAGRAM] };
 	const reception = receiveDiagram(answer);
@@ -35,6 +38,17 @@ export function readAnswer(text: string): PastedAnswer {
 /** 貼った文はあるが、取り出した図が空のとき（中身の無い ```mermaid ブロックだけ、など）。 */
 export const NO_DIAGRAM = 'No diagram was found in the pasted text. Paste the ```mermaid block (or the JSON) from the answer.';
 
+/** 貼った文が、AI の答えではなく「Copy AI prompt」の依頼文のとき。 */
+export const PROMPT_NOT_ANSWER = 'This is the prompt from “Copy AI prompt”, not the AI’s answer. Send it to your AI, then copy the answer and paste it here.';
+
+/** clipboard の文字を、開いたときに欄に入れてよいか。AI の答えらしい物（フェンス・Mermaid の頭の行・JSON）だけにする（パスワードなどを見せない）。 */
+export function looksLikeAnswer(text: string): boolean {
+	if (text.includes(PROMPT_REQUEST.trim())) return false;
+	const kind = readAnswer(text).kind;
+	if (kind === 'gui') return true;
+	return kind !== 'empty' && (/^ *(?:`{3,}|~{3,})/m.test(text) || /^\s*\{/.test(text) || /^\s*(?:flowchart|graph|sequenceDiagram|stateDiagram|mindmap)\b/.test(text));
+}
+
 // 答えはノートではないので、リストの中のように字下げしたフェンスも読む（字下げは中身の行から同じ幅だけ落とす）。
 const OPENING_FENCE = /^( *)(`{3,}|~{3,})(.*)$/;
 const CLOSING_FENCE = /^ *(`{3,}|~{3,})[ \t]*$/;
@@ -50,7 +64,15 @@ export function extractAnswer(text: string): string {
 	// 中身のあるブロックを先に。中身の無いブロックしか無ければ、図が無い（全体を図として読まない）。
 	const fenced = blocks.find((block) => block !== null && block.length > 0) ?? blocks.find((block) => block !== null) ?? null;
 	// 前後の空行は落とす。最初の行の字下げは残す（受け口が、GUI の形でないと断れるように）。
-	return (fenced ?? lines).join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+	return (fenced ?? unfencedJson(lines) ?? lines).join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+}
+
+/** フェンスの無い JSON の前後に説明文があるとき（`Here is the JSON:` の次の行から `{ … }`）、`{` の行から最後の `}` の行まで。 */
+function unfencedJson(lines: readonly string[]): string[] | null {
+	const start = lines.findIndex((line) => line.trimStart().startsWith('{'));
+	const fromEnd = [...lines].reverse().findIndex((line) => line.trimEnd().endsWith('}'));
+	const end = fromEnd === -1 ? -1 : lines.length - 1 - fromEnd;
+	return start > 0 && end >= start ? lines.slice(start, end + 1) : null;
 }
 
 /**
@@ -62,7 +84,8 @@ function fencedBlock(lines: readonly string[], language: string): string[] | nul
 	for (let start = 0; start < lines.length; start++) {
 		const open = lines[start]?.match(OPENING_FENCE);
 		const fence = open?.[2];
-		if (!open || !fence) continue;
+		// バッククォートのフェンスの info にバッククォートは来ない（```mermaid``` と書いた行は、文の中のコード）。
+		if (!open || !fence || (fence.startsWith('`') && open[3]?.includes('`'))) continue;
 		let end = start + 1;
 		while (end < lines.length && !closes(lines[end] ?? '', fence)) end++;
 		const indent = open[1]?.length ?? 0;

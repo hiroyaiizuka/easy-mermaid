@@ -4,6 +4,9 @@ export const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or w
 /** 写し（Canvas の text ノード、Excalidraw の図形）を置いたときに知らせる文。 */
 export const COPY_NOTICE = 'This is a copy. Editing the part will not update it.';
 
+/** モーダルを開いている間にノートが差し替わり、入れる所を写せなくなったとき（文の後ろに、何をしなかったかを足す）。 */
+export const PLACE_LOST = 'The note was replaced while this was open, so the place to insert was lost.';
+
 /** 「Copy AI prompt」が依頼文を clipboard に置いたときに知らせる文。 */
 export const PROMPT_COPIED = 'Copied. Paste it into your AI, then run “Paste diagram from AI”.';
 

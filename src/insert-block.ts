@@ -3,6 +3,7 @@ import { Editor, Notice } from 'obsidian';
 import { planEmbedInsertion } from './core/embed';
 import { planInsertion, type Position } from './core/insertion';
 import { movedAwayMessage } from './core/insertion-notice';
+import { PLACE_LOST } from './core/notices';
 import { readNote } from './editor-structure';
 
 /** 入れる物：```mermaid ブロック（フェンス込み）か、部品の埋め込み（独立した段落にする）。 */
@@ -15,7 +16,7 @@ export type InsertKind = 'diagram' | 'embed';
  */
 export function insertAt(editor: Editor, view: EditorView | null, cursor: Position | null, text: string, kind: InsertKind): boolean {
 	if (!cursor) {
-		new Notice('The note was replaced while this was open, so the place to insert was lost. Nothing was inserted.');
+		new Notice(`${PLACE_LOST} Nothing was inserted.`);
 		return false;
 	}
 	const note = view && readNote(view);

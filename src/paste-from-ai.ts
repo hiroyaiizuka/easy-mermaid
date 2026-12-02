@@ -1,5 +1,6 @@
 import { App, Editor, Notice } from 'obsidian';
 import { toCodeBlock } from './core/generate';
+import { PLACE_LOST } from './core/notices';
 import { editorView, trackPosition } from './editor-structure';
 import { insertAt } from './insert-block';
 import { type NoteView, type OpenModal, saveSourceAsPart } from './parts';
@@ -25,7 +26,7 @@ export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: s
 			// 貼り付けを開いたときの位置（その後の編集に合わせて写した物）を、Insert のモーダルの入れる所にする。
 			const at = tracker.position();
 			if (!at) {
-				new Notice('The note was replaced while this was open, so the place to insert was lost. Nothing was opened.');
+				new Notice(`${PLACE_LOST} Nothing was opened.`);
 				return;
 			}
 			openModal((onInsertClosed) => new InsertDiagramModal(app, editor, defaultDirection, onInsertClosed, null, { diagram, at }));

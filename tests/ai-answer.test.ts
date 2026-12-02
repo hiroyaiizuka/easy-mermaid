@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { extractAnswer, NO_DIAGRAM, readAnswer, shortReasons } from '../src/core/ai-answer';
+import { extractAnswer, looksLikeAnswer, NO_DIAGRAM, PROMPT_NOT_ANSWER, readAnswer, shortReasons } from '../src/core/ai-answer';
+import { aiPrompt } from '../src/core/ai-prompt';
+import { diagramDefinition } from '../src/core/diagrams';
 
 // 「Paste diagram from AI」に貼られた AI の答え：フェンスと説明文を落とし、GUI で開くか、Preview only か、理由だけかを決める。
 
@@ -47,6 +49,16 @@ describe('extractAnswer', () => {
 	it('does not take a ```mermaid line inside another fence as a block', () => {
 		const text = `\`\`\`\`markdown\n\`\`\`mermaid\nmindmap\n\`\`\`\n\`\`\`\`\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``;
 		expect(extractAnswer(text)).toBe(FLOWCHART);
+	});
+
+	it('does not read an inline ```mermaid``` in a sentence as a fence', () => {
+		expect(extractAnswer(`\`\`\`mermaid\`\`\` is what you asked for:\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
+	});
+
+	it('takes unfenced JSON out of the sentences around it', () => {
+		const json = '{\n  "type": "flowchart"\n}';
+		expect(extractAnswer(`Here is the JSON:\n${json}\nHope it helps.`)).toBe(json);
+		expect(extractAnswer(json)).toBe(json);
 	});
 
 	it('takes the whole text, without blank lines around it, when there is no such block', () => {
@@ -109,6 +121,26 @@ describe('readAnswer', () => {
 			expect.stringContaining('nodes[0].id'),
 			expect.stringContaining('nodes[0].shape'),
 		]);
+	});
+});
+
+describe('the prompt pasted back instead of the answer', () => {
+	it('is not opened (its example is not the AI\'s answer), and is not put in the field from the clipboard', () => {
+		const prompt = `${aiPrompt(diagramDefinition('flowchart'), 'TB')}A login flow`;
+		expect(readAnswer(prompt)).toEqual({ kind: 'invalid', reasons: [PROMPT_NOT_ANSWER] });
+		expect(looksLikeAnswer(prompt)).toBe(false);
+	});
+});
+
+describe('looksLikeAnswer', () => {
+	it('fills the field only with text that looks like an answer, not with anything else on the clipboard', () => {
+		expect(looksLikeAnswer(`Here:\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``)).toBe(true);
+		expect(looksLikeAnswer(FLOWCHART)).toBe(true);
+		expect(looksLikeAnswer('graph TD; A-->B')).toBe(true);
+		expect(looksLikeAnswer('{ "type": "flowchart" }')).toBe(true);
+		expect(looksLikeAnswer('hunter2')).toBe(false);
+		expect(looksLikeAnswer('Meeting at 3pm')).toBe(false);
+		expect(looksLikeAnswer('  ')).toBe(false);
 	});
 });
 

@@ -1,5 +1,5 @@
-import { App, ButtonComponent, Modal, Setting, TextAreaComponent } from 'obsidian';
-import { readAnswer, shortReasons } from '../core/ai-answer';
+import { App, ButtonComponent, Modal, Platform, Setting, TextAreaComponent } from 'obsidian';
+import { looksLikeAnswer, readAnswer, shortReasons } from '../core/ai-answer';
 import type { Diagram } from '../core/diagram';
 import { PREVIEW_ONLY } from '../core/notices';
 import { MermaidPreview } from '../preview';
@@ -64,15 +64,19 @@ export class PasteFromAiModal extends Modal {
 		this.onClosed();
 	}
 
-	/** clipboard の文字を読めれば、欄が空のときだけ入れておく。読めなくても（権限が無い・空）空の欄で動く。 */
+	/**
+	 * clipboard の文字が AI の答えらしければ、欄が空のときだけ入れておく。読めなくても（権限が無い・空）空の欄で動く。
+	 * 答えらしくない物（パスワードなど）は見せない。モバイルでは読まない（OS が貼り付けの許可を聞くため。利用者が貼る）。
+	 */
 	private async fillFromClipboard(): Promise<void> {
+		if (Platform.isMobile) return;
 		let text = '';
 		try {
 			text = await navigator.clipboard.readText();
 		} catch {
 			return;
 		}
-		if (this.preview || this.input.getValue() !== '' || text.trim() === '') return;
+		if (this.preview || this.input.getValue() !== '' || !looksLikeAnswer(text)) return;
 		this.input.setValue(text);
 		this.input.inputEl.select();
 		this.update();
