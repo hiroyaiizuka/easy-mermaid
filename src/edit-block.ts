@@ -1,12 +1,11 @@
 import { App, Editor, MarkdownFileInfo, MarkdownView, Notice } from 'obsidian';
 import { generateMermaid } from './core/generate';
 import { blockReplacement, isSameBlock } from './core/mermaid-block';
+import { NOT_MADE_BY_GUI } from './core/notices';
 import { parseMermaid } from './core/parse';
 import { readNote, trackPosition } from './editor-structure';
 import { type OpenModal, pickBlockAtCursor } from './parts';
 import { InsertDiagramModal } from './ui/insert-diagram-modal';
-
-const NOT_MADE_BY_GUI = 'This Mermaid block was not made by the GUI (or was edited by hand), so it can\'t be opened here. Nothing was changed.';
 
 /**
  * カーソルのある ```mermaid ブロックを GUI のモーダルで開き直し、「Save」でブロックを丸ごと書き直す。

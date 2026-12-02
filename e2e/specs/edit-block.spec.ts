@@ -3,6 +3,7 @@ import path from "node:path"
 import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "../fixtures"
 import { drawnDiagramKinds } from "../obsidian/diagrams"
+import { NOT_MADE_BY_GUI } from "../../src/core/notices"
 import { PLUGIN_ID } from "../obsidian/paths"
 
 const EDIT = `${PLUGIN_ID}:edit-block`
@@ -11,7 +12,6 @@ const NOTE = "Note.md"
 const DROPDOWN = "select.dropdown:not(.is-measuring)"
 const LINK_TO = "select.easy-mermaid-link-to:not(.is-measuring)"
 const PREVIEW_SVG = ".easy-mermaid-preview > :not(.easy-mermaid-preview-pending) svg[aria-roledescription]"
-const NOT_MADE_BY_GUI = "This Mermaid block was not made by the GUI (or was edited by hand), so it can't be opened here."
 
 // What the GUI writes for each diagram type (insert-diagram.spec.ts checks the GUI writes exactly this).
 const BLOCKS = {
