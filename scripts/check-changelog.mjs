@@ -2,9 +2,9 @@
 // CHANGELOG.md がリリースできる形かを確かめる。release.yml がタグの中身で回し、手元でもタグの前に回せる。
 //   node scripts/check-changelog.mjs <version> [path]   （path の既定は CHANGELOG.md）
 // 確かめる物：
-//   - `## [<version>] - YYYY-MM-DD` の見出し（`未リリース` のままなら落ちる）。今日の日付かまでは見ない。
+//   - `## [<version>] - YYYY-MM-DD` の見出し（`未リリース` のままや、ありえない日付なら落ちる）。今日の日付かまでは見ない。
 //   - 末尾のリンク `[<version>]: https://github.com/<owner>/<repo>/compare/<前の版>...<version>`。
-//     最初の版は比べる相手が無いので `.../releases/tag/<version>` も通す。`...HEAD` のままなら落ちる。
+//     前の版は、その見出しの 1 つ下にある版の見出し。下に版が無い最初の版は `.../releases/tag/<version>`。
 // 落ちたら GitHub Actions の `::error::` で理由を出し、exit 1。
 import fs from 'node:fs';
 
@@ -15,31 +15,36 @@ if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
 	process.exit(2);
 }
 
-if (!fs.existsSync(file)) {
-	console.error(`::error::${file} not found`);
+const fail = (errors) => {
+	// Actions はメッセージの % と改行を符号として読むので、そのまま出すと表示が変わる。
+	for (const error of errors) console.error(`::error::${error.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
 	process.exit(1);
-}
+};
+
+if (!fs.existsSync(file)) fail([`${file} not found`]);
 
 const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-const v = version.replaceAll('.', '\\.');
+const versions = lines.map((line) => line.match(/^## \[(\d+\.\d+\.\d+)\]/)?.[1]).filter(Boolean);
+const at = versions.indexOf(version);
+if (at < 0) fail([`${file}: no "## [${version}] - YYYY-MM-DD" heading`]);
+
 const errors = [];
 
-const headings = lines.filter((line) => line.startsWith(`## [${version}]`));
-if (!headings.some((line) => new RegExp(`^## \\[${v}\\] - \\d{4}-\\d{2}-\\d{2}\\s*$`).test(line))) {
-	errors.push(headings.length > 0
-		? `${file}: heading must be "## [${version}] - YYYY-MM-DD", found "${headings[0]}"`
-		: `${file}: no "## [${version}] - YYYY-MM-DD" heading`);
+const heading = lines.find((line) => line.startsWith(`## [${version}]`));
+const date = heading.match(/^## \[[\d.]+\] - (\d{4}-\d{2}-\d{2})\s*$/)?.[1];
+const time = Date.parse(`${date}T00:00:00Z`);
+if (!date || Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== date) {
+	errors.push(`${file}: heading must be "## [${version}] - YYYY-MM-DD", found "${heading}"`);
 }
 
+const previous = versions[at + 1];
+const target = previous ? `compare/${previous}...${version}` : `releases/tag/${version}`;
+const expected = `[${version}]: https://github.com/<owner>/<repo>/${target}`;
 const links = lines.filter((line) => line.startsWith(`[${version}]:`));
-const repo = 'https://github\\.com/[^/\\s]+/[^/\\s]+';
-const linkPattern = new RegExp(`^\\[${v}\\]: ${repo}/(compare/\\S+\\.\\.\\.${v}|releases/tag/${v})\\s*$`);
-if (!links.some((line) => linkPattern.test(line))) {
-	errors.push(links.length > 0
-		? `${file}: link must be "[${version}]: https://github.com/<owner>/<repo>/compare/<previous>...${version}", found "${links[0]}"`
-		: `${file}: no "[${version}]: https://github.com/<owner>/<repo>/compare/<previous>...${version}" link`);
+const linked = links.some((line) => line.match(/^\[[\d.]+\]: https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(\S+)\s*$/)?.[1] === target);
+if (!linked) {
+	errors.push(links.length > 0 ? `${file}: link must be "${expected}", found "${links[0]}"` : `${file}: no "${expected}" link`);
 }
 
-for (const error of errors) console.error(`::error::${error}`);
-if (errors.length > 0) process.exit(1);
+if (errors.length > 0) fail(errors);
 console.log(`${file}: ${version} is dated and linked`);
