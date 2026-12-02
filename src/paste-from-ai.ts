@@ -20,7 +20,6 @@ export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: s
 	}
 	// 開いている間にノートが変わっても、開いたときのカーソルの位置を写し続ける（Preview only の Insert と Save as part が使う）。
 	const tracker = trackPosition(cm, editor.getCursor('to'));
-	let handedOver = false;
 	openModal((onClosed) => new PasteFromAiModal(app, {
 		openInGui: (diagram) => {
 			// 貼り付けを開いたときの位置（その後の編集に合わせて写した物）を、Insert のモーダルの入れる所にする。
@@ -33,15 +32,12 @@ export function pasteFromAi(app: App, editor: Editor, view: NoteView, setting: s
 		},
 		// 中身は書き換えない（フェンスは中身より長くする）。
 		insert: (source) => insertAt(editor, cm, tracker.position(), toCodeBlock(source), 'diagram'),
-		// 名前は貼り付けのモーダルの上に重ねて聞く（やめたら Preview only の画面に戻る）。名前が決まったら、追跡は保存と埋め込みが終わるまで続ける。
+		// 名前は貼り付けのモーダルの上に重ねて聞く（やめたら Preview only の画面に戻る）。名前が決まったら、保存の側が入れる所を追い継ぐ。
 		saveAsPart: (source, openChild, named) => {
-			saveSourceAsPart(app, editor, view, cm, tracker, setting, source, openChild, () => {
-				handedOver = true;
-				named();
-			});
+			saveSourceAsPart(app, editor, view, cm, () => tracker.position(), setting, source, openChild, named);
 		},
 	}, () => {
-		if (!handedOver) tracker.stop();
+		tracker.stop();
 		onClosed();
 	}));
 }

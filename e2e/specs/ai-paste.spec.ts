@@ -163,7 +163,7 @@ test("pastes Mermaid the GUI writes from the clipboard, opens it in the Insert m
   await sizeWindow(page)
   await openNote(page, "Text\n", { line: 0, ch: 4 })
   const paste = await openPaste(page, GUI_ANSWER)
-  await expect(answerField(paste), "the clipboard is pasted in").toHaveValue(GUI_ANSWER)
+  await expect(answerField(paste), "the diagram from the clipboard is put in, without the sentences around it").toHaveValue(GUI_BLOCK.join("\n"))
   await button(paste, "Open in GUI").click()
 
   const modal = page.locator(".easy-mermaid-modal")

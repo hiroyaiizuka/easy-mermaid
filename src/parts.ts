@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view';
 import { App, Editor, MarkdownFileInfo, MarkdownView, Modal, normalizePath, Notice, TFile, TFolder, Vault } from 'obsidian';
 import { isDrawingName } from './core/excalidraw';
-import { editorView, type NoteSnapshot, type PositionTracker, readNote, trackPosition } from './editor-structure';
+import { editorView, type NoteSnapshot, readNote, trackPosition } from './editor-structure';
 import type { Position } from './core/insertion';
 import { type BlockAction, embedReplacement, findMermaidBlock, isSameBlock, type MermaidBlock, missingBlockMessage, toPartNoteBody } from './core/mermaid-block';
 import { resolveFolder as resolveFolderIn } from './core/parts-folder';
@@ -188,30 +188,31 @@ function embedAt(app: App, editor: Editor, cm: EditorView, cursor: Position | nu
 
 /**
  * Mermaid テキスト（「Paste diagram from AI」の Preview only の図）を、名前を聞いて部品ノートにし、カーソル位置に埋め込む。
- * 中身は書き換えない。`tracker` は呼んだ側が開いたときのカーソルで作った物。
- * 名前が決まって名前のモーダルが閉じたら `onNamed` を呼ぶ（呼んだ側は、ここから `tracker` を止めない。保存と埋め込みが終わったらここで止める）。
- * 名前のモーダルを閉じただけなら何も作らず、`tracker` も止めない（呼んだ側の画面に戻る）。
+ * 中身は書き換えない。`position` は呼んだ側が追っている、入れる所。名前が決まったら、そこから保存と埋め込みが終わるまで自分で追う。
+ * 名前が決まって名前のモーダルが閉じたら `onNamed` を呼ぶ。名前のモーダルを閉じただけなら何も作らない（呼んだ側の画面に戻る）。
  * 部品ノートを作った後に埋め込めなければ、部品ノートは残して知らせる（部品が貯まる側に倒す）。
  */
 export function saveSourceAsPart(
-	app: App, editor: Editor, view: NoteView, cm: EditorView, tracker: PositionTracker, setting: string, source: string, openModal: OpenModal,
+	app: App, editor: Editor, view: NoteView, cm: EditorView, position: () => Position | null, setting: string, source: string, openModal: OpenModal,
 	onNamed: () => void,
 ): void {
 	const folder = resolveFolder(app, setting);
 	const note = view.file;
 	askPartName(app, folder, source, openModal, SAVE_PART_LABELS, (name) => {
+		const at = position();
+		const tracker = at ? trackPosition(cm, at) : null;
 		createPartNote(app, folder, name, source).then((part) => {
 			if (view.file !== note) {
 				new Notice(`Saved the diagram as ${part.path}, but the note was switched, so it was not embedded.`);
 				return;
 			}
-			if (embedAt(app, editor, cm, tracker.position(), part, note?.path ?? '')) new Notice(`Saved the diagram as ${part.path}.`);
+			if (embedAt(app, editor, cm, tracker?.position() ?? null, part, note?.path ?? '')) new Notice(`Saved the diagram as ${part.path}.`);
 			else new Notice(`Saved the diagram as ${part.path}. Insert it from the library.`);
 		}, (error: unknown) => {
 			new Notice(`Could not save the diagram as a part: ${messageOf(error)}`);
 		}).catch((error: unknown) => {
 			new Notice(`The diagram was saved as a part, but it could not be embedded: ${messageOf(error)}`);
-		}).finally(() => tracker.stop());
+		}).finally(() => tracker?.stop());
 	}, (submitted) => {
 		if (submitted) onNamed();
 	});

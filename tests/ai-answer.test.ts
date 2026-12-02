@@ -38,6 +38,17 @@ describe('extractAnswer', () => {
 		expect(extractAnswer(`\`\`\`json\n{}\n\`\`\`\n\`\`\`mermaid\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
 	});
 
+	it('keeps the %% lines and frontmatter right above an unfenced header', () => {
+		const withInit = `%%{init: {"theme": "dark"}}%%\n${FLOWCHART}`;
+		expect(extractAnswer(`Here:\n${withInit}`)).toBe(withInit);
+		const withTitle = `---\ntitle: Orders\n---\n${FLOWCHART}`;
+		expect(extractAnswer(`Here:\n${withTitle}`)).toBe(withTitle);
+	});
+
+	it('reads a fence whose language is a name every object has (constructor)', () => {
+		expect(extractAnswer(`\`\`\`constructor\n${FLOWCHART}\n\`\`\``)).toBe(FLOWCHART);
+	});
+
 	it('takes a fence with no language when there is no ```mermaid or ```json block', () => {
 		expect(extractAnswer(`Here:\n\`\`\`\n${FLOWCHART}\n\`\`\`\nDone.`)).toBe(FLOWCHART);
 	});
@@ -73,11 +84,14 @@ describe('extractAnswer', () => {
 
 	it('reads a fence of another language when what is inside starts with a Mermaid header', () => {
 		expect(extractAnswer(`Sure:\n\`\`\`text\n${FLOWCHART}\n\`\`\`\nDone.`)).toBe(FLOWCHART);
-		expect(extractAnswer('Run:\n```bash\nls\n```'), 'not a diagram').toBe('Run:\n```bash\nls\n```');
+		expect(extractAnswer('Run:\n```bash\nls\n```'), 'not a diagram').toBe('');
 	});
 
-	it('drops the sentences before an unfenced diagram', () => {
+	it('drops the sentences before and after an unfenced diagram', () => {
 		expect(extractAnswer(`Here is your diagram:\n${FLOWCHART}`)).toBe(FLOWCHART);
+		expect(extractAnswer(`${FLOWCHART}\n\nThis shows Start going to Done.`)).toBe(FLOWCHART);
+		expect(extractAnswer('Here:\nflowchart\n    A --> B'), 'a header with no direction').toBe('flowchart\n    A --> B');
+		expect(extractAnswer('Here:\nblock-beta\n  a b'), 'other types').toBe('block-beta\n  a b');
 		const mindmap = 'mindmap\n  root((Plan))\n    {{Idea}}';
 		expect(extractAnswer(mindmap), 'a line starting with "{" inside Mermaid is not JSON').toBe(mindmap);
 		expect(readAnswer(mindmap).kind).toBe('previewOnly');
@@ -135,8 +149,12 @@ describe('readAnswer', () => {
 		expect(answer.problems[0]?.message).toContain('Line 1');
 	});
 
-	it('is Preview only even for text that is not Mermaid at all (the drawing shows the error)', () => {
-		expect(readAnswer('I cannot draw that.').kind).toBe('previewOnly');
+	it('finds no diagram in sentences alone (an AI that declined), and does not offer to insert them', () => {
+		expect(readAnswer('Sorry, I cannot draw that.')).toEqual({ kind: 'invalid', reasons: [NO_DIAGRAM] });
+	});
+
+	it('is Preview only for fenced text that does not draw (the drawing shows the error)', () => {
+		expect(readAnswer('```mermaid\nnot a diagram\n```').kind).toBe('previewOnly');
 	});
 
 	it('is invalid, with reasons and no preview, for broken JSON and JSON the GUI cannot take', () => {
@@ -165,6 +183,8 @@ describe('the prompt pasted back instead of the answer', () => {
 		expect(looksLikeAnswer(exchange)).toBe(true);
 		// A chat copied as text loses the fences of the answer.
 		expect(readAnswer(`${prompt}\n\nAssistant:\n${FLOWCHART}`).kind).toBe('gui');
+		// The request typed on the line after the prompt is still the prompt.
+		expect(readAnswer(`${prompt}\nwith three steps`)).toEqual({ kind: 'invalid', reasons: [PROMPT_NOT_ANSWER] });
 	});
 });
 
