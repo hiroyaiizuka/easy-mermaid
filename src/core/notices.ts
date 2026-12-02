@@ -18,3 +18,30 @@ export const COPY_BY_HAND = 'Press Ctrl+C (Cmd+C on macOS) to copy the selected 
 
 /** 「Paste diagram from AI」で、GUI の形でない Mermaid を貼ったときの印（Preview only）。 */
 export const PREVIEW_ONLY = 'Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.';
+
+/** 「Ask Claude Code for a diagram」で、claude が見つからなかったとき（設定の「Claude Code path」が空で、自動で探しても無い）。 */
+export const CLAUDE_NOT_FOUND = 'Claude Code was not found. Install it (https://claude.com/claude-code) or set its path in Settings → Easy Mermaid → Claude Code path. Copy AI prompt still works without it.';
+
+/** 設定の「Claude Code path」の場所に、実行できる claude が無いとき。 */
+export function claudePathUnusable(path: string): string {
+	return `Claude Code could not be run from ${path}. Fix Settings → Easy Mermaid → Claude Code path, or leave it empty to find it automatically.`;
+}
+
+/** 「Ask」を押してから答えが来るまでの表示（経過秒）。 */
+export function askingClaude(seconds: number): string {
+	return `Asking Claude Code… ${seconds} s`;
+}
+
+/** claude の場所を探している間の表示（ログインシェルに聞くのは 3 秒まで）。 */
+export const LOOKING_FOR_CLAUDE = 'Looking for Claude Code…';
+
+/** 時間切れで止めたとき。 */
+export function claudeTimedOut(seconds: number): string {
+	return `Claude Code did not answer within ${seconds} s, so it was stopped.`;
+}
+
+/** Claude Code が答えなかった・図を返さなかったときの文の頭（後ろに理由）。 */
+export const CLAUDE_FAILED = 'Claude Code could not make the diagram.';
+
+/** Node の子プロセスを起こせない所（モバイル）で呼ばれたとき。コマンドはデスクトップアプリでしか登録しないので、ふつうは出ない。 */
+export const CLAUDE_DESKTOP_ONLY = 'Claude Code can only be run from the Obsidian desktop app.';

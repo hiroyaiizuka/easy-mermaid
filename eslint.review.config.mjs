@@ -61,8 +61,16 @@ export default [
   // rule off here would make every existing directive unused, and the
   // recommended config sets reportUnusedDisableDirectives to "error".
   // Do not re-declare the `import` plugin: recommended already registers it.
+  //
+  // src/claude-code.ts is the one module that runs the user's local Claude Code
+  // (0.3.0, entry (iii)). It loads Node builtins only through import() behind
+  // `if (!Platform.isDesktop) throw`, which is exactly the form the published
+  // obsidianmd/no-nodejs-modules accepts. import/no-nodejs-modules cannot see
+  // that guard, so it stays off for that file only; obsidianmd/no-nodejs-modules
+  // still runs on it, and the capability disclosures below still report it.
   {
     files: ["src/**/*.ts"],
+    ignores: ["src/claude-code.ts"],
     rules: {
       "import/no-nodejs-modules": "error",
     },
