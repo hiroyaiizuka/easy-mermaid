@@ -39,6 +39,12 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	// プラグインではなく、release.yml が Node で回す scripts/check-changelog.mjs を、Node から起動して試すテスト。
+	{
+		files: ['tests/check-changelog.test.ts'],
+		languageOptions: { globals: globals.node },
+		rules: { 'obsidianmd/no-nodejs-modules': 'off' },
+	},
 	{
 		files: ['src/**/*.ts', 'tests/**/*.ts'],
 		...stylistic.configs.customize({

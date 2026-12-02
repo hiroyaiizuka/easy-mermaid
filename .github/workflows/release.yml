@@ -30,6 +30,9 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match manifest.json version $version"
             exit 1
           fi
+      # 日付を直す PR をタグの後に入れると、タグの中の CHANGELOG が「未リリース」のまま残る（0.2.0 で起きた）
+      - name: タグの中の CHANGELOG.md に、この版の日付と比較リンクがあるか確かめる
+        run: node scripts/check-changelog.mjs "$GITHUB_REF_NAME"
       # ここで落ちたら Release は作られない（Obsidian の審査で落ちるものを先に止める）
       - run: npm run check
       - uses: actions/attest-build-provenance@v4
