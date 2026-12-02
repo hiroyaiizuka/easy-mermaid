@@ -2,48 +2,54 @@
 // CHANGELOG.md がリリースできる形かを確かめる。release.yml がタグの中身で回し、手元でもタグの前に回せる。
 //   node scripts/check-changelog.mjs <version> [path]   （path の既定は CHANGELOG.md）
 // 確かめる物：
-//   - `## [<version>] - YYYY-MM-DD` の見出し（`未リリース` のままや、ありえない日付なら落ちる）。今日の日付かまでは見ない。
-//   - 末尾のリンク `[<version>]: https://github.com/<owner>/<repo>/compare/<前の版>...<version>`。
+//   - `## [<version>] - YYYY-MM-DD` の見出しが 1 つ（`未リリース` のままや、ありえない日付なら落ちる）。今日の日付かまでは見ない。
+//   - 末尾のリンク `[<version>]: https://github.com/<owner>/<repo>/compare/<前の版>...<version>` が 1 つ
+//     （Markdown は同じ名前のリンクの最初の 1 つを使うので、古い `...HEAD` の行が上に残っていても落とす）。
 //     前の版は、その見出しの 1 つ下にある版の見出し。下に版が無い最初の版は `.../releases/tag/<version>`。
 // 落ちたら GitHub Actions の `::error::` で理由を出し、exit 1。
 import fs from 'node:fs';
 
-const [version, file = 'CHANGELOG.md'] = process.argv.slice(2);
-
-if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
-	console.error('usage: node scripts/check-changelog.mjs <version> [path]   (version is X.Y.Z, no "v")');
-	process.exit(2);
-}
-
+// Actions はメッセージの % と改行を符号として読むので、そのまま出すと表示が変わる。
+const annotate = (message) => console.error(`::error::${message.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
 const fail = (errors) => {
-	// Actions はメッセージの % と改行を符号として読むので、そのまま出すと表示が変わる。
-	for (const error of errors) console.error(`::error::${error.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+	errors.forEach(annotate);
 	process.exit(1);
 };
 
+const [version, file = 'CHANGELOG.md'] = process.argv.slice(2);
+if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
+	fail([`version must be X.Y.Z without "v", got "${version ?? ''}" (usage: node scripts/check-changelog.mjs <version> [path])`]);
+}
 if (!fs.existsSync(file)) fail([`${file} not found`]);
 
 const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-const versions = lines.map((line) => line.match(/^## \[(\d+\.\d+\.\d+)\]/)?.[1]).filter(Boolean);
-const at = versions.indexOf(version);
-if (at < 0) fail([`${file}: no "## [${version}] - YYYY-MM-DD" heading`]);
+const sections = lines.flatMap((line) => {
+	const found = line.match(/^## \[(\d+\.\d+\.\d+)\]/);
+	return found ? [{ version: found[1], line }] : [];
+});
+const mine = sections.filter((section) => section.version === version);
+if (mine.length === 0) fail([`${file}: no "## [${version}] - YYYY-MM-DD" heading`]);
+if (mine.length > 1) fail([`${file}: ${mine.length} headings for ${version}: ${mine.map((section) => `"${section.line}"`).join(', ')}`]);
 
 const errors = [];
 
-const heading = lines.find((line) => line.startsWith(`## [${version}]`));
+const heading = mine[0].line;
 const date = heading.match(/^## \[[\d.]+\] - (\d{4}-\d{2}-\d{2})\s*$/)?.[1];
 const time = Date.parse(`${date}T00:00:00Z`);
 if (!date || Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== date) {
 	errors.push(`${file}: heading must be "## [${version}] - YYYY-MM-DD", found "${heading}"`);
 }
 
-const previous = versions[at + 1];
+const previous = sections[sections.indexOf(mine[0]) + 1]?.version;
 const target = previous ? `compare/${previous}...${version}` : `releases/tag/${version}`;
 const expected = `[${version}]: https://github.com/<owner>/<repo>/${target}`;
 const links = lines.filter((line) => line.startsWith(`[${version}]:`));
-const linked = links.some((line) => line.match(/^\[[\d.]+\]: https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(\S+)\s*$/)?.[1] === target);
-if (!linked) {
-	errors.push(links.length > 0 ? `${file}: link must be "${expected}", found "${links[0]}"` : `${file}: no "${expected}" link`);
+if (links.length === 0) {
+	errors.push(`${file}: no "${expected}" link`);
+} else if (links.length > 1) {
+	errors.push(`${file}: ${links.length} links for ${version}, keep only "${expected}": ${links.map((line) => `"${line}"`).join(', ')}`);
+} else if (links[0].match(/^\[[\d.]+\]: https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(\S+)\s*$/)?.[1] !== target) {
+	errors.push(`${file}: link must be "${expected}", found "${links[0]}"`);
 }
 
 if (errors.length > 0) fail(errors);

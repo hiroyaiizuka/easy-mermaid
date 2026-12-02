@@ -76,6 +76,24 @@ describe('check-changelog', () => {
 		expect(run('0.2.0', { ...RELEASED, link: `[0.2.0]: ${REPO}/releases/tag/0.2.0` }).status).toBe(1);
 	});
 
+	it('fails a stale HEAD link left above the right one, because Markdown uses the first', () => {
+		const result = run('0.2.0', { ...RELEASED, link: `[0.2.0]: ${REPO}/compare/0.1.0...HEAD\n${RELEASED.link}` });
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('2 links for 0.2.0');
+	});
+
+	it('fails a section without its link', () => {
+		const result = run('0.2.0', { ...RELEASED, link: '' });
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain(`no "[0.2.0]: https://github.com/<owner>/<repo>/compare/0.1.0...0.2.0" link`);
+	});
+
+	it('fails a version with two sections', () => {
+		const result = run('0.2.0', { ...RELEASED, heading: `${RELEASED.heading}\n\n## [0.2.0] - 未リリース` });
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain('2 headings for 0.2.0');
+	});
+
 	it('fails a version that has no section', () => {
 		const result = run('0.3.0', RELEASED);
 		expect(result.status).toBe(1);
