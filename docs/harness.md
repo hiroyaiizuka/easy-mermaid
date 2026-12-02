@@ -190,7 +190,7 @@
    npm ci
    git log --oneline f3cf469a..HEAD -- src cli scripts/check-part.mjs styles.css manifest.json versions.json package.json package-lock.json esbuild.config.mjs tsconfig.json .nvmrc
    ```
-   - 見える物：`git rev-parse` の 2 行が同じ SHA（違えば手元の main に push していないコミットがある）。最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器が変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` を控える。
+   - 見える物：`git rev-parse` の 2 行が同じ SHA（違えば手元の main に push していないコミットがある）。最後の行が何も出さない（差し替えたビルドの後に、配布物に効く所（リリース手順の一覧と同じ）と、`check-part` の `cli/` と起動器が変わっていない）。何か出たとき（と手順 1 の sha1 が違ったとき）は、`npm run build` をして、`cp main.js manifest.json styles.css test-vault/.obsidian/plugins/easy-mermaid/` で 3 ファイルを置き直し、`git rev-parse HEAD` と新しい sha1 を控える（このときは、下に写した英語の文や版が今のビルドと違うことがある。違った所はメモに書く）。
    - スキルの 1（準備）の「入っている版のタグに clone をそろえる」は、この確認では飛ばす。入っているプラグインも clone も manifest が 0.2.0 なので、`check-part --vault` の版の照合は通る（0.2.0 のタグには `check-part` が無い）。
 3. Obsidian で `test-vault` を開く。開いていたら、設定 → コミュニティプラグインで Easy Mermaid を一度オフにしてオンにし、新しいビルドを読み込む。ノート（`Try.md` など）をエディタで開いておく（コマンドはエディタでしか出ない。既定の編集モードは「0.1.0 の確認」のとおりソースモード）。
    - 前の確認で Easy Mermaid の設定（Default direction・Parts folder）を変えていたら、既定（Top to bottom・`Mermaid`）に戻す（下の見える物は既定で書いた）。
@@ -204,7 +204,7 @@
    - 「Obsidian で開くのは私がやる」と書く理由：エージェントが `obsidian` CLI を打てるかはオーナーの設定次第で、打てなくても確かめは成り立つ。それに、この clone の AGENTS.md はエージェントにオーナーの Obsidian（CLI のソケット）を触らせないので、ここでは開かせない。CLI を打てる、別の場所のエージェントなら、SKILL.md の 10 の手順で開かせてもよい。
    - この clone は開発用なので、エージェントが AGENTS.md の開発の決まり（playbook・開発メモリ・「オーナーの Vault に触れない」）を持ち出して止まることがある。そのときは「上のとおり、test-vault に部品を 1 つ書くだけでよい」と返す。それでも書かなければ、その返事をメモ欄に写して先に進む。
    - 見える物（Claude Code 側）：`check-part` を 3 回打つ。部品フォルダを聞く 1 回（`--vault` だけ。`type` は出ない）、置く前（`--stdin --target`）、置いた後（ノートのパス）。どれも exit 0。後の 2 回の JSON の `type` が `flowchart`、`partsFolder` が `Mermaid`（Parts folder の設定を変えていなければ）、`installedVersion` と `cloneVersion` がどちらも `0.2.0`。`test-vault/Mermaid/<名前>.md` ができる（本文は ```mermaid ブロックだけ）。
-   - 失敗の見え方：exit 1 なら、エージェントが `problems` の行を読んで直し、もう一度確かめるはず。直し切れずに終わったら、JSON の `problems` を下のメモ欄に写す。exit 4（版）なら、手順 1〜2 のどちらかがずれている（図は直させない）。
+   - 失敗の見え方：exit 1 なら、エージェントが `problems` の行を読んで直し、もう一度確かめるはず。直し切れずに終わったら、JSON の `problems` を下のメモ欄に写す。exit 3（ノートの形・名前・フォルダ）は、エージェントがノートを直すはず。exit 4（版）は、メッセージを読む：版が違うなら手順 1〜2 のどちらかがずれている、プラグインや `data.json` が読めないならそのファイル（図は直させない）。exit 2（呼び方）・70（`check-part` の故障）は、JSON をそのままメモ欄に写す。
 6. Obsidian に戻り、ノートの空行で **Insert Mermaid block from library**。
    - 見える物：一覧の先頭（新しく更新した順）に、手順 5 の部品が出る。選ぶと続けて何をするかを聞かれ、「Insert here」で埋め込み（同じ名前のノートがほかに無ければ `![[<名前>]]`。リンクの形は Obsidian の「ファイルとリンク」の設定に従う）が入り、閲覧モードで図が描かれる。
 7. `Mermaid/<名前>.md` を開き、ブロックの中にカーソルを置いて **Edit Mermaid block in GUI**。
@@ -221,9 +221,9 @@
     - 見える物：題が Paste diagram from AI のモーダル。答えの中の図（ブロックの中身か JSON）だけが欄に入って選ばれている（入っていなければ Cmd+V で答えを丸ごと貼る）。「Open in GUI」を押す。
 11. 次のどれかになる。どれになったかを、下のメモ欄に書く。
     - A：題が Insert Mermaid diagram のいつものモーダルが開き、左に AI が書いたノードと線、右に図。「Insert」で、手順 10 のカーソルの所にブロックが入る。
-    - B：Paste diagram from AI のモーダル（題はそのまま）の中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる。その下に読めなかった理由（3 行まで。多ければ「…and N more.」）、「Mermaid code」の畳み（理由の行番号つき）、描画。「Insert」でそのままブロックが入る。「Save as part」なら名前を聞かれ（題は Save diagram as part）、「Save」で「Saved the diagram as Mermaid/<名前>.md.」の通知と、カーソルの所に埋め込み。
+    - B：Paste diagram from AI のモーダル（題はそのまま）の中が「Preview only. The GUI can’t open this diagram (not in the shape the GUI writes), but you can insert it or save it as a part.」の画面に替わる。その下に読めなかった理由（3 つまで。多ければ 4 行目に「…and N more.」）、「Mermaid code」の畳み（理由の行番号つき）、描画。「Insert」でそのままブロックが入る。「Save as part」なら名前を聞かれ（題は Save diagram as part）、「Save」で「Saved the diagram as Mermaid/<名前>.md.」の通知と、カーソルの所に埋め込み。
     - C：貼る画面のまま、欄の下に理由が出る（例：「No diagram was found in the pasted text. Paste the ```mermaid block (or the JSON) from the answer.」）。コピーし損ねたときや、GUI が受けない Diagram JSON のとき。答えをコピーし直す。
-12. もう 1 回、別の種類（Sequence diagram か Mind map）で手順 8〜11 をする。できれば Claude と ChatGPT で 1 回ずつ。
+12. もう 1 回、別の種類（Sequence diagram か Mind map）で手順 8〜11 をする。できれば Claude と ChatGPT で 1 回ずつ（10 分に収まらなければ、この手順は後に回してよい。メモ欄の行が増えるほど、開発マスターの判断の材料になる）。
 13. （任意）Diagram JSON を試す：同じチャットで「Reply with the Diagram JSON instead.」と頼み直し、答えを手順 10 から貼る。JSON は A か C になる（```json のフェンスの中身が Mermaid だったときは Mermaid として読むので、B もありうる）。
 
 #### 最後に（1 分）
