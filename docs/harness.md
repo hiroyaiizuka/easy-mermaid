@@ -198,12 +198,12 @@ release.yml が見るのは、タグと `manifest.json` の version・タグの�
 
 release.yml が落ちたとき（どの版でも）：Release は最後の段で作るので、それより前で落ちれば Release は無く、タグだけが origin に残る。タグを消して直してから打ち直す。タグを消すのも打ち直すのも、本人の指示があるときだけ（AGENTS.md）。
 
-1. 落ちた理由を読む：`gh run list --workflow Release --branch <version> --limit 1`（タグの push の実行は、タグ名がブランチの欄に出る）→ `gh run view <run-id> --log-failed`。CHANGELOG の段なら、`::error::` に、どの見出しかリンクがどう違うか（無いときは、あるべき形）が出ている。
-2. コードの直しが要らない落ち方（`npm ci` の通信・ランナー・時間切れ）なら、タグはそのままで `gh run rerun <run-id>` を打つ。ここで終わり。
-3. Release が無いことを確かめる：`gh release view <version>` が `release not found` で終わる。Release があれば（最後の段の途中で落ちたなど）、タグを消さずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
+1. 落ちた理由を読む：`gh run list --workflow Release --branch <version> --limit 1`（タグの push の実行は、タグ名がブランチの欄に出る）→ `gh run view <run-id> --log-failed`。スクリプトが `::error::` で出した理由は、ログでは `##[error]` の行になる。CHANGELOG の段なら、どの見出しかリンクがどう違うか（無いときは、あるべき形）が出ている。実行が 1 つも無ければ、タグの名前が `X.Y.Z` の形でなく（`v` 付きなど）release.yml が動いていない。手順 4 でタグを消し、正しい名前で打つ。
+2. Release が無いことを確かめる：`gh release view <version>` が `release not found` で終わる。Release があれば（最後の段の途中で落ちたなど。下書きの Release も入る）、rerun もタグを消すのもせずに止まって本人に聞く（BRAT やコミュニティプラグインの一覧が読んでいるかもしれない）。
+3. コードの直しが要らない落ち方（`npm ci` の通信・ランナー・時間切れ）なら、タグはそのままで `gh run rerun <run-id>` を打つ。通って、`gh release view <version>` に `main.js`・`manifest.json`・`styles.css` が付いていれば終わり。また落ちたら手順 1 に戻る。
 4. タグを消す：`git push --delete origin <version>`。手元にもタグがあれば `git tag -d <version>`。ほかの手元で古いタグを取ってあれば、そこでも `git tag -d <version>` してから取り直す（`git fetch` は手元にある同じ名前のタグを上書きしない）。
-5. 直す。タグの名前の方が違ったとき（`manifest.json` の version が正しい）は、main は直さず、正しい版の名前で手順 6 に進む。そうでなければ、版の番号は変えずに、落ちた理由の物（CHANGELOG の日付とリンクなど）を直す PR を main に入れる。
-6. 上のタグ前の確かめで SHA を決め直し、その SHA の CHANGELOG を、この節の冒頭の段落の手元のコマンドで確かめる（0 で終われば通る）。そのあと「2 回目から」の手順 4 で打ち直す。
+5. 直す。タグの名前の方が違ったとき（`manifest.json` の version が出したい版）は、版の直しは要らず、正しい名前で打ち直す。`manifest.json` の version が古いまま（版を上げる PR を入れ忘れた）なら「2 回目から」の手順 1 の PR を、CHANGELOG なら日付とリンクを直す PR を main に入れる。どちらのときも、タグを打つ日がずれたら「2 回目から」の手順 3 で日付も直す。
+6. 上のタグ前の確かめ（日付の grep を含む）で SHA を決め直し、その SHA の CHANGELOG をこの節の冒頭の段落の手元のコマンドでも確かめる（今日の日付かまでは見ないので、grep の代わりにはならない）。そのあと「2 回目から」の手順 4 で打ち直す。
 
 0.2.0 のとき（記録）：
 
