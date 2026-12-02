@@ -71,6 +71,18 @@ describe('extractAnswer', () => {
 		expect(extractAnswer(tabbed)).toBe(FLOWCHART);
 	});
 
+	it('reads a fence of another language when what is inside starts with a Mermaid header', () => {
+		expect(extractAnswer(`Sure:\n\`\`\`text\n${FLOWCHART}\n\`\`\`\nDone.`)).toBe(FLOWCHART);
+		expect(extractAnswer('Run:\n```bash\nls\n```'), 'not a diagram').toBe('Run:\n```bash\nls\n```');
+	});
+
+	it('drops the sentences before an unfenced diagram', () => {
+		expect(extractAnswer(`Here is your diagram:\n${FLOWCHART}`)).toBe(FLOWCHART);
+		const mindmap = 'mindmap\n  root((Plan))\n    {{Idea}}';
+		expect(extractAnswer(mindmap), 'a line starting with "{" inside Mermaid is not JSON').toBe(mindmap);
+		expect(readAnswer(mindmap).kind).toBe('previewOnly');
+	});
+
 	it('takes the whole text, without blank lines around it, when there is no such block', () => {
 		expect(extractAnswer(`\n\n${FLOWCHART}\n\n`)).toBe(FLOWCHART);
 		expect(extractAnswer('  \n')).toBe('');
@@ -151,6 +163,8 @@ describe('the prompt pasted back instead of the answer', () => {
 		expect(extractAnswer(exchange)).toBe(FLOWCHART);
 		expect(readAnswer(exchange).kind).toBe('gui');
 		expect(looksLikeAnswer(exchange)).toBe(true);
+		// A chat copied as text loses the fences of the answer.
+		expect(readAnswer(`${prompt}\n\nAssistant:\n${FLOWCHART}`).kind).toBe('gui');
 	});
 });
 
@@ -164,6 +178,9 @@ describe('looksLikeAnswer', () => {
 		expect(looksLikeAnswer('{ "type": "service_account", "private_key": "-----BEGIN PRIVATE KEY-----" }'), 'a key file').toBe(false);
 		expect(looksLikeAnswer('```json\n{ "token": "abc" }\n```'), 'a JSON config in a fence').toBe(false);
 		expect(looksLikeAnswer('hunter2')).toBe(false);
+		expect(looksLikeAnswer('graph: token=sk-secret'), 'a word that only looks like a header').toBe(false);
+		expect(looksLikeAnswer('graph api key sk-secret'), 'a header word without a direction').toBe(false);
+		expect(looksLikeAnswer('classDiagram\n    class A'), 'other Mermaid types').toBe(true);
 		expect(looksLikeAnswer('{"apiKey": "sk-secret"}'), 'JSON that is not a Diagram JSON').toBe(false);
 		expect(looksLikeAnswer('Run:\n```bash\nexport TOKEN=abc\n```'), 'a fence that is not mermaid or json').toBe(false);
 		expect(looksLikeAnswer(`flowchart TB\n${'    n1["A"]\n'.repeat(20_000)}`), 'too long to read on open').toBe(false);

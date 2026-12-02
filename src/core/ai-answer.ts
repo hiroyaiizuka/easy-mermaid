@@ -63,7 +63,7 @@ export function looksLikeAnswer(text: string): boolean {
 		case 'prompt':
 			return false;
 		default:
-			return MERMAID_HEADER.test(found.text) || isDiagramJson(found.text);
+			return startsWithHeader(found.text) || isDiagramJson(found.text);
 	}
 }
 
@@ -77,13 +77,18 @@ function isDiagramJson(text: string): boolean {
 	}
 }
 
-/** Mermaid の図の種類の頭の行（GUI が書く 4 種と、AI がよく書く手書きの形）。 */
-const MERMAID_HEADER = /^(?:flowchart|graph|sequenceDiagram|stateDiagram(?:-v2)?|mindmap)\b/;
+/** Mermaid の図の種類の頭の行（GUI が書く 4 種と、AI がよく書くほかの種類・手書きの形）。行の全体で合わせる（`graph: token=…` は合わない）。 */
+const MERMAID_HEADER = /^(?:(?:flowchart|graph)[ \t]+(?:TB|TD|BT|RL|LR)(?:[ \t;].*)?|sequenceDiagram|stateDiagram(?:-v2)?|mindmap|classDiagram(?:-v2)?|erDiagram|gantt|journey|gitGraph|timeline|quadrantChart|pie(?:[ \t].*)?)$/;
+
+function startsWithHeader(text: string): boolean {
+	return MERMAID_HEADER.test(text.split('\n')[0]?.trim() ?? '');
+}
 
 /**
  * AI の答えから図だけを取り出す。フェンスと前後の説明文は落とす。
  * 中身のある最初の ```mermaid（か ```mmd）ブロック（閉じていなければ最後まで）、無ければ ```json ブロック、無ければ言語の無い ``` ブロックの中身。
- * どれも無ければ、説明文に挟まれた JSON（`{` の行から最後の `}` の行まで）、それも無ければ全体。
+ * 言語の違うフェンスでも、中身が Mermaid の頭の行で始まれば、その中身。
+ * フェンスが無ければ、前の説明文を落として、Mermaid の頭の行から最後まで、か、`{` の行から対になる `}` まで。どちらも無ければ全体。
  */
 export function extractAnswer(text: string): string {
 	return locateAnswer(text).text;
@@ -95,18 +100,29 @@ function locateAnswer(text: string): Located {
 	let lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
 	// 依頼文ごと貼られたら、依頼文の最後の行（利用者が欲しい図を書く行）より後ろだけを答えとして読む（依頼文の見本を答えにしない）。
 	const request = PROMPT_REQUEST.trim();
-	const last = lines.map((line) => line.includes(request)).lastIndexOf(true);
-	const afterPrompt = last !== -1;
-	if (afterPrompt) lines = lines.slice(last + 1);
-	const blocks = (['mermaid', 'json', 'bare'] as const).map((from) => ({ from, lines: fencedBlock(lines, from) }));
+	let last = lines.length - 1;
+	while (last >= 0 && !(lines[last] ?? '').includes(request)) last--;
+	if (last !== -1) {
+		lines = lines.slice(last + 1);
+		// 依頼文の後ろに何も無ければ、AI の答えではなく依頼文が貼られた。
+		if (lines.every((line) => line.trim() === '')) return { from: 'prompt', text: '' };
+	}
 	// 中身のあるブロックを先に。中身の無いブロックしか無ければ、図が無い（全体を図として読まない）。
-	const fenced = blocks.find((block) => block.lines !== null && block.lines.length > 0) ?? blocks.find((block) => block.lines !== null);
-	if (fenced?.lines) return { from: fenced.from, text: tidy(fenced.lines) };
-	const json = unfencedJson(lines);
-	if (json) return { from: 'unfencedJson', text: tidy(json) };
-	// 依頼文の後ろに図が無ければ、AI の答えではなく依頼文が貼られた。
-	if (afterPrompt) return { from: 'prompt', text: '' };
-	return { from: 'whole', text: tidy(lines) };
+	let empty: Located | null = null;
+	for (const from of ['mermaid', 'json', 'bare'] as const) {
+		const block = fencedBlock(lines, (language) => LANGUAGES[language] === from);
+		if (block && block.length > 0) return { from, text: tidy(block) };
+		empty ??= block ? { from, text: '' } : null;
+	}
+	// 言語の違うフェンス（```text など）でも、中身が Mermaid の頭の行で始まれば、その中身を読む。
+	const other = fencedBlock(lines, (language, body) => !(language in LANGUAGES) && startsWithHeader(tidy(body)));
+	if (other && other.length > 0) return { from: 'bare', text: tidy(other) };
+	if (empty) return empty;
+	// フェンスが無ければ、前の説明文を落とす：Mermaid の頭の行か `{` の行（先に来た方）から。
+	const header = lines.findIndex((line) => MERMAID_HEADER.test(line.trim()));
+	const json = lines.findIndex((line) => line.trimStart().startsWith('{'));
+	if (json !== -1 && (header === -1 || json < header)) return { from: 'unfencedJson', text: tidy(unfencedJson(lines.slice(json))) };
+	return { from: 'whole', text: tidy(header === -1 ? lines : lines.slice(header)) };
 }
 
 /** 前後の空行は落とす。最初の行の字下げは残す（受け口が、GUI の形でないと断れるように）。 */
@@ -114,11 +130,9 @@ function tidy(lines: readonly string[]): string {
 	return lines.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
 }
 
-/** フェンスの無い JSON（前後に説明文があってもよい）：`{` で始まる行の `{` から、対になる `}` まで（文字列の中の括弧は数えない）。 */
-function unfencedJson(lines: readonly string[]): string[] | null {
-	const start = lines.findIndex((line) => line.trimStart().startsWith('{'));
-	if (start === -1) return null;
-	const text = lines.slice(start).join('\n').trimStart();
+/** `{` で始まる行からの JSON：最初の `{` から、対になる `}` まで（文字列の中の括弧は数えない。後ろの説明文を落とす）。 */
+function unfencedJson(lines: readonly string[]): string[] {
+	const text = lines.join('\n').trimStart();
 	let depth = 0;
 	let inString = false;
 	for (let i = 0; i < text.length; i++) {
@@ -141,13 +155,13 @@ function unfencedJson(lines: readonly string[]): string[] | null {
 // 答えはノートではないので、リストの中のように字下げした（空白かタブの）フェンスも読む。字下げは中身の行から同じ幅だけ落とす。
 const OPENING_FENCE = /^([ \t]*)(`{3,}|~{3,})(.*)$/;
 const CLOSING_FENCE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
-const LANGUAGES: Record<string, 'mermaid' | 'json' | 'bare'> = { 'mermaid': 'mermaid', 'mmd': 'mermaid', 'json': 'json', '': 'bare' };
+const LANGUAGES: Partial<Record<string, 'mermaid' | 'json' | 'bare'>> = { 'mermaid': 'mermaid', 'mmd': 'mermaid', 'json': 'json', '': 'bare' };
 
 /**
- * info 文字列の最初の語が `kind` の言語（`bare` は言語の無い物）の、中身のある最初のフェンスの中の行。閉じていなければ最後まで。
- * その言語のフェンスが中身の無い物だけなら空（図が無いと知らせる）。その言語のフェンスが無ければ null。
+ * info 文字列の最初の語（小文字にした言語）と中身が `accepts` に合う、中身のある最初のフェンスの中の行。閉じていなければ最後まで。
+ * 合うフェンスが中身の無い物だけなら空（図が無いと知らせる）。合うフェンスが無ければ null。
  */
-function fencedBlock(lines: readonly string[], kind: 'mermaid' | 'json' | 'bare'): string[] | null {
+function fencedBlock(lines: readonly string[], accepts: (language: string, body: readonly string[]) => boolean): string[] | null {
 	let found: string[] | null = null;
 	for (let start = 0; start < lines.length; start++) {
 		const open = lines[start]?.match(OPENING_FENCE);
@@ -158,7 +172,7 @@ function fencedBlock(lines: readonly string[], kind: 'mermaid' | 'json' | 'bare'
 		while (end < lines.length && !closes(lines[end] ?? '', fence)) end++;
 		const indent = open[1]?.length ?? 0;
 		const body = lines.slice(start + 1, end).map((line) => line.slice(Math.min(indent, line.length - line.trimStart().length)));
-		if (LANGUAGES[open[3]?.trim().split(/\s+/)[0]?.toLowerCase() ?? ''] === kind) {
+		if (accepts(open[3]?.trim().split(/\s+/)[0]?.toLowerCase() ?? '', body)) {
 			if (body.some((line) => line.trim() !== '')) return body;
 			found = [];
 		}
