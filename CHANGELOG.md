@@ -2,11 +2,9 @@
 
 利用者に見える変更を版ごとに書く。形は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/)、版の付け方は [Semantic Versioning](https://semver.org/lang/ja/)。各見出しに英語の 1 行要約を添える。
 
-## [0.2.0] - 未リリース
+## [0.2.0] - 2026-12-02
 
 > Send Mermaid parts to Canvas and Excalidraw, and choose what to do with a part after picking it from the library.
-
-<!-- 日付はタグを打つ日に直し、下の [0.2.0] のリンクの HEAD を 0.2.0 に直す（docs/harness.md の「リリース手順」）。 -->
 
 ### 追加（Added）
 
@@ -22,7 +20,7 @@
   - 部品でないブロックは、Canvas と同じく先に部品ノートに切り出す（元の場所は埋め込みに替わる）。
   - Shapes は Excalidraw の図形にして置く。手で直せるが写し。マインドマップなど一部の種類は画像 1 枚になる。
   - Embed は部品ノートの埋め込み。部品を直すと図面の中の図も変わる。
-  - 形の既定は Shapes（仮。オーナーの答えで変わることがある）。
+  - 形の既定は Shapes。
   - 送り先は、開いている図面・Vault の図面・ノートの隣の新しい図面（`<ノート名>.excalidraw.md`）から選び、既存の要素の右隣に置く。
 
 ### 変更（Changed）
@@ -53,5 +51,5 @@
 
 - 実機 E2E は専用の HOME と user-data-dir を持つ Obsidian だけで動く。持ち主の Obsidian（CLI のソケット・画面・設定）に触れない。macOS と Windows では既定で動かず、CI（Linux）で確かめる。
 
-[0.2.0]: https://github.com/hiroyaiizuka/easy-mermaid/compare/0.1.0...HEAD
+[0.2.0]: https://github.com/hiroyaiizuka/easy-mermaid/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/hiroyaiizuka/easy-mermaid/releases/tag/0.1.0
