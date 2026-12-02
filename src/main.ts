@@ -101,9 +101,9 @@ export default class EasyMermaidPlugin extends Plugin implements SettingsHost {
 		this.addSettingTab(new EasyMermaidSettingTab(this.app, this));
 	}
 
-	/** 設定タブで値が変わったとき。覚えた claude の場所を捨て、コマンドを出し入れする（再読み込みは要らない）。 */
-	settingsChanged(): void {
-		this.claudeCode.forget();
+	/** 設定タブで値が変わったとき。Claude Code の設定なら覚えた claude の場所を捨て、コマンドを出し入れする（再読み込みは要らない）。 */
+	settingsChanged(key: string): void {
+		if (key === 'useClaudeCode' || key === 'claudeCodePath') this.claudeCode.forget();
 		this.syncAskClaudeCode();
 	}
 

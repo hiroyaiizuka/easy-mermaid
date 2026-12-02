@@ -38,7 +38,7 @@ export function parseSettings(stored: unknown): EasyMermaidSettings {
 /** 設定タブを持つプラグイン。値が変わったら `settingsChanged` で知らせる（コマンドの登録し直しなど）。 */
 export interface SettingsHost extends Plugin {
 	settings: EasyMermaidSettings;
-	settingsChanged(): void;
+	settingsChanged(key: string): void;
 }
 
 // 宣言型の設定（Obsidian 1.13 以降）。値の読み書きは既定で this.plugin.settings に対して行われ、saveData まで済む。
@@ -96,7 +96,7 @@ export class EasyMermaidSettingTab extends PluginSettingTab {
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
 		await super.setControlValue(key, value);
-		this.host.settingsChanged();
+		this.host.settingsChanged(key);
 		// 「Use local Claude Code」を切り替えたら、「Claude Code path」を出し入れする。
 		this.refreshDomState();
 	}

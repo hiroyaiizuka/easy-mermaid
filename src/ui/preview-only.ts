@@ -5,10 +5,10 @@ import { PREVIEW_ONLY } from '../core/notices';
 import type { OpenModal } from '../parts';
 import { MermaidPreview } from '../preview';
 
-/** AI の答えの行き先。どれも呼んだ側（src/paste-from-ai.ts の `answerActions`）がノートとモーダルを扱う。 */
+/** AI の答えの行き先。どれも呼んだ側（src/answer-actions.ts）がノートとモーダルを扱う。 */
 export interface AnswerActions {
-	/** GUI で開ける図。いつもの Insert のモーダルで開く（答えのモーダルは閉じられる）。 */
-	openInGui(diagram: Diagram): void;
+	/** GUI で開ける図。いつもの Insert のモーダルで開く（答えのモーダルは閉じられる）。入れる所を失って開けなければ false。 */
+	openInGui(diagram: Diagram): boolean;
 	/** Preview only の図を、そのまま ```mermaid ブロックとしてカーソル位置に入れる。入れたら true（閉じる）。 */
 	insert(source: string): boolean;
 	/**

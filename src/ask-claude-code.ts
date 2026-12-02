@@ -1,7 +1,7 @@
 import { App, Editor } from 'obsidian';
 import type { ClaudeCode } from './claude-code';
 import { copyPrompt } from './copy-ai-prompt';
-import { withAnswerActions } from './paste-from-ai';
+import { withAnswerActions } from './answer-actions';
 import type { NoteView, OpenModal } from './parts';
 import { AskClaudeCodeModal } from './ui/ask-claude-code-modal';
 
@@ -15,6 +15,6 @@ export function askClaudeCode(
 ): void {
 	withAnswerActions(app, editor, view, setting, defaultDirection, openModal, (actions, onClosed) => new AskClaudeCodeModal(app, {
 		ask: (prompt, onAsking) => claude.ask(prompt, onAsking),
-		copyPrompt: (prompt) => copyPrompt(app, prompt, openModal),
+		copyPrompt: (prompt, openChild) => copyPrompt(app, prompt, openChild),
 	}, defaultDirection, actions, onClosed));
 }

@@ -3,8 +3,9 @@ import { NO_DIAGRAM, readAnswer } from '../core/ai-answer';
 import { pickDirection } from '../core/diagram';
 import { DIAGRAMS, diagramDefinition } from '../core/diagrams';
 import { answeredNotice, askPrompt } from '../core/claude-code';
-import { askingClaude, CLAUDE_FAILED, LOOKING_FOR_CLAUDE } from '../core/notices';
+import { askingClaude, CLAUDE_FAILED, CLAUDE_NOT_RUN, LOOKING_FOR_CLAUDE, PLACE_LOST } from '../core/notices';
 import type { AskOutcome, AskRun } from '../claude-code';
+import type { OpenModal } from '../parts';
 import type { MermaidPreview } from '../preview';
 import { type AnswerActions, ChildModals, renderPreviewOnly, showReasons } from './preview-only';
 
@@ -12,8 +13,8 @@ import { type AnswerActions, ChildModals, renderPreviewOnly, showReasons } from 
 export interface AskDeps {
 	/** 依頼文を Claude Code に渡す。`onAsking` は claude を起動した時に呼ばれる。 */
 	ask(prompt: string, onAsking: () => void): AskRun;
-	/** 依頼文を clipboard に置く（Copy AI prompt と同じ。書けなければ逃げ道のモーダル）。 */
-	copyPrompt(prompt: string): void;
+	/** 依頼文を clipboard に置く（Copy AI prompt と同じ）。書けなければ逃げ道のモーダルを `openChild` でこのモーダルの上に重ねる。 */
+	copyPrompt(prompt: string, openChild: OpenModal): void;
 }
 
 /**
@@ -127,39 +128,52 @@ export class AskClaudeCodeModal extends Modal {
 				return;
 			case 'notFound':
 				new Notice(outcome.reason);
-				this.showFailure([outcome.reason], prompt);
+				this.showFailure(CLAUDE_NOT_RUN, [outcome.reason], prompt);
 				return;
 			case 'failed':
-				this.showFailure([outcome.reason], prompt);
+				this.showFailure(CLAUDE_FAILED, [outcome.reason], prompt);
 				return;
 			case 'answer':
 				break;
 		}
-		new Notice(answeredNotice(outcome.durationMs ?? elapsedMs, outcome.costUsd));
 		const answer = readAnswer(outcome.answer);
 		switch (answer.kind) {
 			case 'gui':
-				this.actions.openInGui(answer.diagram);
-				return;
+				// 開けなかった（待つ間にノートが差し替わり、入れる所を失った）ときは、答えを捨てずにここに残す。
+				if (!this.actions.openInGui(answer.diagram)) {
+					this.showFailure(CLAUDE_FAILED, [`${PLACE_LOST} Nothing was opened.`], prompt, outcome.answer);
+					return;
+				}
+				break;
 			case 'previewOnly':
 				this.preview = renderPreviewOnly(this.app, this, answer.source, answer.problems.map((problem) => problem.message), this.actions, this.children);
-				return;
+				break;
 			case 'invalid':
-				this.showFailure(answer.reasons, prompt);
+				this.showFailure(CLAUDE_FAILED, answer.reasons, prompt, outcome.answer);
 				return;
 			case 'empty':
-				this.showFailure([NO_DIAGRAM], prompt);
+				this.showFailure(CLAUDE_FAILED, [NO_DIAGRAM], prompt, outcome.answer);
+				return;
 		}
+		new Notice(answeredNotice(outcome.durationMs ?? elapsedMs, outcome.costUsd));
 	}
 
-	/** 理由と「Copy prompt instead」。種類と依頼の欄は残し、もう一度「Ask」を押せる。 */
-	private showFailure(reasons: readonly string[], prompt: string): void {
+	/**
+	 * 見出しと理由と「Copy prompt instead」。種類と依頼の欄は残し、もう一度「Ask」を押せる。
+	 * Claude Code が答えたのに図として使えなかったときは、その答えも畳んで見せる（コピーして手で直せるように）。
+	 */
+	private showFailure(title: string, reasons: readonly string[], prompt: string, answer?: string): void {
 		this.failureEl.empty();
-		this.failureEl.createDiv({ cls: 'easy-mermaid-ask-failure-title', text: CLAUDE_FAILED });
+		this.failureEl.createDiv({ cls: 'easy-mermaid-ask-failure-title', text: title });
 		showReasons(this.failureEl.createDiv({ cls: 'easy-mermaid-paste-reasons mod-warning' }), reasons);
+		if (answer !== undefined) {
+			const details = this.failureEl.createEl('details', { cls: 'easy-mermaid-code' });
+			details.createEl('summary', { text: 'The answer' });
+			details.createEl('pre').createEl('code', { text: answer });
+		}
 		new Setting(this.failureEl)
 			.setDesc('You can still send the same prompt to an AI yourself and paste the answer back.')
-			.addButton((button) => button.setButtonText('Copy prompt instead').onClick(() => this.deps.copyPrompt(prompt)));
+			.addButton((button) => button.setButtonText('Copy prompt instead').onClick(() => this.deps.copyPrompt(prompt, this.children.open)));
 	}
 
 	private stopTicker(): void {

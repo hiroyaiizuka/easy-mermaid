@@ -232,10 +232,9 @@ body:not(.is-phone) .easy-mermaid-modal {
 	text-overflow: ellipsis;
 }
 
-/* 「Paste diagram from AI」と「Copy AI prompt」（逃げ道）の欄と、「Ask Claude Code for a diagram」の依頼の欄。 */
+/* 「Paste diagram from AI」と「Copy AI prompt」（逃げ道）の欄。 */
 .easy-mermaid-paste-modal .easy-mermaid-paste-input,
-.easy-mermaid-prompt-modal .easy-mermaid-prompt-text,
-.easy-mermaid-ask-modal .easy-mermaid-ask-input {
+.easy-mermaid-prompt-modal .easy-mermaid-prompt-text {
 	width: 100%;
 	min-height: 12em;
 	font-family: var(--font-monospace);
@@ -304,11 +303,12 @@ body:not(.is-phone) .easy-mermaid-paste-modal.is-preview-only {
 	user-select: text;
 }
 
-/* 「Ask Claude Code for a diagram」：待っている間の経過秒と、失敗の理由。 */
+/* 「Ask Claude Code for a diagram」：依頼の欄、待っている間の経過秒、失敗の理由と Claude Code の答え。 */
 .easy-mermaid-ask-modal .easy-mermaid-ask-input {
+	width: 100%;
 	min-height: 6em;
-	font-family: inherit;
 	font-size: var(--font-ui-small);
+	resize: vertical;
 }
 
 .easy-mermaid-ask-modal .easy-mermaid-ask-status {

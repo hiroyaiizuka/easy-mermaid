@@ -45,3 +45,6 @@ export const CLAUDE_FAILED = 'Claude Code could not make the diagram.';
 
 /** Node の子プロセスを起こせない所（モバイル）で呼ばれたとき。コマンドはデスクトップアプリでしか登録しないので、ふつうは出ない。 */
 export const CLAUDE_DESKTOP_ONLY = 'Claude Code can only be run from the Obsidian desktop app.';
+
+/** claude が見つからない・起こせないときの文の頭（後ろに理由）。Claude Code は動いていない。 */
+export const CLAUDE_NOT_RUN = 'Claude Code could not be run.';

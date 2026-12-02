@@ -261,6 +261,22 @@ test("shows why Claude Code failed, keeps the request, and copies the prompt ins
   await expect(page.locator(".notice", { hasText: PROMPT_COPIED })).toBeVisible()
   await expect.poll(() => clipboard(page)).toBe(askPrompt(diagramDefinition("sequence"), "TB", REQUEST))
 
+  // When the clipboard refuses, the prompt to copy by hand opens on top, and the request stays underneath.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: () => Promise.reject(new Error("denied")) })
+  })
+  try {
+    await button(failure, "Copy prompt instead").click()
+    const byHand = page.locator(".easy-mermaid-prompt-modal")
+    await expect(byHand.locator("textarea")).toHaveValue(askPrompt(diagramDefinition("sequence"), "TB", REQUEST))
+    await button(byHand, "Cancel").click()
+    await expect(byHand).toHaveCount(0)
+  } finally {
+    await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, "writeText"))
+  }
+  await expect(ask.locator("textarea.easy-mermaid-ask-input"), "the request is still there").toHaveValue(REQUEST)
+  await expect(failure).toContainText("Fake failure: Credit balance is too low")
+
   // Without JSON, the reason is the end of stderr.
   claude.setMode("stderr")
   await button(ask, "Ask").click()

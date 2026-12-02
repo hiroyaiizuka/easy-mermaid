@@ -12,7 +12,8 @@ src/
 ├─ edit-block.ts              カーソルのブロックを読み取ってモーダルで開き直し、「Save」で確かめ直してから置き換える
 ├─ insert-block.ts            ```mermaid ブロックを、開いたときのカーソル位置（写した物）に入れる（Insert のモーダルと Preview only の Insert）
 ├─ copy-ai-prompt.ts          「Copy AI prompt」：図の種類を選ばせ、依頼文を clipboard に置く（書けなければ逃げ道のモーダル）
-├─ paste-from-ai.ts           「Paste diagram from AI」：貼った答えを受け口に通し、Insert のモーダルか Preview only の画面へ。AI の答えの行き先（`withAnswerActions`。Insert のモーダル・Preview only の Insert と Save as part）を Ask と共有する
+├─ paste-from-ai.ts           「Paste diagram from AI」：貼った答えを受け口に通し、Insert のモーダルか Preview only の画面へ
+├─ answer-actions.ts          AI の答えの行き先（Insert のモーダル・Preview only の Insert と Save as part）。開いたときのカーソルの位置を写し続ける。Paste と Ask が使う
 ├─ ask-claude-code.ts         「Ask Claude Code for a diagram」：依頼のモーダルを開き、答えを Paste と同じ行き先へ
 ├─ claude-code.ts             手元の Claude Code（`claude -p`）を子プロセスで呼ぶ。src の中で Node（child_process・fs・os・path・process）を触るのは、ここだけ（デスクトップアプリの時だけ、使う直前に読み込む）。claude の場所を探す・一時フォルダ・止める
 ├─ send-to-canvas.ts          ブロックか部品を Canvas に送る流れ（部品でなければ先に切り出す → 送り先 → ノードの形 → 置く）
